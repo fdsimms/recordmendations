@@ -98,21 +98,24 @@ function RecPage({ name }) {
   return (
     <div className="RecPage">
       <h1>Recordmendations</h1>
-      <h2>Your recommendation from {otherName(name)}</h2>
+      <h2>Your latest recommendation from {otherName(name)}</h2>
       <div>
         {album ? (
           <div>
             <h3>
-              <iframe
-                src={`https://open.spotify.com/embed/album/${album.fields["Spotify ID"]}`}
-                width="300"
-                height="380"
-                frameborder="0"
-                allowtransparency="true"
-                allow="encrypted-media"
-                title="Spotify"
-              ></iframe>
+              {album.fields.Title} by {album.fields.Artist}
             </h3>
+            <h4>Recommended on {album.fields.Date}</h4>
+
+            <iframe
+              src={`https://open.spotify.com/embed/album/${album.fields["Spotify ID"]}`}
+              width="300"
+              height="380"
+              frameborder="0"
+              allowtransparency="true"
+              allow="encrypted-media"
+              title="Spotify"
+            ></iframe>
           </div>
         ) : (
           <p>
