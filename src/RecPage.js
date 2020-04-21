@@ -1,0 +1,149 @@
+import React, { useState } from "react";
+import "./App.css";
+import fetchAlbum from "./fetchAlbum";
+var Airtable = require("airtable");
+var base = new Airtable({ apiKey: "keyi9N24pFDMwr9YS" }).base(
+  "apptj7PUFe5d76gRO"
+);
+
+const otherName = (name) => (name === "Frankie" ? "Brittany" : "Frankie");
+const regex = /album\/(.+)\?.+/;
+
+const submitToAirtable = (name, linkVal, spotifyToken) => {
+  const match = linkVal.match(regex);
+  if (!match) {
+    throw new Error("no match");
+  }
+  const albumId = match[1];
+  fetchAlbum(albumId, spotifyToken).then((album) => {
+    if (album) {
+      base("Table 1").create(
+        [
+          {
+            fields: {
+              Title: album.name,
+              Genre: album.genres.join(", "),
+              Artist: album.artists.map((artist) => artist.name).join(", "),
+              Recommendee: otherName(name),
+              "Spotify link": linkVal,
+              "Spotify ID": albumId,
+              Date: "2020-04-21",
+              "Listened?": false,
+            },
+          },
+        ],
+        function (err, records) {
+          if (err) {
+            console.error(err);
+            return;
+          }
+        }
+      );
+    }
+  });
+};
+
+function RecPage({ name }) {
+  const [albums, setAlbums] = useState([]);
+  const [fetchedAirtable, setFetchedAirtable] = useState(false);
+  const [spotifyToken, setSpotifyToken] = useState(false);
+  const [linkVal, setLinkVal] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  // const [fetchedSpotify, fetchedSpotify] = useState(false);
+  if (!fetchedAirtable) {
+    base("Table 1")
+      .select({
+        view: name,
+      })
+      .firstPage(function (err, records) {
+        setFetchedAirtable(true);
+        if (err) {
+          console.error(err);
+          return;
+        }
+        records.forEach(function (record) {
+          setAlbums([...albums, record]);
+        });
+      });
+  }
+
+  if (!spotifyToken) {
+    var myHeaders = new Headers();
+    myHeaders.append(
+      "Authorization",
+      "Basic  YWZhN2IzOTBkODg5NDBkNTgyOWZhMDQwZDVhZGIzMTI6ZTUxMTQzYTBjOTQ1NGEzYWIzYjA0ZjEwODJlY2QyZGQ="
+    );
+    myHeaders.append("Content-Type", "application/x-www-form-urlencoded");
+
+    var urlencoded = new URLSearchParams();
+    urlencoded.append("grant_type", "client_credentials");
+
+    var requestOptions = {
+      method: "POST",
+      headers: myHeaders,
+      body: urlencoded,
+      redirect: "follow",
+    };
+    fetch("https://accounts.spotify.com/api/token", requestOptions)
+      .then((response) => response.text())
+      .then((json) => {
+        const result = JSON.parse(json);
+        setSpotifyToken(result.access_token);
+      })
+      .catch((error) => console.log("error", error));
+  }
+
+  const album = albums[0];
+  console.log(album);
+  return (
+    <div className="RecPage">
+      <h1>Recordmendations</h1>
+      <h2>Your recommendation from {otherName(name)}</h2>
+      <div>
+        {album ? (
+          <div>
+            <h3>
+              <iframe
+                src={`https://open.spotify.com/embed/album/${album.fields["Spotify ID"]}`}
+                width="300"
+                height="380"
+                frameborder="0"
+                allowtransparency="true"
+                allow="encrypted-media"
+                title="Spotify"
+              ></iframe>
+            </h3>
+          </div>
+        ) : (
+          <p>
+            {fetchedAirtable
+              ? `${otherName(
+                  name
+                )} hasn't recommended you anything yet today! Watch
+            this space`
+              : "Loading..."}
+          </p>
+        )}
+      </div>
+      <h2>Submit a Spotify link to {otherName(name)}'s recommendation</h2>
+      <label>
+        Spotify Link:
+        <input
+          value={linkVal}
+          onChange={(e) => setLinkVal(e.target.value)}
+        ></input>
+      </label>
+      <button
+        onClick={() => {
+          submitToAirtable(name, linkVal, spotifyToken);
+          setSubmitted(true);
+        }}
+      >
+        Submit
+      </button>
+      {submitted && <span>Submitted!</span>}
+    </div>
+  );
+}
+
+export default RecPage;
