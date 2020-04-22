@@ -5,7 +5,10 @@ var Airtable = require("airtable");
 var base = new Airtable({ apiKey: "keyi9N24pFDMwr9YS" }).base(
   "apptj7PUFe5d76gRO"
 );
-
+const airtableLink = (name) =>
+  name === "Frankie"
+    ? "https://airtable.com/tbli9tqrwAg8lCwcz/viwxjQ6JI0ObIn8f1"
+    : "https://airtable.com/tbli9tqrwAg8lCwcz/viwCxyk0OknXZW8qM";
 const otherName = (name) => (name === "Frankie" ? "Brittany" : "Frankie");
 const regex = /album\/(.+)\?.+/;
 
@@ -71,7 +74,7 @@ function RecPage({ name }) {
     var myHeaders = new Headers();
     myHeaders.append(
       "Authorization",
-      "Basic  YWZhN2IzOTBkODg5NDBkNTgyOWZhMDQwZDVhZGIzMTI6ZTUxMTQzYTBjOTQ1NGEzYWIzYjA0ZjEwODJlY2QyZGQ="
+      `Basic ${process.env.REACT_APP_SPOTIFY_PASSWORD}`
     );
     myHeaders.append("Content-Type", "application/x-www-form-urlencoded");
 
@@ -94,7 +97,6 @@ function RecPage({ name }) {
   }
 
   const album = albums[0];
-  console.log(album);
   return (
     <div className="RecPage">
       <h1>Recordmendations</h1>
@@ -111,7 +113,7 @@ function RecPage({ name }) {
               src={`https://open.spotify.com/embed/album/${album.fields["Spotify ID"]}`}
               width="300"
               height="380"
-              frameborder="0"
+              frameBorder="0"
               allowtransparency="true"
               allow="encrypted-media"
               title="Spotify"
@@ -128,14 +130,14 @@ function RecPage({ name }) {
           </p>
         )}
       </div>
-      <h2>Submit a Spotify link to {otherName(name)}'s recommendation</h2>
+      <h2>Recommend an album to {otherName(name)}</h2>
       <label>
-        Spotify Link:
+        Spotify Link:{" "}
         <input
           value={linkVal}
           onChange={(e) => setLinkVal(e.target.value)}
         ></input>
-      </label>
+      </label>{" "}
       <button
         onClick={() => {
           submitToAirtable(name, linkVal, spotifyToken);
@@ -145,6 +147,9 @@ function RecPage({ name }) {
         Submit
       </button>
       {submitted && <span>Submitted!</span>}
+      <br></br>
+      <br></br>
+      <a href={airtableLink(name)}>See all recommendations</a>
     </div>
   );
 }
