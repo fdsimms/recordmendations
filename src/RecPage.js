@@ -100,8 +100,8 @@ function RecPage({ name }) {
   return (
     <div className="RecPage">
       <h2>
-        Hi [{name}]!<br></br> Your latest album recommendation from [
-        {otherName(name)}] is:
+        Hi [{name}]!
+        <br></br> Your latest album recommendation from [{otherName(name)}] is:
       </h2>
       <div>
         {album ? (
@@ -124,6 +124,7 @@ function RecPage({ name }) {
               allow="encrypted-media"
               title="Spotify"
             ></iframe>
+            <br></br>
           </div>
         ) : (
           <p>
@@ -135,7 +136,7 @@ function RecPage({ name }) {
         )}
       </div>
       <h2>Recommend an album to [{otherName(name)}]:</h2>
-      <label style={{ fontWeight: 400 }}>
+      <label style={{ fontWeight: 700 }}>
         Spotify Link:{" "}
         <input
           style={{ width: "150px" }}
@@ -143,13 +144,25 @@ function RecPage({ name }) {
           onChange={(e) => setLinkVal(e.target.value)}
         ></input>
       </label>{" "}
+      <br></br>
+      <br></br>
       <button
+        disabled={!linkVal}
+        style={{
+          background: linkVal ? "#7293A0" : "#A0A4B8",
+          border: "4px solid #A0A4B8",
+          padding: "5px",
+          textTransform: "uppercase",
+          fontWeight: 700,
+          fontSize: "18px",
+          cursor: linkVal ? "pointer" : "initial",
+        }}
         onClick={() => {
           submitToAirtable(name, linkVal, spotifyToken);
           setSubmitted(true);
         }}
       >
-        Submit
+        Submit Rec
       </button>
       {submitted && <span>Submitted!</span>}
       <br></br>
