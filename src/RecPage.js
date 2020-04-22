@@ -99,7 +99,10 @@ function RecPage({ name }) {
   const album = albums[0];
   return (
     <div className="RecPage">
-      <h2>Your latest recommendation from {otherName(name)} is:</h2>
+      <h2>
+        Hi [{name}]!<br></br> Your latest album recommendation from [
+        {otherName(name)}] is:
+      </h2>
       <div>
         {album ? (
           <div>
@@ -115,7 +118,7 @@ function RecPage({ name }) {
             <iframe
               src={`https://open.spotify.com/embed/album/${album.fields["Spotify ID"]}`}
               width="300"
-              height="380"
+              height="300"
               frameBorder="0"
               allowtransparency="true"
               allow="encrypted-media"
@@ -125,16 +128,14 @@ function RecPage({ name }) {
         ) : (
           <p>
             {fetchedAirtable
-              ? `${otherName(
-                  name
-                )} hasn't recommended you anything yet today! Watch
-            this space`
+              ? `[${otherName(name)}] hasn't recommended you anything yet! Watch
+            this space.`
               : "Loading..."}
           </p>
         )}
       </div>
-      <h2>Recommend an album to {otherName(name)}:</h2>
-      <label>
+      <h2>Recommend an album to [{otherName(name)}]:</h2>
+      <label style={{ fontWeight: 400 }}>
         Spotify Link:{" "}
         <input
           style={{ width: "150px" }}
@@ -153,7 +154,11 @@ function RecPage({ name }) {
       {submitted && <span>Submitted!</span>}
       <br></br>
       <br></br>
-      <a href={airtableLink(name)}>See all recommendations</a>
+      <a href={airtableLink(name)}>See everything [Frankie] has recommended</a>
+      <br></br>
+      <a href={airtableLink(otherName(name))}>
+        See everything you've recommended
+      </a>
     </div>
   );
 }

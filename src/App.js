@@ -9,7 +9,7 @@ function App() {
   return (
     <Router>
       <div className="App">
-        <h1>(Recordmendations)</h1>
+        <h1>~|(Recordmendations)|~</h1>
 
         <Switch>
           <Route path="/brittany">
