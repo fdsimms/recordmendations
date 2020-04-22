@@ -2,6 +2,7 @@ html {
   background-color: #d8ddef;
   font-weight: 200;
   color: #333333;
+  padding: 15px 15px 45px;
 }
 
 a {
@@ -16,7 +17,6 @@ a:visited {
 
 .App {
   text-align: center;
-  padding: 15px 15px 25px;
   font-family: "Manrope", sans-serif;
 }
 
