@@ -167,11 +167,9 @@ function RecPage({ name }) {
       {submitted && <span>Submitted!</span>}
       <br></br>
       <br></br>
-      <a href={airtableLink(name)}>See everything [Frankie] has recommended</a>
+      <a href={airtableLink(name)}>See what [Frankie]'s recommended</a>
       <br></br>
-      <a href={airtableLink(otherName(name))}>
-        See everything you've recommended
-      </a>
+      <a href={airtableLink(otherName(name))}>See what you've recommended</a>
     </div>
   );
 }
