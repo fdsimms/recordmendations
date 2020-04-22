@@ -1,6 +1,17 @@
 html {
   background-color: #d8ddef;
   font-weight: 200;
+  color: #333333;
+}
+
+a {
+  font-size: 18px;
+  color: #45b69c;
+  font-weight: 700;
+}
+
+a:visited {
+  color: #45b69c;
 }
 
 .App {
