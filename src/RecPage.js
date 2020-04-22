@@ -101,7 +101,7 @@ function RecPage({ name }) {
     <div className="RecPage">
       <h2>
         Hi [{name}]!
-        <br></br> Your latest album recommendation from [{otherName(name)}] is:
+        <br></br> Your latest album rec from [{otherName(name)}] is:
       </h2>
       <div>
         {album ? (
@@ -139,7 +139,7 @@ function RecPage({ name }) {
       <label style={{ fontWeight: 700 }}>
         Spotify Link:{" "}
         <input
-          style={{ width: "150px" }}
+          style={{ width: "150px", border: "2px solid #7293A0" }}
           value={linkVal}
           onChange={(e) => setLinkVal(e.target.value)}
         ></input>
