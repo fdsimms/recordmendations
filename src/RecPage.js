@@ -99,15 +99,18 @@ function RecPage({ name }) {
   const album = albums[0];
   return (
     <div className="RecPage">
-      <h1>Recordmendations</h1>
-      <h2>Your latest recommendation from {otherName(name)}</h2>
+      <h2>Your latest recommendation from {otherName(name)} is:</h2>
       <div>
         {album ? (
           <div>
-            <h3>
-              {album.fields.Title} by {album.fields.Artist}
+            <h3 style={{ backgroundColor: "#21D19F", display: "inline-block" }}>
+              <b>
+                {album.fields.Title} by {album.fields.Artist}
+              </b>
             </h3>
-            <h4>Recommended on {album.fields.Date}</h4>
+            <h4>
+              <i>Recommended on {album.fields.Date}</i>
+            </h4>
 
             <iframe
               src={`https://open.spotify.com/embed/album/${album.fields["Spotify ID"]}`}
@@ -130,10 +133,11 @@ function RecPage({ name }) {
           </p>
         )}
       </div>
-      <h2>Recommend an album to {otherName(name)}</h2>
+      <h2>Recommend an album to {otherName(name)}:</h2>
       <label>
         Spotify Link:{" "}
         <input
+          style={{ width: "150px" }}
           value={linkVal}
           onChange={(e) => setLinkVal(e.target.value)}
         ></input>
