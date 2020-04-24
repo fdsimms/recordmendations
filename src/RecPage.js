@@ -1,6 +1,9 @@
 import React, { useState } from "react";
+import { format } from "date-fns";
+
 import "./App.css";
 import fetchAlbum from "./fetchAlbum";
+
 var Airtable = require("airtable");
 var base = new Airtable({ apiKey: "keyi9N24pFDMwr9YS" }).base(
   "apptj7PUFe5d76gRO"
@@ -20,6 +23,7 @@ const submitToAirtable = (name, linkVal, spotifyToken) => {
   const albumId = match[1];
   fetchAlbum(albumId, spotifyToken).then((album) => {
     if (album) {
+      console.log(album);
       base("Table 1").create(
         [
           {
@@ -30,8 +34,11 @@ const submitToAirtable = (name, linkVal, spotifyToken) => {
               Recommendee: otherName(name),
               "Spotify link": linkVal,
               "Spotify ID": albumId,
-              Date: "2020-04-21",
+              "Release Date": format(new Date(album.release_date), "M/d/yyyy"),
+              "Recommend Date": format(new Date(), "M/d/yyyy"),
               "Listened?": false,
+              "Number of Tracks": album.total_tracks,
+              "Spotify Popularity": album.popularity,
             },
           },
         ],
@@ -112,7 +119,10 @@ function RecPage({ name }) {
               </b>
             </h3>
             <h4>
-              <i>Recommended on {album.fields.Date}</i>
+              <i>
+                Recommended on{" "}
+                {format(new Date(album.fields["Recommend Date"]), "M/d/yyyy")}
+              </i>
             </h4>
 
             <iframe
