@@ -151,7 +151,12 @@ function RecPage({ name }) {
         <input
           style={{ width: "150px", border: "2px solid #7293A0" }}
           value={linkVal}
-          onChange={(e) => setLinkVal(e.target.value)}
+          onChange={(e) => {
+            setLinkVal(e.target.value);
+            if (submitted) {
+              setSubmitted(false);
+            }
+          }}
         ></input>
       </label>{" "}
       <br></br>
@@ -170,11 +175,16 @@ function RecPage({ name }) {
         onClick={() => {
           submitToAirtable(name, linkVal, spotifyToken);
           setSubmitted(true);
+          setLinkVal("");
         }}
       >
         Submit Rec
       </button>
-      {submitted && <span>Submitted!</span>}
+      {submitted && (
+        <span>
+          <br></br>Submitted!
+        </span>
+      )}
       <br></br>
       <br></br>
       <a href={airtableLink(name)}>See what [Frankie]'s recommended</a>
