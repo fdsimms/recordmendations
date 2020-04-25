@@ -164,7 +164,8 @@ function RecPage({ name }) {
               Your Review ({reviewValue.length}/280): <br></br>
               <textarea
                 style={{
-                  width: "350px",
+                  maxWidth: "350px",
+                  width: "90%",
                   height: "150px",
                   border: "2px solid #7293A0",
                   fontSize: "16px",
