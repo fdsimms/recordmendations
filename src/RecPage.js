@@ -54,7 +54,6 @@ const submitToAirtable = (name, linkVal, spotifyToken) => {
 };
 
 const updateReviewInAirtable = (review, id) => {
-  console.log(review, id);
   base("Table 1").update(
     [
       {
@@ -93,7 +92,7 @@ function RecPage({ name }) {
           console.error(err);
           return;
         }
-        setReviewValue(records[records.length - 1].fields.Review);
+        setReviewValue(records[records.length - 1].fields.Review || "");
         setAlbum(records[records.length - 1]);
       });
   }
@@ -162,7 +161,7 @@ function RecPage({ name }) {
             <br></br>
             <br></br>{" "}
             <label style={{ fontWeight: 700, textAlign: "left" }}>
-              Your Review: <br></br>
+              Your Review ({reviewValue.length}/280): <br></br>
               <textarea
                 style={{
                   width: "350px",
@@ -172,11 +171,12 @@ function RecPage({ name }) {
                   padding: "5px",
                 }}
                 value={reviewValue}
+                maxLength="280"
                 onChange={(e) => {
                   setReviewValue(e.target.value);
                   setReviewSubmitted(false);
 
-                  debouncedReviewUpdate(reviewValue, album.id);
+                  debouncedReviewUpdate(e.target.value, album.id);
                 }}
               >
                 {reviewValue}
