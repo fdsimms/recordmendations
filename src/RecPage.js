@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { format } from "date-fns";
+import { debounce } from "lodash";
 
 import "./App.css";
 import fetchAlbum from "./fetchAlbum";
@@ -23,7 +24,6 @@ const submitToAirtable = (name, linkVal, spotifyToken) => {
   const albumId = match[1];
   fetchAlbum(albumId, spotifyToken).then((album) => {
     if (album) {
-      console.log(album);
       base("Table 1").create(
         [
           {
@@ -42,7 +42,7 @@ const submitToAirtable = (name, linkVal, spotifyToken) => {
             },
           },
         ],
-        function (err, records) {
+        function (err) {
           if (err) {
             console.error(err);
             return;
@@ -53,12 +53,34 @@ const submitToAirtable = (name, linkVal, spotifyToken) => {
   });
 };
 
+const updateReviewInAirtable = (review, id) => {
+  console.log(review, id);
+  base("Table 1").update(
+    [
+      {
+        id,
+        fields: {
+          Review: review,
+        },
+      },
+    ],
+    function (err) {
+      if (err) {
+        console.error(err);
+        return;
+      }
+    }
+  );
+};
+
 function RecPage({ name }) {
-  const [albums, setAlbums] = useState([]);
+  const [album, setAlbum] = useState(null);
   const [fetchedAirtable, setFetchedAirtable] = useState(false);
   const [spotifyToken, setSpotifyToken] = useState(false);
   const [linkVal, setLinkVal] = useState("");
+  const [reviewValue, setReviewValue] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [reviewSubmitted, setReviewSubmitted] = useState(false);
   // const [fetchedSpotify, fetchedSpotify] = useState(false);
   if (!fetchedAirtable) {
     base("Table 1")
@@ -71,9 +93,8 @@ function RecPage({ name }) {
           console.error(err);
           return;
         }
-        records.forEach(function (record) {
-          setAlbums([...albums, record]);
-        });
+        setReviewValue(records[records.length - 1].fields.Review);
+        setAlbum(records[records.length - 1]);
       });
   }
 
@@ -103,7 +124,12 @@ function RecPage({ name }) {
       .catch((error) => console.log("error", error));
   }
 
-  const album = albums[0];
+  const updateReview = (reviewValue, albumId) => {
+    updateReviewInAirtable(reviewValue, albumId);
+    setReviewSubmitted(true);
+  };
+  const debouncedReviewUpdate = useRef(debounce(updateReview, 1500)).current;
+
   return (
     <div className="RecPage">
       <h2>
@@ -124,7 +150,6 @@ function RecPage({ name }) {
                 {format(new Date(album.fields["Recommend Date"]), "M/d/yyyy")}
               </i>
             </h4>
-
             <iframe
               src={`https://open.spotify.com/embed/album/${album.fields["Spotify ID"]}`}
               width="300"
@@ -135,6 +160,30 @@ function RecPage({ name }) {
               title="Spotify"
             ></iframe>
             <br></br>
+            <br></br>{" "}
+            <label style={{ fontWeight: 700, textAlign: "left" }}>
+              Your Review: <br></br>
+              <textarea
+                style={{
+                  width: "350px",
+                  height: "150px",
+                  border: "2px solid #7293A0",
+                  fontSize: "16px",
+                  padding: "5px",
+                }}
+                value={reviewValue}
+                onChange={(e) => {
+                  setReviewValue(e.target.value);
+                  setReviewSubmitted(false);
+
+                  debouncedReviewUpdate(reviewValue, album.id);
+                }}
+              >
+                {reviewValue}
+              </textarea>
+            </label>
+            <br></br>
+            {reviewSubmitted && <span>Review saved!</span>}
           </div>
         ) : (
           <p>
