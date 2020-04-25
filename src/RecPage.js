@@ -139,9 +139,16 @@ function RecPage({ name }) {
         {album ? (
           <div>
             <h3 style={{ backgroundColor: "#21D19F", display: "inline-block" }}>
-              <b>
-                {album.fields.Title} by {album.fields.Artist}
-              </b>
+              <b>{album.fields.Title}</b>
+            </h3>
+            <br></br>
+            <h3
+              style={{
+                backgroundColor: "#e868ff",
+                display: "inline-block",
+              }}
+            >
+              <b>by {album.fields.Artist}</b>
             </h3>
             <h4>
               <i>
