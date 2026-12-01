@@ -1,0 +1,45 @@
+# CLAUDE.md
+
+Recordmendations: one album a day between Frankie and Brittany (or a small group). README.md says
+what it does and how it's built. Expo specifics are in AGENTS.md:
+
+@AGENTS.md
+
+## Commands
+
+```bash
+npm install && npm install --prefix server   # both, before anything else runs
+npm run dev:api      # API on :8787, emails and notifications printed
+npm run web          # the app in a browser
+npm run verify       # tsc (app and server), vitest (also in UTC+14), git status: before every commit
+```
+
+Read the closing `git status` of `npm run verify`: an uncommitted file looks exactly like a passing run.
+
+## Rules
+
+- **The album day belongs to `shared/day.ts`.** A person's day starts at their drop hour in their own
+  time zone (`albumDayKey`), so 6 AM is still yesterday's album. Never cut a day out of
+  `toISOString()` (UTC) or use a bare `new Date()` as "today". Fixtures are explicit instants with a
+  stated zone; `npm run test:tz` runs the suite in three zones.
+- **`deliverDue` (server/src/drops.ts) is the only place an album is delivered.** The timer, opening
+  Today and queueing an album all call it. One a day per group per person, only during the drop
+  window (11 hours from the drop hour, so an evening pick waits for the morning).
+- **An album lined up for someone is a surprise until it arrives.** Anything new that exposes a rec
+  goes through `canSeeRec` (server/src/views.ts) and gets a case in `server/test/visibility.test.ts`.
+- **Every change checks permission in `server/src/actions.ts`**, not in the app.
+- **Node runs the server's TypeScript directly**: imports use `.ts` extensions, type-only imports use
+  `import type`, no enums or parameter properties. `shared/` is imported by both, so it keeps `.ts`
+  extensions and no dependencies.
+- **Migrations** (`server/src/db.ts`) are append-only once deployed.
+- **Screens take colors, sizes and type from `src/ui/theme.ts` and `src/ui/kit.tsx`**, never literals.
+  The web and the phone share every screen; a platform difference goes in a `*.web.ts` /
+  `*.ios.tsx` file beside the shared one.
+- Tests cover `shared/` and the server. There is no component renderer: verify a UI change in the
+  browser (`npm run dev:api` + `npm run web`) and say what you checked.
+
+## Copy
+
+Plain and friendly. Say what happened and what to do ("Couldn't save your rating", then the reason).
+Buttons say what they do. American English. No em dashes in anything a person reads, commit messages
+and PR descriptions included (code comments are exempt).

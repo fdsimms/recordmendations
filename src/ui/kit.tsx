@@ -1,0 +1,398 @@
+/**
+ * The pieces every screen is built from. Screens take their type, buttons, fields and cards from
+ * here, so the app reads as one thing on the phone and the web.
+ */
+import React from 'react';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextInputProps,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
+import { font, personColor, radius, READABLE, size, space, useColors } from './theme';
+import { Icon, type IconName } from './Icon';
+
+// ==== Type ====
+
+type Variant = 'display' | 'title' | 'heading' | 'body' | 'small' | 'label';
+
+export function T({
+  v = 'body',
+  soft,
+  color,
+  style,
+  children,
+  numberOfLines,
+  center,
+  selectable,
+}: {
+  v?: Variant;
+  soft?: boolean;
+  color?: string;
+  style?: StyleProp<TextStyle>;
+  children: React.ReactNode;
+  numberOfLines?: number;
+  center?: boolean;
+  selectable?: boolean;
+}) {
+  const c = useColors();
+  const base: TextStyle =
+    v === 'display'
+      ? { fontFamily: font.display, fontSize: size.display, lineHeight: size.display * 1.08, letterSpacing: -0.8 }
+      : v === 'title'
+        ? { fontFamily: font.display, fontSize: size.title, lineHeight: size.title * 1.15, letterSpacing: -0.5 }
+        : v === 'heading'
+          ? { fontFamily: font.heading, fontSize: size.heading, lineHeight: size.heading * 1.25, letterSpacing: -0.2 }
+          : v === 'small'
+            ? { fontSize: size.small, lineHeight: size.small * 1.4 }
+            : v === 'label'
+              ? { fontFamily: font.semi, fontSize: size.tiny, lineHeight: size.tiny * 1.4, letterSpacing: 1.2, textTransform: 'uppercase' }
+              : { fontSize: size.body, lineHeight: size.body * 1.45 };
+  return (
+    <Text
+      selectable={selectable}
+      numberOfLines={numberOfLines}
+      style={[base, { color: color ?? (soft || v === 'label' ? c.inkSoft : c.ink) }, center && { textAlign: 'center' }, style]}
+    >
+      {children}
+    </Text>
+  );
+}
+
+/** The old app's highlighter: mint behind album titles, pink behind artists. */
+export function Highlight({ kind, children, v = 'heading', numberOfLines }: { kind: 'title' | 'artist'; children: React.ReactNode; v?: Variant; numberOfLines?: number }) {
+  const c = useColors();
+  return (
+    <View style={{ flexDirection: 'row' }}>
+      <T
+        v={v}
+        color={c.highlightInk}
+        numberOfLines={numberOfLines}
+        style={{ backgroundColor: kind === 'title' ? c.mint : c.pink, paddingHorizontal: 6, borderRadius: 4, overflow: 'hidden', flexShrink: 1 }}
+      >
+        {children}
+      </T>
+    </View>
+  );
+}
+
+// ==== Layout ====
+
+/**
+ * A screen's scrolling body: a centered column on wide screens, the safe area at the top when the
+ * screen has no header of its own (`topInset`), and pull to refresh when given `onRefresh`.
+ */
+export function Screen({
+  children,
+  topInset,
+  onRefresh,
+  refreshing = false,
+  contentStyle,
+  keyboard,
+}: {
+  children: React.ReactNode;
+  topInset?: boolean;
+  onRefresh?: () => void;
+  refreshing?: boolean;
+  contentStyle?: StyleProp<ViewStyle>;
+  keyboard?: boolean;
+}) {
+  const c = useColors();
+  const insets = useSafeAreaInsets();
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: c.bg }}
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode={keyboard ? 'interactive' : 'on-drag'}
+      automaticallyAdjustKeyboardInsets={keyboard}
+      refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.inkSoft} /> : undefined}
+      contentContainerStyle={[
+        {
+          paddingHorizontal: space.xl - 4,
+          paddingTop: (topInset ? insets.top : 0) + space.lg,
+          paddingBottom: insets.bottom + 96,
+          width: '100%',
+          maxWidth: READABLE,
+          alignSelf: 'center',
+          gap: space.xl,
+        },
+        contentStyle,
+      ]}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+export function Card({ children, style, onPress }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) {
+  const c = useColors();
+  const box: ViewStyle = { backgroundColor: c.surface, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, padding: space.lg, gap: space.md };
+  if (!onPress) return <View style={[box, style]}>{children}</View>;
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [box, pressed && { opacity: 0.85 }, style]}>
+      {children}
+    </Pressable>
+  );
+}
+
+export function Row({ children, gap = space.md, style, wrap }: { children: React.ReactNode; gap?: number; style?: StyleProp<ViewStyle>; wrap?: boolean }) {
+  return <View style={[{ flexDirection: 'row', alignItems: 'center', gap }, wrap && { flexWrap: 'wrap' }, style]}>{children}</View>;
+}
+
+export function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: space.md }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T v="label">{title}</T>
+        {action}
+      </Row>
+      {children}
+    </View>
+  );
+}
+
+// ==== Controls ====
+
+export function tap() {
+  if (Platform.OS === 'ios') void Haptics.selectionAsync();
+}
+
+export function Button({
+  label,
+  onPress,
+  kind = 'primary',
+  icon,
+  busy,
+  disabled,
+  small,
+  style,
+  accessibilityLabel,
+}: {
+  label: string;
+  onPress: () => void;
+  kind?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  icon?: IconName;
+  busy?: boolean;
+  disabled?: boolean;
+  small?: boolean;
+  style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
+}) {
+  const c = useColors();
+  const bg = kind === 'primary' ? c.primary : kind === 'secondary' ? c.fill : 'transparent';
+  const fg = kind === 'primary' ? c.onPrimary : kind === 'danger' ? c.danger : kind === 'ghost' ? c.accent : c.ink;
+  const off = disabled || busy;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled: !!off, busy: !!busy }}
+      disabled={off}
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      style={({ pressed }) => [
+        {
+          backgroundColor: bg,
+          borderRadius: radius.pill,
+          paddingVertical: small ? 8 : 14,
+          paddingHorizontal: small ? 14 : 22,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: space.sm,
+          opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
+          borderWidth: kind === 'danger' ? StyleSheet.hairlineWidth : 0,
+          borderColor: c.danger,
+        },
+        style,
+      ]}
+    >
+      {busy ? <ActivityIndicator size="small" color={fg} /> : icon ? <Icon name={icon} size={small ? 16 : 18} color={fg} /> : null}
+      <Text style={{ color: fg, fontFamily: font.heading, fontSize: small ? size.small : size.body }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** A round icon-only button, for a header or a row's end. */
+export function IconButton({ icon, onPress, label, color, size: s = 22 }: { icon: IconName; onPress: () => void; label: string; color?: string; size?: number }) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={10}
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      style={({ pressed }) => ({ padding: 6, borderRadius: radius.pill, opacity: pressed ? 0.6 : 1 })}
+    >
+      <Icon name={icon} size={s} color={color ?? c.ink} />
+    </Pressable>
+  );
+}
+
+export function Field({ label, hint, error, style, ...props }: TextInputProps & { label?: string; hint?: string; error?: string | null }) {
+  const c = useColors();
+  return (
+    <View style={{ gap: space.sm }}>
+      {label ? <T v="label">{label}</T> : null}
+      <TextInput
+        placeholderTextColor={c.inkFaint}
+        {...props}
+        style={[
+          {
+            backgroundColor: c.surface,
+            borderRadius: radius.md,
+            borderWidth: 1,
+            borderColor: error ? c.danger : c.border,
+            paddingHorizontal: space.lg,
+            paddingVertical: props.multiline ? 12 : 13,
+            fontSize: size.body,
+            color: c.ink,
+            minHeight: props.multiline ? 96 : undefined,
+            textAlignVertical: props.multiline ? 'top' : 'center',
+          },
+          Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+          style,
+        ]}
+      />
+      {error ? <T v="small" color={c.danger}>{error}</T> : hint ? <T v="small" soft>{hint}</T> : null}
+    </View>
+  );
+}
+
+/** A row of pills where one is chosen. */
+export function Choice<V extends string | number | null>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: V; label: string }[];
+  value: V;
+  onChange: (v: V) => void;
+}) {
+  const c = useColors();
+  return (
+    <Row gap={space.sm} wrap>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={String(o.value)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+            onPress={() => {
+              tap();
+              onChange(o.value);
+            }}
+            style={({ pressed }) => ({
+              paddingVertical: 9,
+              paddingHorizontal: 15,
+              borderRadius: radius.pill,
+              backgroundColor: on ? c.primary : c.surface,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: on ? c.primary : c.border,
+              opacity: pressed ? 0.8 : 1,
+            })}
+          >
+            <Text style={{ color: on ? c.onPrimary : c.ink, fontFamily: font.semi, fontSize: size.small }}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </Row>
+  );
+}
+
+/** A setting that's on or off, as a whole tappable row. */
+export function Toggle({ label, hint, value, onChange }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void }) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      onPress={() => {
+        tap();
+        onChange(!value);
+      }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.xs }}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <T>{label}</T>
+        {hint ? <T v="small" soft>{hint}</T> : null}
+      </View>
+      <View style={{ width: 50, height: 30, borderRadius: 15, backgroundColor: value ? c.accent : c.fill, padding: 3, alignItems: value ? 'flex-end' : 'flex-start' }}>
+        <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: value ? c.onAccent : c.surface, borderWidth: value ? 0 : StyleSheet.hairlineWidth, borderColor: c.border }} />
+      </View>
+    </Pressable>
+  );
+}
+
+// ==== People and states ====
+
+export function Avatar({ name, size: s = 32 }: { name: string; size?: number }) {
+  const c = useColors();
+  return (
+    <View style={{ width: s, height: s, borderRadius: s / 2, backgroundColor: personColor(name, c), alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontFamily: font.display, fontSize: s * 0.45, color: c.highlightInk }}>{name.slice(0, 1).toUpperCase()}</Text>
+    </View>
+  );
+}
+
+export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const c = useColors();
+  return (
+    <View style={{ gap: space.sm, padding: space.lg, borderRadius: radius.md, backgroundColor: c.fill }}>
+      <T color={c.danger}>{message}</T>
+      {onRetry ? <Button label="Try again" kind="secondary" small onPress={onRetry} style={{ alignSelf: 'flex-start' }} /> : null}
+    </View>
+  );
+}
+
+export function Loading() {
+  const c = useColors();
+  return (
+    <View style={{ paddingVertical: space.xxl, alignItems: 'center' }}>
+      <ActivityIndicator color={c.inkSoft} />
+    </View>
+  );
+}
+
+export function Divider() {
+  const c = useColors();
+  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border }} />;
+}
+
+/** A tappable list row: an optional leading piece, a title and subtitle, and a chevron. */
+export function ListRow({ leading, title, subtitle, onPress, trailing }: { leading?: React.ReactNode; title: string; subtitle?: string; onPress?: () => void; trailing?: React.ReactNode }) {
+  const c = useColors();
+  return (
+    <Pressable
+      disabled={!onPress}
+      onPress={onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, opacity: pressed ? 0.7 : 1 })}
+    >
+      {leading}
+      <View style={{ flex: 1, gap: 1 }}>
+        <T numberOfLines={1}>{title}</T>
+        {subtitle ? <T v="small" soft numberOfLines={2}>{subtitle}</T> : null}
+      </View>
+      {trailing ?? (onPress ? <Icon name="chevronRight" size={18} color={c.inkFaint} /> : null)}
+    </Pressable>
+  );
+}

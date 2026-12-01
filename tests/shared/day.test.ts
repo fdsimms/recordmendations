@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDaysToKey, albumDayKey, dayLabel, hourLabel, listeningStreak, wallClock } from '../../shared/day.ts';
+import { addDaysToKey, albumDayKey, dayLabel, hourLabel, listeningStreak, shortDate, wallClock } from '../../shared/day.ts';
 
 describe('albumDayKey', () => {
   it('is still yesterday before the drop hour, in the person’s own zone', () => {
@@ -42,6 +42,7 @@ describe('day helpers', () => {
     expect(dayLabel('2026-11-28', '2026-12-01')).toBe('Saturday');
     expect(dayLabel('2026-03-04', '2026-12-01')).toBe('Mar 4');
     expect(dayLabel('2025-03-04', '2026-12-01')).toBe('Mar 4, 2025');
+    expect(shortDate('2026-12-01')).toBe('Dec 1, 2026');
   });
 
   it('writes hours as a clock does', () => {

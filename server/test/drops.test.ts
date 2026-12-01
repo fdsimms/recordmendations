@@ -112,7 +112,7 @@ describe('the daily drop', () => {
     await t.call('POST', '/recs', a.session, { groupId: g, albumId, toUserId: b.id });
     const again = await t.call('POST', '/recs', a.session, { groupId: g, albumId, toUserId: b.id });
     expect(again.status).toBe(409);
-    expect(again.body.error).toMatch(/already got this album from Ana/);
+    expect(again.body.error).toBe('They already got this album from Ana on Dec 1, 2026.');
   });
 
   it('puts the queue in the order the sender chose', async () => {

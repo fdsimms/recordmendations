@@ -98,6 +98,12 @@ export function dayLabel(key: string, todayKey: string): string {
   return y === ty ? `${MONTHS[m - 1]} ${d}` : `${MONTHS[m - 1]} ${d}, ${y}`;
 }
 
+/** "Dec 1, 2026": an album day written out where there's no "today" to compare it with. */
+export function shortDate(key: string): string {
+  const [y, m, d] = key.split('-').map(Number);
+  return `${MONTHS[m - 1]} ${d}, ${y}`;
+}
+
 /**
  * How many days in a row, ending today or yesterday, have a listened album. Today not being
  * listened to yet doesn't break the streak: the day isn't over.

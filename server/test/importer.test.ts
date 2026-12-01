@@ -53,3 +53,41 @@ describe('importing the old Airtable table', () => {
     expect(res.body.error).toBe('Say who "Brittany" is in this group.');
   });
 });
+
+describe('filling in imported albums', () => {
+  it('adds artwork and tracks from the catalog, and joins an album that is already stored', async () => {
+    const { enrichAlbums } = await import('../src/importer.ts');
+    const t = setup();
+    const f = await t.person('Frankie');
+    const b = await t.person('Brittany');
+    const g = await t.group('Us', [f, b]);
+    // In Rainbows (FakeMusic's 1000) is already stored from a new-style send.
+    await t.call('POST', '/recs', f.session, { groupId: g, albumId: await t.album('1000'), toUserId: b.id });
+    await t.call('POST', `/groups/${g}/import`, f.session, { csv: CSV, people: { Frankie: f.id, Brittany: b.id } });
+    await enrichAlbums(t.ctx, 10);
+    const rows = t.db.prepare('SELECT title, apple_id, artwork_url, links FROM albums ORDER BY title').all() as { title: string; apple_id: string | null; artwork_url: string | null; links: string }[];
+    expect(rows.map((r) => r.title)).toEqual(['Blue', 'Discovery', 'In Rainbows']);
+    expect(rows.every((r) => r.apple_id && r.artwork_url)).toBe(true);
+    // The merged album kept the old app's exact Spotify link.
+    expect(JSON.parse(rows[2].links).spotify).toBe('https://open.spotify.com/album/5vkqYmiPBYLaalcmjujWxK');
+  });
+
+  it('tries again later when the catalog is refusing', async () => {
+    const { enrichAlbums } = await import('../src/importer.ts');
+    const { HttpError } = await import('../src/errors.ts');
+    const t = setup();
+    const f = await t.person('Frankie');
+    const b = await t.person('Brittany');
+    const g = await t.group('Us', [f, b]);
+    await t.call('POST', `/groups/${g}/import`, f.session, { csv: CSV, people: { Frankie: f.id, Brittany: b.id } });
+    const search = t.music.search.bind(t.music);
+    t.music.search = async () => {
+      throw new HttpError(503, 'busy');
+    };
+    await enrichAlbums(t.ctx, 10);
+    expect((t.db.prepare('SELECT COUNT(*) AS n FROM albums WHERE enriched_at IS NULL').get() as { n: number }).n).toBe(3);
+    t.music.search = search;
+    await enrichAlbums(t.ctx, 10);
+    expect((t.db.prepare('SELECT COUNT(*) AS n FROM albums WHERE artwork_url IS NOT NULL').get() as { n: number }).n).toBe(3);
+  });
+});

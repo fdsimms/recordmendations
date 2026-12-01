@@ -5,6 +5,13 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src", "shared", "tests", "expo-env.d.ts", ".expo/types/**/*.ts"],
-  "exclude": ["server", "node_modules"]
+  "include": [
+    "src",
+    "shared",
+    "tests"
+  ],
+  "exclude": [
+    "server",
+    "node_modules"
+  ]
 }

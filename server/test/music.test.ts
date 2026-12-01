@@ -105,3 +105,18 @@ describe('reading page titles', () => {
     expect(pageMeta('<meta content="Simon &amp; Garfunkel" property="og:title">').ogTitle).toBe('Simon & Garfunkel');
   });
 });
+
+describe('asking the catalog', () => {
+  it('reuses a recent answer instead of asking again', async () => {
+    const { f, asked } = fakeFetch([['https://itunes.apple.com/search', json(search)]]);
+    const music = new CatalogMusic({ fetch: f });
+    await music.search('in rainbows');
+    await music.search('in rainbows');
+    expect(asked).toHaveLength(1);
+  });
+
+  it('says the catalog is busy when Apple refuses', async () => {
+    const { f } = fakeFetch([['https://itunes.apple.com/search', () => new Response('', { status: 403 })]]);
+    await expect(new CatalogMusic({ fetch: f }).search('x')).rejects.toThrow(/didn't answer/);
+  });
+});

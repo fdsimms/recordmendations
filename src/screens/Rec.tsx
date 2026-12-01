@@ -1,0 +1,390 @@
+/**
+ * One album someone sent: where to play it, your own rating, note and favorite tracks (saved as you
+ * go), what everyone else it reached thought, and the conversation about it. The sender also sees
+ * who it's still on its way to, and can change their note or take it out of the queue.
+ */
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { albumDayKey, dayLabel } from '../../shared/day';
+import { COMMENT_MAX, NOTE_MAX, REC_NOTE_MAX, type Delivery, type RecDetail, type Review, type Track } from '../../shared/types';
+import { del, messageOf, patch, post } from '../lib/api';
+import { confirm, notify } from '../lib/confirm';
+import { useMe } from '../lib/session';
+import { invalidate, useApi } from '../lib/useApi';
+import { AlbumTitle, OpenButtons, SenderNote, albumFacts } from '../ui/Album';
+import { AlbumArt } from '../ui/AlbumArt';
+import { Icon } from '../ui/Icon';
+import { Avatar, Button, Card, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, tap } from '../ui/kit';
+import { Stars, ratingWord } from '../ui/Stars';
+import { font, space, useColors } from '../ui/theme';
+
+const trackKey = (t: Track) => `${t.disc}-${t.number}`;
+const duration = (ms: number | null) => (ms ? `${Math.floor(ms / 60000)}:${String(Math.round((ms % 60000) / 1000)).padStart(2, '0')}` : '');
+
+export function RecScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const me = useMe();
+  const { data, error, reload, setData } = useApi<RecDetail>(`/recs/${id}`);
+
+  useEffect(() => {
+    void post(`/recs/${id}/read`).catch(() => undefined);
+  }, [id, data?.comments.length]);
+
+  if (error && !data) {
+    return (
+      <Screen>
+        <ErrorNote message={error} onRetry={reload} />
+      </Screen>
+    );
+  }
+  if (!data) {
+    return (
+      <Screen>
+        <Loading />
+      </Screen>
+    );
+  }
+  const todayKey = albumDayKey(new Date(), me.timeZone, me.dropHour);
+  const mine = data.myDelivery;
+  const isSender = data.from.id === me.id;
+  const others = data.reviews.filter((r) => r.userId !== me.id);
+  const setMine = (d: Delivery) => setData({ ...data, myDelivery: d });
+
+  return (
+    <Screen keyboard>
+      <Stack.Screen options={{ title: data.album.title }} />
+      <View style={{ alignItems: 'center' }}>
+        <AlbumArt uri={data.album.artworkUrl} size={240} record={!!mine && mine.dayKey === todayKey} />
+      </View>
+      <View style={{ gap: space.sm }}>
+        <AlbumTitle album={data.album} big />
+        <T v="small" soft>
+          {albumFacts(data.album)}
+        </T>
+        <T v="small" soft>
+          {isSender ? `You sent it ${data.to ? `to ${data.to.name}` : 'to everyone'} in ${data.groupName}` : `From ${data.from.name}`}
+          {mine ? ` · ${dayLabel(mine.dayKey, todayKey)}` : ''}
+        </T>
+      </View>
+      {isSender ? <SenderTools rec={data} onChanged={reload} /> : <SenderNote note={data.note} from={data.from.name} />}
+      <OpenButtons album={data.album} service={me.service} />
+      {mine ? <MyReview d={mine} onChange={setMine} /> : null}
+      {data.album.tracks.length > 0 ? <Tracklist tracks={data.album.tracks} mine={mine} reviews={others} onChange={setMine} /> : null}
+      {others.length > 0 ? (
+        <Section title={isSender ? 'What they thought' : 'What the others thought'}>
+          {others.map((r) => (
+            <ReviewCard key={r.userId} r={r} tracks={data.album.tracks} todayKey={todayKey} />
+          ))}
+        </Section>
+      ) : null}
+      {isSender && data.waitingFor.length > 0 ? (
+        <T v="small" soft>
+          Still on its way to {data.waitingFor.map((p) => p.name).join(', ')}.
+        </T>
+      ) : null}
+      <Comments rec={data} onChange={(rec) => setData(rec)} />
+    </Screen>
+  );
+}
+
+// ==== Your review ====
+
+function MyReview({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => void }) {
+  const c = useColors();
+  const [note, setNote] = useState(d.mine.note);
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latest = useRef(d);
+  latest.current = d;
+
+  const save = async (changes: Record<string, unknown>) => {
+    setState('saving');
+    try {
+      onChange(await patch<Delivery>(`/deliveries/${d.id}`, changes));
+      setState('saved');
+      invalidate();
+    } catch (e) {
+      setState('error');
+      notify("Couldn't save that", messageOf(e));
+    }
+  };
+
+  // The note saves itself a moment after you stop typing, like the old app.
+  const onNote = (t: string) => {
+    setNote(t);
+    setState('idle');
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => void save({ note: t }), 1200);
+  };
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  return (
+    <Card style={{ gap: space.lg }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T v="label">Your take</T>
+        <T v="small" soft>
+          {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state === 'error' ? 'Not saved' : ''}
+        </T>
+      </Row>
+      <View style={{ gap: space.sm }}>
+        <Stars
+          value={d.mine.rating}
+          size={32}
+          onChange={(rating) => {
+            onChange({ ...d, mine: { ...d.mine, rating } });
+            void save({ rating });
+          }}
+        />
+        <T v="small" soft>
+          {ratingWord(d.mine.rating)}
+        </T>
+      </View>
+      <Field value={note} onChangeText={onNote} placeholder="What did you think?" multiline maxLength={NOTE_MAX} hint={note.length > NOTE_MAX - 100 ? `${note.length}/${NOTE_MAX}` : undefined} />
+      <Pressable
+        onPress={() => {
+          tap();
+          void save({ listened: !d.mine.listenedAt });
+        }}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: !!d.mine.listenedAt }}
+      >
+        <Row gap={space.sm}>
+          <Icon name="check" size={20} color={d.mine.listenedAt ? c.accent : c.inkFaint} strokeWidth={2.6} />
+          <T color={d.mine.listenedAt ? c.accent : c.inkSoft} style={{ fontFamily: font.semi }}>
+            {d.mine.listenedAt ? 'Listened' : 'Mark as listened'}
+          </T>
+        </Row>
+      </Pressable>
+    </Card>
+  );
+}
+
+function Tracklist({ tracks, mine, reviews, onChange }: { tracks: Track[]; mine: Delivery | null; reviews: Review[]; onChange: (d: Delivery) => void }) {
+  const c = useColors();
+  const discs = new Set(tracks.map((t) => t.disc)).size > 1;
+  const favs = new Set(mine?.mine.favoriteTracks ?? []);
+  const toggle = async (key: string) => {
+    if (!mine) return;
+    const next = favs.has(key) ? [...favs].filter((k) => k !== key) : [...favs, key];
+    onChange({ ...mine, mine: { ...mine.mine, favoriteTracks: next } });
+    try {
+      onChange(await patch<Delivery>(`/deliveries/${mine.id}`, { favoriteTracks: next }));
+    } catch (e) {
+      onChange(mine);
+      notify("Couldn't save that", messageOf(e));
+    }
+  };
+  return (
+    <Section title={mine ? 'Tracks · tap the heart on your favorites' : 'Tracks'}>
+      <Card style={{ gap: 0, paddingVertical: space.sm }}>
+        {tracks.map((t, i) => {
+          const key = trackKey(t);
+          const lovedBy = reviews.filter((r) => r.favoriteTracks.includes(key)).map((r) => r.name);
+          const on = favs.has(key);
+          return (
+            <View key={key}>
+              {i > 0 ? <Divider /> : null}
+              <Row gap={space.md} style={{ paddingVertical: 10 }}>
+                <T v="small" soft style={{ width: discs ? 34 : 22, textAlign: 'right' }}>
+                  {discs ? `${t.disc}.${t.number}` : t.number}
+                </T>
+                <View style={{ flex: 1 }}>
+                  <T numberOfLines={2}>{t.title}</T>
+                  {lovedBy.length ? (
+                    <T v="small" color={c.accent}>
+                      ♥ {lovedBy.join(', ')}
+                    </T>
+                  ) : null}
+                </View>
+                <T v="small" soft>
+                  {duration(t.ms)}
+                </T>
+                {mine ? (
+                  <Pressable onPress={() => void toggle(key)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`Favorite ${t.title}`}>
+                    <Icon name="heart" size={20} color={on ? c.star : c.inkFaint} fill={on ? c.star : undefined} />
+                  </Pressable>
+                ) : null}
+              </Row>
+            </View>
+          );
+        })}
+      </Card>
+    </Section>
+  );
+}
+
+function ReviewCard({ r, tracks, todayKey }: { r: Review; tracks: Track[]; todayKey: string }) {
+  const favorites = tracks.filter((t) => r.favoriteTracks.includes(trackKey(t))).map((t) => t.title);
+  const nothing = !r.rating && !r.note && !r.listenedAt;
+  return (
+    <Card>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Row gap={space.sm}>
+          <Avatar name={r.name} size={28} />
+          <T style={{ fontFamily: font.semi }}>{r.name}</T>
+        </Row>
+        <T v="small" soft>
+          {dayLabel(r.dayKey, todayKey)}
+        </T>
+      </Row>
+      {r.rating ? <Stars value={r.rating} size={18} /> : null}
+      {r.note ? <T selectable>{r.note}</T> : null}
+      {favorites.length ? (
+        <T v="small" soft>
+          Favorites: {favorites.join(', ')}
+        </T>
+      ) : null}
+      {nothing ? (
+        <T v="small" soft>
+          Hasn't listened yet.
+        </T>
+      ) : !r.rating && !r.note && r.listenedAt ? (
+        <T v="small" soft>
+          Listened, no review yet.
+        </T>
+      ) : null}
+    </Card>
+  );
+}
+
+// ==== The sender's tools ====
+
+function SenderTools({ rec, onChanged }: { rec: RecDetail; onChanged: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [note, setNote] = useState(rec.note);
+  const [busy, setBusy] = useState(false);
+  const delivered = rec.reviews.length > 0;
+  const stillGoing = !rec.withdrawn && rec.waitingFor.length > 0;
+  if (editing) {
+    return (
+      <View style={{ gap: space.md }}>
+        <Field label="Your note" value={note} onChangeText={setNote} multiline maxLength={REC_NOTE_MAX} placeholder="Why they'll like it" hint={`${note.length}/${REC_NOTE_MAX}`} autoFocus />
+        <Row>
+          <Button
+            label="Save"
+            small
+            busy={busy}
+            onPress={async () => {
+              setBusy(true);
+              try {
+                await patch(`/recs/${rec.id}`, { note });
+                setEditing(false);
+                onChanged();
+              } catch (e) {
+                notify("Couldn't save your note", messageOf(e));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+          <Button label="Cancel" small kind="ghost" onPress={() => setEditing(false)} />
+        </Row>
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: space.md }}>
+      {rec.note ? <SenderNote note={rec.note} from="Your note" /> : null}
+      <Row wrap gap={space.sm}>
+        <Button label={rec.note ? 'Edit note' : 'Add a note'} kind="secondary" small icon="edit" onPress={() => setEditing(true)} />
+        {stillGoing ? (
+          <Button
+            label={delivered ? 'Stop sending' : 'Remove from queue'}
+            kind="danger"
+            small
+            icon="trash"
+            onPress={async () => {
+              const ok = await confirm(
+                delivered ? 'Stop sending this album?' : 'Remove from your queue?',
+                delivered ? `${rec.waitingFor.map((p) => p.name).join(', ')} won't get it. Whoever already has it keeps it.` : "It won't go to anyone.",
+                delivered ? 'Stop sending' : 'Remove',
+              );
+              if (!ok) return;
+              try {
+                await del(`/recs/${rec.id}`);
+                invalidate();
+                if (delivered) onChanged();
+                else router.back();
+              } catch (e) {
+                notify("Couldn't remove it", messageOf(e));
+              }
+            }}
+          />
+        ) : null}
+      </Row>
+    </View>
+  );
+}
+
+// ==== Comments ====
+
+function Comments({ rec, onChange }: { rec: RecDetail; onChange: (r: RecDetail) => void }) {
+  const me = useMe();
+  const c = useColors();
+  const [body, setBody] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(await post<RecDetail>(`/recs/${rec.id}/comments`, { body }));
+      setBody('');
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section title="Talk about it">
+      {rec.comments.length === 0 ? (
+        <T v="small" soft>
+          No comments yet.
+        </T>
+      ) : (
+        <View style={{ gap: space.md }}>
+          {rec.comments.map((cm) => {
+            const own = cm.userId === me.id;
+            return (
+              <View key={cm.id} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' }}>
+                <Avatar name={cm.name} size={28} />
+                <View style={{ flex: 1, backgroundColor: own ? c.fill : c.surface, borderRadius: 14, padding: space.md, gap: 2, borderWidth: own ? 0 : 1, borderColor: c.border }}>
+                  <Row style={{ justifyContent: 'space-between' }}>
+                    <T v="small" style={{ fontFamily: font.semi }}>
+                      {cm.name}
+                    </T>
+                    {own ? (
+                      <IconButton
+                        icon="trash"
+                        size={14}
+                        color={c.inkFaint}
+                        label="Delete comment"
+                        onPress={async () => {
+                          if (!(await confirm('Delete this comment?', 'It goes for everyone.', 'Delete'))) return;
+                          await del(`/comments/${cm.id}`);
+                          onChange({ ...rec, comments: rec.comments.filter((x) => x.id !== cm.id) });
+                        }}
+                      />
+                    ) : null}
+                  </Row>
+                  <T selectable>{cm.body}</T>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      )}
+      <Field value={body} onChangeText={setBody} placeholder={rec.from.id === me.id ? 'Ask what they thought' : `Say something to ${rec.from.name}`} multiline maxLength={COMMENT_MAX} error={error} style={{ minHeight: 56 }} />
+      <Row>
+        <Button label="Send" small icon="send" onPress={() => void send()} busy={busy} disabled={!body.trim()} />
+      </Row>
+    </Section>
+  );
+}

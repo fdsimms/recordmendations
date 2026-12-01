@@ -12,6 +12,8 @@ const env = process.env;
 const dev = env.NODE_ENV !== 'production';
 const db = openDb(env.DATABASE_PATH ?? 'recordmendations.db');
 
+if (!dev && !env.RESEND_API_KEY) console.warn('RESEND_API_KEY is not set: sign-in codes are only printed in these logs, nobody gets an email.');
+
 const ctx: Ctx = {
   db,
   mailer: env.RESEND_API_KEY ? new ResendMailer(env.RESEND_API_KEY, env.MAIL_FROM ?? 'Recordmendations <albums@frankiesimms.com>') : new LogMailer(),

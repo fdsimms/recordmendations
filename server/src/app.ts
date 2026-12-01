@@ -5,7 +5,7 @@ import { HttpError } from './errors.ts';
 import { CODE_MINUTES, endSession, issueCode, normalizeEmail, userForSession, verifyCode, verifyToken, type UserRow } from './auth.ts';
 import * as act from './actions.ts';
 import * as views from './views.ts';
-import { cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
+import { albumRow, cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
 import { announce, deliverDue, deliverForRec } from './drops.ts';
 import { importAirtable, readAirtableCsv } from './importer.ts';
 import { layout } from './mail.ts';
@@ -143,6 +143,10 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   // ==== Albums ====
 
   app.get('/albums/search', async (c) => c.json(await ctx.music.search(c.req.query('q') ?? '')));
+  app.get('/albums/:id', (c) => {
+    if (!albumRow(db, c.req.param('id'))) throw new HttpError(404, "That album couldn't be found. Search for it again.");
+    return c.json(getAlbum(db, c.req.param('id')));
+  });
   app.post('/albums/resolve', async (c) => {
     const b = await body(c);
     const appleId = b.appleId ? String(b.appleId) : undefined;

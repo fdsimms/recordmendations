@@ -1,7 +1,7 @@
 /** Every change. Each checks that the person may make it: the app hides buttons, the server decides. */
 import { randomInt } from 'node:crypto';
 import { COMMENT_MAX, GROUP_MEMBERS_MAX, GROUP_NAME_MAX, NAME_MAX, NOTE_MAX, REC_NOTE_MAX } from '../../shared/types.ts';
-import { isValidTimeZone } from '../../shared/day.ts';
+import { isValidTimeZone, shortDate } from '../../shared/day.ts';
 import { SERVICES } from '../../shared/links.ts';
 import type { UserRow } from './auth.ts';
 import type { Ctx } from './context.ts';
@@ -66,7 +66,7 @@ export function deleteAccount(db: DB, user: UserRow) {
   tx(db, () => {
     // Groups they made pass to whoever joined next; a group left empty goes.
     for (const g of db.prepare('SELECT id FROM groups WHERE created_by = ?').all(user.id) as { id: string }[]) {
-      const next = db.prepare('SELECT user_id FROM members WHERE group_id = ? AND user_id != ? ORDER BY joined_at LIMIT 1').get(g.id, user.id) as { user_id: string } | undefined;
+      const next = db.prepare('SELECT user_id FROM members WHERE group_id = ? AND user_id != ? ORDER BY joined_at, rowid LIMIT 1').get(g.id, user.id) as { user_id: string } | undefined;
       if (next) db.prepare('UPDATE groups SET created_by = ? WHERE id = ?').run(next.user_id, g.id);
       else db.prepare('DELETE FROM groups WHERE id = ?').run(g.id);
     }
@@ -129,7 +129,7 @@ export function resetInvite(db: DB, user: UserRow, groupId: string) {
 export function invitePreview(db: DB, code: unknown) {
   const g = db.prepare('SELECT id, name FROM groups WHERE invite_code = ?').get(normalizeInviteCode(code)) as { id: string; name: string } | undefined;
   if (!g) throw new HttpError(404, "That invite isn't valid anymore. Ask for a new link.");
-  const people = (db.prepare('SELECT u.name, u.email FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? ORDER BY m.joined_at').all(g.id) as {
+  const people = (db.prepare('SELECT u.name, u.email FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? ORDER BY m.joined_at, m.rowid').all(g.id) as {
     name: string | null;
     email: string;
   }[]).map((u) => displayName(u));
@@ -152,7 +152,7 @@ export function removeMember(db: DB, user: UserRow, groupId: string, memberId: s
   if (memberId !== user.id && g.created_by !== user.id) throw new HttpError(403, 'Only the person who made the group can remove people from it.');
   tx(db, () => {
     db.prepare('DELETE FROM members WHERE group_id = ? AND user_id = ?').run(groupId, memberId);
-    const left = db.prepare('SELECT user_id FROM members WHERE group_id = ? ORDER BY joined_at LIMIT 1').get(groupId) as { user_id: string } | undefined;
+    const left = db.prepare('SELECT user_id FROM members WHERE group_id = ? ORDER BY joined_at, rowid LIMIT 1').get(groupId) as { user_id: string } | undefined;
     if (!left) db.prepare('DELETE FROM groups WHERE id = ?').run(groupId);
     else if (g.created_by === memberId) db.prepare('UPDATE groups SET created_by = ? WHERE id = ?').run(left.user_id, groupId);
   });
@@ -176,7 +176,7 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
          WHERE d.user_id = ? AND d.group_id = ? AND r.album_id = ?`,
       )
       .get(to, groupId, albumId) as { day_key: string; name: string | null; email: string } | undefined;
-    if (had) throw new HttpError(409, `They already got this album from ${displayName(had)} on ${had.day_key}.`);
+    if (had) throw new HttpError(409, `They already got this album from ${displayName(had)} on ${shortDate(had.day_key)}.`);
     const queued = db
       .prepare('SELECT 1 FROM recs WHERE group_id = ? AND sender_id = ? AND album_id = ? AND withdrawn_at IS NULL AND (to_user_id = ? OR to_user_id IS NULL) AND NOT EXISTS (SELECT 1 FROM deliveries WHERE rec_id = recs.id AND user_id = ?)')
       .get(groupId, user.id, albumId, to, to);

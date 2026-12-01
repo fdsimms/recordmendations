@@ -45,7 +45,7 @@ export function pendingFor(db: DB, groupId: string, userId: string): PendingRec[
 }
 
 export function memberOrder(db: DB, groupId: string): string[] {
-  return (db.prepare('SELECT user_id FROM members WHERE group_id = ? ORDER BY joined_at, user_id').all(groupId) as { user_id: string }[]).map((r) => r.user_id);
+  return (db.prepare('SELECT user_id FROM members WHERE group_id = ? ORDER BY joined_at, rowid').all(groupId) as { user_id: string }[]).map((r) => r.user_id);
 }
 
 /** Makes today's delivery for one member of one group if it's due and something is waiting. Returns its id. */

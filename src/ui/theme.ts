@@ -1,0 +1,79 @@
+import { useColorScheme } from 'react-native';
+
+/**
+ * The design tokens. Every color, size and gap comes from here, never a literal in a screen.
+ *
+ * The old app's spirit, grown up: warm record-store paper, deep plum ink, and the two highlighter
+ * colors it used behind titles (mint) and artists (pink). Highlights always carry dark ink, in both
+ * themes, since they're bright in both.
+ */
+const light = {
+  bg: '#FBF6EC',
+  surface: '#FFFFFF',
+  fill: '#F2EADB',
+  ink: '#221C2E',
+  inkSoft: '#5E566B',
+  inkFaint: '#8C8497',
+  border: '#E6DCCB',
+  accent: '#A12BB0',
+  onAccent: '#FFFFFF',
+  primary: '#221C2E',
+  onPrimary: '#FBF6EC',
+  danger: '#B83A28',
+  mint: '#3DDBAE',
+  pink: '#F08CFF',
+  highlightInk: '#221C2E',
+  star: '#D94FD9',
+  record: '#18141F',
+  recordGroove: '#2E2838',
+  scrim: 'rgba(20, 14, 28, 0.45)',
+};
+
+const dark: typeof light = {
+  bg: '#15111C',
+  surface: '#201A29',
+  fill: '#2A2335',
+  ink: '#F6EFE2',
+  inkSoft: '#B9B0C5',
+  inkFaint: '#857C93',
+  border: '#352D43',
+  accent: '#EE8BFF',
+  onAccent: '#15111C',
+  primary: '#F6EFE2',
+  onPrimary: '#15111C',
+  danger: '#FF7F6B',
+  mint: '#34C79D',
+  pink: '#D978EA',
+  highlightInk: '#15111C',
+  star: '#EE8BFF',
+  record: '#0B080F',
+  recordGroove: '#2B2535',
+  scrim: 'rgba(0, 0, 0, 0.6)',
+};
+
+export type Colors = typeof light;
+
+export function useColors(): Colors {
+  return useColorScheme() === 'dark' ? dark : light;
+}
+
+export const font = {
+  display: 'BricolageGrotesque_800ExtraBold',
+  heading: 'BricolageGrotesque_700Bold',
+  semi: 'BricolageGrotesque_600SemiBold',
+};
+
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
+export const radius = { sm: 8, md: 14, lg: 22, pill: 999 };
+export const size = { display: 34, title: 26, heading: 19, body: 16, small: 14, tiny: 12 };
+
+/** The widest a column of content gets on a big screen (the web app on a laptop). */
+export const READABLE = 620;
+
+/** A color for a person's initial, steady for the same name. */
+export function personColor(name: string, c: Colors): string {
+  const options = [c.mint, c.pink, '#FFC45C', '#8FB8FF', '#FF9E7A'];
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return options[h % options.length];
+}

@@ -1,0 +1,25 @@
+name: Test
+on:
+  pull_request:
+  push:
+    branches: [master]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix server
+      - run: npx tsc --noEmit
+      - run: npx tsc -p server --noEmit
+      # In UTC+14, so a UTC/local day mix-up shows, and shuffled, so tests can't lean on each other.
+      - run: npx vitest run --sequence.shuffle
+        env:
+          TZ: Pacific/Kiritimati

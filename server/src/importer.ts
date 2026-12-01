@@ -166,23 +166,44 @@ export function importAirtable(db: DB, user: UserRow, groupId: string, csv: stri
 
 /**
  * Fills in artwork, tracks and the other services' links for albums that came without them (the
- * import), a few at a time so the catalog isn't flooded. Each album is tried once.
+ * import), a few at a time so the catalog isn't flooded. An album the catalog doesn't have is tried
+ * once; one tried while the catalog was refusing (Apple limits requests a minute) waits for the next
+ * run. If the catalog's album is already stored (someone sent it since), the two become one.
  */
 export async function enrichAlbums(ctx: Ctx, limit = 5) {
-  const rows = ctx.db.prepare('SELECT id, title, artist, links FROM albums WHERE enriched_at IS NULL LIMIT ?').all(limit) as { id: string; title: string; artist: string; links: string }[];
+  const { db } = ctx;
+  const rows = db.prepare('SELECT id, title, artist, links, spotify_id FROM albums WHERE enriched_at IS NULL LIMIT ?').all(limit) as {
+    id: string;
+    title: string;
+    artist: string;
+    links: string;
+    spotify_id: string | null;
+  }[];
   for (const a of rows) {
-    ctx.db.prepare('UPDATE albums SET enriched_at = ? WHERE id = ?').run(iso(ctx.now()), a.id);
+    let full: Awaited<ReturnType<Ctx['music']['resolve']>> | null = null;
+    let appleId: string | null = null;
     try {
       const found = await ctx.music.search(`${a.artist} ${a.title}`);
-      const best = found.find((c) => matchScore({ title: a.title, artist: a.artist }, c) >= 0.7);
-      if (!best?.appleId || ctx.db.prepare('SELECT 1 FROM albums WHERE apple_id = ?').get(best.appleId)) continue;
-      const full = await ctx.music.resolve({ appleId: best.appleId });
-      const links = { ...full.links, ...JSON.parse(a.links) };
-      ctx.db
-        .prepare('UPDATE albums SET artwork_url = ?, tracks = ?, track_count = COALESCE(track_count, ?), year = COALESCE(year, ?), genre = COALESCE(genre, ?), apple_id = ?, links = ? WHERE id = ?')
-        .run(full.artworkUrl, JSON.stringify(full.tracks), full.trackCount, full.year, full.genre, best.appleId, JSON.stringify(links), a.id);
+      appleId = found.find((c) => matchScore({ title: a.title, artist: a.artist }, c) >= 0.7)?.appleId ?? null;
+      if (appleId) full = await ctx.music.resolve({ appleId });
     } catch (e) {
+      if (e instanceof HttpError && e.status === 503) return; // Try again next run.
       console.error('enrich failed', a.title, e);
     }
+    tx(db, () => {
+      db.prepare('UPDATE albums SET enriched_at = ? WHERE id = ?').run(iso(ctx.now()), a.id);
+      if (!full || !appleId) return;
+      const links = { ...full.links, ...JSON.parse(a.links) };
+      const existing = db.prepare('SELECT id, links, spotify_id FROM albums WHERE apple_id = ?').get(appleId) as { id: string; links: string; spotify_id: string | null } | undefined;
+      if (existing) {
+        db.prepare('UPDATE recs SET album_id = ? WHERE album_id = ?').run(existing.id, a.id);
+        db.prepare('DELETE FROM albums WHERE id = ?').run(a.id);
+        db.prepare('UPDATE albums SET links = ?, spotify_id = COALESCE(spotify_id, ?) WHERE id = ?').run(JSON.stringify({ ...JSON.parse(existing.links), ...JSON.parse(a.links) }), a.spotify_id, existing.id);
+        return;
+      }
+      db.prepare(
+        'UPDATE albums SET artwork_url = ?, tracks = ?, track_count = COALESCE(track_count, ?), year = COALESCE(year, ?), genre = COALESCE(genre, ?), apple_id = ?, links = ? WHERE id = ?',
+      ).run(full.artworkUrl, JSON.stringify(full.tracks), full.trackCount, full.year, full.genre, appleId, JSON.stringify(links), a.id);
+    });
   }
 }

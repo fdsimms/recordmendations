@@ -37,7 +37,7 @@ function person(db: DB, id: string): Person {
 }
 
 export function members(db: DB, groupId: string): Person[] {
-  return (db.prepare('SELECT u.id, u.name, u.email FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? ORDER BY m.joined_at').all(groupId) as {
+  return (db.prepare('SELECT u.id, u.name, u.email FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? ORDER BY m.joined_at, m.rowid').all(groupId) as {
     id: string;
     name: string | null;
     email: string;
@@ -50,7 +50,7 @@ export function isMember(db: DB, groupId: string, userId: string) {
 
 export function groupsFor(db: DB, userId: string): Group[] {
   const rows = db
-    .prepare('SELECT g.* FROM groups g JOIN members m ON m.group_id = g.id WHERE m.user_id = ? ORDER BY m.joined_at')
+    .prepare('SELECT g.* FROM groups g JOIN members m ON m.group_id = g.id WHERE m.user_id = ? ORDER BY m.joined_at, m.rowid')
     .all(userId) as { id: string; name: string; invite_code: string; created_by: string }[];
   return rows.map((g) => ({ id: g.id, name: g.name, inviteCode: g.invite_code, createdBy: g.created_by, members: members(db, g.id) }));
 }
@@ -204,7 +204,7 @@ export function waitingFor(db: DB, rec: RecRow): Person[] {
          WHERE m.group_id = $g AND m.user_id != $sender AND ($to IS NULL OR m.user_id = $to)
            AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.rec_id = $rec AND d.user_id = m.user_id)
            AND NOT EXISTS (SELECT 1 FROM deliveries d2 JOIN recs r2 ON r2.id = d2.rec_id WHERE d2.user_id = m.user_id AND d2.group_id = $g AND r2.album_id = $album)
-         ORDER BY m.joined_at`,
+         ORDER BY m.joined_at, m.rowid`,
       )
       .all({ $g: rec.group_id, $sender: rec.sender_id, $to: rec.to_user_id, $rec: rec.id, $album: rec.album_id }) as { user_id: string }[]
   ).map((r) => r.user_id);

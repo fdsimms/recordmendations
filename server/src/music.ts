@@ -208,17 +208,31 @@ export class CatalogMusic implements Music {
     this.spotify = opts.spotify ?? null;
   }
 
+  // Apple allows about 20 catalog calls a minute from one address, and answers 403 past that. Typing a
+  // search asks the same things again and again, so answers are kept for ten minutes.
+  private cache = new Map<string, { at: number; results: ItunesResult[] }>();
+
   private async itunes(path: string, params: Record<string, string>): Promise<ItunesResult[]> {
     const qs = new URLSearchParams({ country: 'US', ...params });
+    const key = `${path}?${qs}`;
+    const hit = this.cache.get(key);
+    if (hit && Date.now() - hit.at < 10 * 60_000) return hit.results;
     let res: Response;
     try {
       res = await this.fetch(`https://itunes.apple.com/${path}?${qs}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(TIMEOUT) });
-    } catch {
+    } catch (e) {
+      console.error('itunes unreachable', path, e);
       throw new HttpError(503, "Couldn't reach the music catalog. Check your connection and try again.");
     }
-    if (!res.ok) throw new HttpError(503, "The music catalog didn't answer. Try again in a minute.");
+    if (!res.ok) {
+      console.error('itunes answered', res.status, path);
+      throw new HttpError(503, "The music catalog didn't answer. Try again in a minute.");
+    }
     const body = (await res.json()) as { results?: ItunesResult[] };
-    return body.results ?? [];
+    const results = body.results ?? [];
+    if (this.cache.size > 500) this.cache.clear();
+    this.cache.set(key, { at: Date.now(), results });
+    return results;
   }
 
   async search(q: string): Promise<AlbumCandidate[]> {

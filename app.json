@@ -1,7 +1,52 @@
 {
-  "plugins": [
-    "expo-image",
-    "expo-web-browser",
-    "expo-font"
-  ]
+  "expo": {
+    "name": "Recordmendations",
+    "slug": "recordmendations",
+    "version": "1.0.0",
+    "scheme": "recordmendations",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.fdsimms.recordmendations",
+      "supportsTablet": true,
+      "config": { "usesNonExemptEncryption": false },
+      "infoPlist": {
+        "LSApplicationQueriesSchemes": ["spotify", "music", "youtubemusic"]
+      }
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/favicon.png",
+      "name": "Recordmendations",
+      "shortName": "Records",
+      "themeColor": "#221C2E",
+      "backgroundColor": "#FBF6EC"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-font",
+      "expo-image",
+      [
+        "expo-notifications",
+        { "color": "#221C2E" }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#FBF6EC",
+          "dark": { "image": "./assets/splash.png", "backgroundColor": "#15111C" }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false,
+      "baseUrl": "/recordmendations"
+    }
+  }
 }
