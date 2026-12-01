@@ -1,68 +1,79 @@
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+# Recordmendations
 
-## Available Scripts
+One album a day, picked by someone who knows you. Frankie and Brittany each line up albums for the
+other, and every morning the next one arrives. It also works for a small group of friends.
 
-In the project directory, you can run:
+- **iPhone app** (Expo, built locally like Franki) and the **same app on the web** at
+  [frankiesimms.com/recordmendations](https://frankiesimms.com/recordmendations/).
+- **Any streaming service.** Each person picks Spotify, Apple Music or YouTube Music, and every album
+  opens in theirs, whatever the sender uses. Find an album by searching, or paste a link from Spotify,
+  Apple Music, YouTube Music, Bandcamp, Tidal or Deezer (a song link finds its album). On iPhone,
+  share it straight from the music app: "Recordmendations" in the share sheet finds the album and
+  sends it without leaving Spotify.
+- **Your queue.** Line up as many albums as you like, whenever. Each person gets one album a day per
+  group, at their own hour (7 AM by default) in their own time zone. When several people have albums
+  lined up for you, they take turns. An album sent to everyone in a group reaches each person on a day
+  of their own. Albums lined up for you stay a surprise: you see how many are waiting and from whom,
+  never which ones.
+- **Listening.** Rate it (1 to 5), write a note (it saves as you type, like the old app), heart your
+  favorite tracks, and talk about it in a comment thread with whoever sent it.
+- **Notifications** on iPhone when your album arrives and when someone reviews or comments. The web
+  app can email you each album instead.
+- **The shelf**: everything you've sent and been sent, by month, with what everyone thought.
+- **Bringing over the old app's history** from an Airtable CSV export (a group of two, "Bring over old
+  albums").
 
-### `yarn start`
+## How it's built
 
-Runs the app in the development mode.<br />
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+```
+src/app       routes (Expo Router), each a thin wrapper around a screen
+src/screens   the screens
+src/ui        the design system: theme tokens, kit.tsx (type, buttons, fields, cards), icons, album art
+src/lib       the API client, the session, notifications, small platform helpers (*.web.ts for the web)
+shared/       pure TypeScript both sides use: album days (day.ts), who sends next (rotation.ts),
+              music links (links.ts), the API's shapes (types.ts)
+plugins/      config plugins: the App Group, and the share extension's Xcode target (lib/nativeTarget.js,
+              copied from Franki)
+targets/share the share extension (Swift): finds a shared album and sends it, as whoever is signed in
+server/       the API: Hono + SQLite (node:sqlite) on Fly.io, run as TypeScript by Node directly
+tests/        tests for shared/; server/test/ for the API (an in-memory database, a fake clock)
+```
 
-The page will reload if you make edits.<br />
-You will also see any lint errors in the console.
+Albums come from Apple's catalog (the free iTunes Search API: search, artwork, track lists, the Apple
+Music link). With Spotify credentials the server also finds the exact Spotify album; without them,
+"Open in Spotify" opens a Spotify search for it. YouTube Music has no API, so it's always a search.
 
-### `yarn test`
+## Working on it
 
-Launches the test runner in the interactive watch mode.<br />
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```bash
+npm install && npm install --prefix server
+npm run dev:api        # the API on :8787; emails and notifications are printed, not sent
+npm run web            # the app in a browser (expo start --web)
+npm run ios:device     # a development build on a plugged-in iPhone (needs a Mac with Xcode)
+npm run verify         # typecheck app and server, run the tests (also in UTC+14), git status
+```
 
-### `yarn build`
+To point a phone at the API on your computer: `EXPO_PUBLIC_API_URL=http://<your-mac's-ip>:8787 npx expo start`.
 
-Builds the app for production to the `build` folder.<br />
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## Setting it up
 
-The build is minified and the filenames include the hashes.<br />
-Your app is ready to be deployed!
+Once:
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+1. **API on Fly.io.** `fly apps create recordmendations-api`, `fly volumes create recordmendations_data --size 1 --region ewr`,
+   then the secrets: `fly secrets set RESEND_API_KEY=...` (the same Resend account as Wishy; the
+   frankiesimms.com domain is already verified there). Optional: `SPOTIFY_CLIENT_ID` and
+   `SPOTIFY_CLIENT_SECRET` from a Spotify developer app, for exact Spotify links. Deploy with
+   `fly deploy --ha=false`, or add a `FLY_API_TOKEN` repo secret (`fly tokens create deploy`) and every
+   push to master that touches the server deploys it. The machine stays on (about $2 a month) so
+   albums and notifications arrive on the hour; see the comment in `fly.toml`.
+2. **Web app on GitHub Pages.** Settings, Pages, Source: GitHub Actions. Each push to master that
+   touches the app publishes it at frankiesimms.com/recordmendations/.
+3. **iPhone app.** `npx eas-cli init` once (it creates the Expo project and writes its id into
+   app.json; notifications need it), then `npm run build:ios` on the Mac builds it locally, and
+   `npx eas-cli submit -p ios` sends it to TestFlight for both phones.
 
-### `yarn eject`
+## Bringing over the old app
 
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
-
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
-
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/code-splitting
-
-### Analyzing the Bundle Size
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size
-
-### Making a Progressive Web App
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app
-
-### Advanced Configuration
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/advanced-configuration
-
-### Deployment
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/deployment
-
-### `yarn build` fails to minify
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify
+In Airtable, open the old table, use the view menu's "Download CSV", then in the web app open the
+group of two, "Bring over old albums", and pick the file. You'll be asked which person each name in
+the file is. Importing the same file again adds nothing new. Artwork fills in over a few minutes.

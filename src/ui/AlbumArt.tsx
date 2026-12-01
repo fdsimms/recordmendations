@@ -1,0 +1,79 @@
+import { Image } from 'expo-image';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
+import { artworkAt } from '../../shared/links';
+import { Icon } from './Icon';
+import { useColors } from './theme';
+
+/** A vinyl record: black, a few grooves, and a label in the app's two colors. */
+export function Record({ size, label }: { size: number; label?: string }) {
+  const c = useColors();
+  const r = size / 2;
+  return (
+    <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+      <Circle cx={r} cy={r} r={r} fill={c.record} />
+      {[0.92, 0.82, 0.72, 0.62, 0.52].map((k) => (
+        <Circle key={k} cx={r} cy={r} r={r * k} fill="none" stroke={c.recordGroove} strokeWidth={Math.max(0.6, size / 220)} />
+      ))}
+      <Circle cx={r} cy={r} r={r * 0.34} fill={label ?? c.pink} />
+      <Circle cx={r} cy={r} r={r * 0.2} fill="none" stroke={c.mint} strokeWidth={r * 0.06} />
+      <Circle cx={r} cy={r} r={r * 0.04} fill={c.record} />
+    </Svg>
+  );
+}
+
+/**
+ * An album's cover. With `record`, the record slides halfway out of the sleeve when it first appears
+ * (today's album, a pick being sent).
+ */
+export function AlbumArt({ uri, size, record, radius = 10 }: { uri: string | null; size: number; record?: boolean; radius?: number }) {
+  const c = useColors();
+  const slide = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!record) return;
+    Animated.timing(slide, { toValue: 1, duration: 700, delay: 150, easing: Easing.out(Easing.back(1.2)), useNativeDriver: true }).start();
+  }, [record, slide, uri]);
+  const peek = size * 0.34;
+  const px = Math.round(size * 2);
+  const src = artworkAt(uri, px > 600 ? 600 : px) ?? uri;
+  const cover = (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: radius,
+        overflow: 'hidden',
+        backgroundColor: c.fill,
+        alignItems: 'center',
+        justifyContent: 'center',
+        shadowColor: '#000',
+        shadowOpacity: record ? 0.25 : 0,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 6 },
+      }}
+    >
+      {src ? (
+        <Image source={{ uri: src }} style={{ width: size, height: size }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />
+      ) : (
+        <Icon name="note" size={size * 0.35} color={c.inkFaint} />
+      )}
+    </View>
+  );
+  if (!record) return cover;
+  return (
+    <View style={{ width: size + peek, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Animated.View
+        style={{
+          position: 'absolute',
+          top: size * 0.04,
+          left: 0,
+          transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, peek] }) }, { rotate: slide.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '120deg'] }) }],
+        }}
+      >
+        <Record size={size * 0.92} />
+      </Animated.View>
+      {cover}
+    </View>
+  );
+}

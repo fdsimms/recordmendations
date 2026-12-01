@@ -1,0 +1,118 @@
+/**
+ * Sending one album: which group, who it's for, and a note on why. Opened from Send with the album
+ * already found. The share sheet's card (targets/share/ShareViewController.swift) is the same form
+ * in Swift: keep the two saying the same things.
+ */
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { REC_NOTE_MAX, type Album, type Group } from '../../shared/types';
+import { messageOf, post } from '../lib/api';
+import { notify } from '../lib/confirm';
+import { useMe } from '../lib/session';
+import { invalidate, useApi } from '../lib/useApi';
+import { AlbumTitle, albumFacts } from '../ui/Album';
+import { AlbumArt } from '../ui/AlbumArt';
+import { Button, Choice, ErrorNote, Field, Loading, Screen, T } from '../ui/kit';
+import { space } from '../ui/theme';
+
+export function ComposeScreen() {
+  const me = useMe();
+  const { albumId, groupId: preferred } = useLocalSearchParams<{ albumId: string; groupId?: string }>();
+  const { data: groups } = useApi<Group[]>('/groups');
+  const { data: a, error: albumError } = useApi<Album>(`/albums/${albumId}`);
+  const [groupId, setGroupId] = useState<string | null>(null);
+  const [to, setTo] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!groups || groupId) return;
+    const g = groups.find((x) => x.id === preferred) ?? groups[0];
+    if (g) setGroupId(g.id);
+  }, [groups, preferred, groupId]);
+
+  const group = groups?.find((g) => g.id === groupId) ?? null;
+  const others = group?.members.filter((m) => m.id !== me.id) ?? [];
+  // In a pair there's one person to send to; in a bigger group, everyone by default.
+  useEffect(() => {
+    setTo(others.length === 1 ? others[0].id : null);
+  }, [groupId, others.length]);
+
+  if (!groups) return <Screen><Loading /></Screen>;
+  if (groups.length === 0) {
+    return (
+      <Screen>
+        <T v="heading">Start a group first</T>
+        <T soft>Albums go to the people in a group. Start one and invite them.</T>
+        <Button label="Start a group" onPress={() => router.replace('/group-new')} />
+      </Screen>
+    );
+  }
+
+  const send = async () => {
+    if (!group || !a) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await post<{ id: string; deliveredNow: boolean }>('/recs', { groupId: group.id, albumId: a.id, toUserId: to, note });
+      invalidate();
+      const who = to ? others.find((o) => o.id === to)?.name : 'everyone';
+      router.back();
+      notify(r.deliveredNow ? 'Sent' : 'Added to your queue', r.deliveredNow ? `It's ${who === 'everyone' ? "today's album for whoever didn't have one yet" : `${who}'s album for today`}.` : `It goes out after anything ahead of it in your queue.`);
+    } catch (e) {
+      setError(messageOf(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen keyboard>
+      {a ? (
+        <View style={{ gap: space.lg, alignItems: 'center' }}>
+          <AlbumArt uri={a.artworkUrl} size={180} record />
+          <View style={{ alignSelf: 'stretch', gap: space.sm }}>
+            <AlbumTitle album={a} big />
+            <T v="small" soft>
+              {albumFacts(a)}
+            </T>
+          </View>
+        </View>
+      ) : albumError ? (
+        <ErrorNote message={albumError} />
+      ) : (
+        <Loading />
+      )}
+      {groups.length > 1 ? (
+        <View style={{ gap: space.md }}>
+          <T v="label">Group</T>
+          <Choice options={groups.map((g) => ({ value: g.id as string | null, label: g.name }))} value={groupId} onChange={(v) => setGroupId(v)} />
+        </View>
+      ) : null}
+      {others.length > 1 ? (
+        <View style={{ gap: space.md }}>
+          <T v="label">For</T>
+          <Choice options={[{ value: null as string | null, label: 'Everyone' }, ...others.map((o) => ({ value: o.id as string | null, label: o.name }))]} value={to} onChange={setTo} />
+          <T v="small" soft>
+            {to ? 'Only they get it.' : 'Each of them gets it on a day of its own, when it comes up in your queue.'}
+          </T>
+        </View>
+      ) : others.length === 1 ? (
+        <T soft>For {others[0].name}</T>
+      ) : (
+        <T soft>Nobody else is in {group?.name} yet. It'll wait in your queue until someone joins.</T>
+      )}
+      <Field
+        label="Why they'll like it"
+        value={note}
+        onChangeText={setNote}
+        placeholder="Optional. e.g. Put this on for your run."
+        multiline
+        maxLength={REC_NOTE_MAX}
+        hint={`${note.length}/${REC_NOTE_MAX}`}
+      />
+      {error ? <ErrorNote message={error} /> : null}
+      <Button label="Add to queue" icon="send" onPress={() => void send()} busy={busy} disabled={!a || !group} />
+    </Screen>
+  );
+}

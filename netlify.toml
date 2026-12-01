@@ -1,0 +1,15 @@
+# The old app lived on Netlify; the web app is now at frankiesimms.com/recordmendations (GitHub
+# Pages, .github/workflows/pages.yml). This site only sends old bookmarks there. It builds from
+# netlify-site/, which has no package.json, so Netlify doesn't install the whole Expo app to serve
+# a redirect.
+[build]
+  base = "netlify-site"
+  publish = "."
+  command = ""
+
+# Every old address (/, /frankie, /brittany) goes to the new app's front door.
+[[redirects]]
+  from = "/*"
+  to = "https://frankiesimms.com/recordmendations/"
+  status = 301
+  force = true

@@ -1,0 +1,40 @@
+# Builds the web app and publishes it with GitHub Pages at frankiesimms.com/recordmendations/
+# (a project site under the user site's custom domain). Needs Settings, Pages, Source: GitHub Actions.
+name: Web
+on:
+  push:
+    branches: [master]
+    paths: ["src/**", "shared/**", "assets/**", "app.json", "package*.json", "scripts/spa-fallback.mjs", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:web
+        env:
+          EXPO_PUBLIC_API_URL: https://recordmendations-api.fly.dev
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

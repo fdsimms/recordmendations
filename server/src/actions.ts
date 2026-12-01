@@ -1,0 +1,335 @@
+/** Every change. Each checks that the person may make it: the app hides buttons, the server decides. */
+import { randomInt } from 'node:crypto';
+import { COMMENT_MAX, GROUP_MEMBERS_MAX, GROUP_NAME_MAX, NAME_MAX, NOTE_MAX, REC_NOTE_MAX } from '../../shared/types.ts';
+import { isValidTimeZone, shortDate } from '../../shared/day.ts';
+import { SERVICES } from '../../shared/links.ts';
+import type { UserRow } from './auth.ts';
+import type { Ctx } from './context.ts';
+import { type DB, iso, newId, tx } from './db.ts';
+import { HttpError, notFound } from './errors.ts';
+import { pushTo } from './push.ts';
+import { getAlbum } from './albums.ts';
+import { canSeeRec, deliveryRow, displayName, isMember, recRow } from './views.ts';
+
+const text = (v: unknown, max: number, what: string) => {
+  const s = String(v ?? '').trim();
+  if (s.length > max) throw new HttpError(400, `${what} can be up to ${max} characters.`);
+  return s;
+};
+
+const requireMember = (db: DB, groupId: string, userId: string) => {
+  if (!isMember(db, groupId, userId)) throw notFound('That group');
+};
+
+// ==== You ====
+
+export function updateMe(db: DB, user: UserRow, body: Record<string, unknown>) {
+  const sets: string[] = [];
+  const vals: (string | number)[] = [];
+  if ('name' in body) {
+    const name = text(body.name, NAME_MAX, 'Your name');
+    if (!name) throw new HttpError(400, 'Type the name people know you by.');
+    sets.push('name = ?');
+    vals.push(name);
+  }
+  if ('service' in body) {
+    if (!SERVICES.includes(body.service as never)) throw new HttpError(400, 'Pick Spotify, Apple Music or YouTube Music.');
+    sets.push('service = ?');
+    vals.push(String(body.service));
+  }
+  if ('timeZone' in body) {
+    if (typeof body.timeZone !== 'string' || !isValidTimeZone(body.timeZone)) throw new HttpError(400, "That time zone isn't one the app knows.");
+    sets.push('time_zone = ?');
+    vals.push(body.timeZone);
+  }
+  if ('dropHour' in body) {
+    const h = Number(body.dropHour);
+    if (!Number.isInteger(h) || h < 0 || h > 23) throw new HttpError(400, 'Pick an hour of the day.');
+    sets.push('drop_hour = ?');
+    vals.push(h);
+  }
+  for (const [key, col] of [
+    ['pushDrops', 'push_drops'],
+    ['pushActivity', 'push_activity'],
+    ['emailDrops', 'email_drops'],
+  ] as const) {
+    if (key in body) {
+      sets.push(`${col} = ?`);
+      vals.push(body[key] ? 1 : 0);
+    }
+  }
+  if (sets.length) db.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).run(...vals, user.id);
+  return db.prepare('SELECT * FROM users WHERE id = ?').get(user.id) as unknown as UserRow;
+}
+
+export function deleteAccount(db: DB, user: UserRow) {
+  tx(db, () => {
+    // Groups they made pass to whoever joined next; a group left empty goes.
+    for (const g of db.prepare('SELECT id FROM groups WHERE created_by = ?').all(user.id) as { id: string }[]) {
+      const next = db.prepare('SELECT user_id FROM members WHERE group_id = ? AND user_id != ? ORDER BY joined_at, rowid LIMIT 1').get(g.id, user.id) as { user_id: string } | undefined;
+      if (next) db.prepare('UPDATE groups SET created_by = ? WHERE id = ?').run(next.user_id, g.id);
+      else db.prepare('DELETE FROM groups WHERE id = ?').run(g.id);
+    }
+    db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
+  });
+}
+
+export function addPushToken(db: DB, user: UserRow, token: unknown, now: Date) {
+  const t = String(token ?? '');
+  if (!/^(Expo|Exponent)PushToken\[[^\]]+\]$/.test(t)) throw new HttpError(400, "That isn't a notification token.");
+  db.prepare('INSERT INTO push_tokens (token, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT(token) DO UPDATE SET user_id = excluded.user_id').run(t, user.id, iso(now));
+}
+
+export function removePushToken(db: DB, user: UserRow, token: string) {
+  db.prepare('DELETE FROM push_tokens WHERE token = ? AND user_id = ?').run(token, user.id);
+}
+
+// ==== Groups ====
+
+// No 0/O or 1/I/L, so a code read aloud or typed from a text can't be mistyped.
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function newInviteCode(db: DB): string {
+  for (;;) {
+    let code = '';
+    for (let i = 0; i < 8; i++) code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+    if (!db.prepare('SELECT 1 FROM groups WHERE invite_code = ?').get(code)) return code;
+  }
+}
+
+export function normalizeInviteCode(raw: unknown): string {
+  // Accept a whole pasted invite link as well as the code itself.
+  const s = String(raw ?? '').trim();
+  const fromLink = /join\/([A-Za-z0-9]+)/.exec(s)?.[1];
+  return (fromLink ?? s).toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+export function createGroup(db: DB, user: UserRow, name: unknown, now: Date): string {
+  const n = text(name, GROUP_NAME_MAX, 'A group name');
+  if (!n) throw new HttpError(400, 'Give the group a name.');
+  const id = newId();
+  tx(db, () => {
+    db.prepare('INSERT INTO groups (id, name, invite_code, created_by, created_at) VALUES (?, ?, ?, ?, ?)').run(id, n, newInviteCode(db), user.id, iso(now));
+    db.prepare('INSERT INTO members (group_id, user_id, joined_at) VALUES (?, ?, ?)').run(id, user.id, iso(now));
+  });
+  return id;
+}
+
+export function renameGroup(db: DB, user: UserRow, groupId: string, name: unknown) {
+  requireMember(db, groupId, user.id);
+  const n = text(name, GROUP_NAME_MAX, 'A group name');
+  if (!n) throw new HttpError(400, 'Give the group a name.');
+  db.prepare('UPDATE groups SET name = ? WHERE id = ?').run(n, groupId);
+}
+
+export function resetInvite(db: DB, user: UserRow, groupId: string) {
+  requireMember(db, groupId, user.id);
+  db.prepare('UPDATE groups SET invite_code = ? WHERE id = ?').run(newInviteCode(db), groupId);
+}
+
+export function invitePreview(db: DB, code: unknown) {
+  const g = db.prepare('SELECT id, name FROM groups WHERE invite_code = ?').get(normalizeInviteCode(code)) as { id: string; name: string } | undefined;
+  if (!g) throw new HttpError(404, "That invite isn't valid anymore. Ask for a new link.");
+  const people = (db.prepare('SELECT u.name, u.email FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? ORDER BY m.joined_at, m.rowid').all(g.id) as {
+    name: string | null;
+    email: string;
+  }[]).map((u) => displayName(u));
+  return { groupId: g.id, name: g.name, members: people };
+}
+
+export function joinGroup(db: DB, user: UserRow, code: unknown, now: Date): string {
+  const { groupId } = invitePreview(db, code);
+  if (isMember(db, groupId, user.id)) return groupId;
+  const { n } = db.prepare('SELECT COUNT(*) AS n FROM members WHERE group_id = ?').get(groupId) as { n: number };
+  if (n >= GROUP_MEMBERS_MAX) throw new HttpError(409, `That group is full (${GROUP_MEMBERS_MAX} people).`);
+  db.prepare('INSERT INTO members (group_id, user_id, joined_at) VALUES (?, ?, ?)').run(groupId, user.id, iso(now));
+  return groupId;
+}
+
+/** Leaving (yourself) or removing someone (only whoever made the group). History stays with the group. */
+export function removeMember(db: DB, user: UserRow, groupId: string, memberId: string) {
+  requireMember(db, groupId, user.id);
+  const g = db.prepare('SELECT created_by FROM groups WHERE id = ?').get(groupId) as { created_by: string };
+  if (memberId !== user.id && g.created_by !== user.id) throw new HttpError(403, 'Only the person who made the group can remove people from it.');
+  tx(db, () => {
+    db.prepare('DELETE FROM members WHERE group_id = ? AND user_id = ?').run(groupId, memberId);
+    const left = db.prepare('SELECT user_id FROM members WHERE group_id = ? ORDER BY joined_at, rowid LIMIT 1').get(groupId) as { user_id: string } | undefined;
+    if (!left) db.prepare('DELETE FROM groups WHERE id = ?').run(groupId);
+    else if (g.created_by === memberId) db.prepare('UPDATE groups SET created_by = ? WHERE id = ?').run(left.user_id, groupId);
+  });
+}
+
+// ==== Queue ====
+
+export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId?: unknown; toUserId?: unknown; note?: unknown }, now: Date): string {
+  const groupId = String(body.groupId ?? '');
+  requireMember(db, groupId, user.id);
+  const albumId = String(body.albumId ?? '');
+  if (!db.prepare('SELECT 1 FROM albums WHERE id = ?').get(albumId)) throw new HttpError(400, "That album couldn't be found. Search for it again.");
+  const to = body.toUserId ? String(body.toUserId) : null;
+  if (to === user.id) throw new HttpError(400, "Pick someone else: albums you send go to the others in the group.");
+  if (to && !isMember(db, groupId, to)) throw new HttpError(400, "That person isn't in this group anymore.");
+  const note = text(body.note, REC_NOTE_MAX, 'A note');
+  if (to) {
+    const had = db
+      .prepare(
+        `SELECT d.day_key, s.name, s.email FROM deliveries d JOIN recs r ON r.id = d.rec_id JOIN users s ON s.id = r.sender_id
+         WHERE d.user_id = ? AND d.group_id = ? AND r.album_id = ?`,
+      )
+      .get(to, groupId, albumId) as { day_key: string; name: string | null; email: string } | undefined;
+    if (had) throw new HttpError(409, `They already got this album from ${displayName(had)} on ${shortDate(had.day_key)}.`);
+    const queued = db
+      .prepare('SELECT 1 FROM recs WHERE group_id = ? AND sender_id = ? AND album_id = ? AND withdrawn_at IS NULL AND (to_user_id = ? OR to_user_id IS NULL) AND NOT EXISTS (SELECT 1 FROM deliveries WHERE rec_id = recs.id AND user_id = ?)')
+      .get(groupId, user.id, albumId, to, to);
+    if (queued) throw new HttpError(409, 'This album is already in your queue for them.');
+  } else {
+    const queued = db.prepare('SELECT 1 FROM recs WHERE group_id = ? AND sender_id = ? AND album_id = ? AND withdrawn_at IS NULL AND to_user_id IS NULL').get(groupId, user.id, albumId);
+    if (queued) throw new HttpError(409, "You've already sent this album to everyone in this group.");
+  }
+  const { max } = db.prepare('SELECT MAX(position) AS max FROM recs WHERE group_id = ? AND sender_id = ?').get(groupId, user.id) as { max: number | null };
+  const id = newId();
+  db.prepare('INSERT INTO recs (id, group_id, sender_id, to_user_id, album_id, note, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
+    id,
+    groupId,
+    user.id,
+    to,
+    albumId,
+    note,
+    (max ?? 0) + 1,
+    iso(now),
+  );
+  return id;
+}
+
+function ownRec(db: DB, user: UserRow, recId: string) {
+  const rec = recRow(db, recId);
+  if (!rec || rec.sender_id !== user.id) throw notFound('That album');
+  return rec;
+}
+
+/** Changes the note (any time: it's the sender's words) or who it's for (only before it reached anyone). */
+export function editRec(db: DB, user: UserRow, recId: string, body: { note?: unknown; toUserId?: unknown }) {
+  const rec = ownRec(db, user, recId);
+  if ('note' in body) db.prepare('UPDATE recs SET note = ? WHERE id = ?').run(text(body.note, REC_NOTE_MAX, 'A note'), recId);
+  if ('toUserId' in body) {
+    const to = body.toUserId ? String(body.toUserId) : null;
+    if (db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ?').get(recId)) throw new HttpError(409, "This album has already reached someone, so who it's for can't change.");
+    if (to === user.id) throw new HttpError(400, 'Pick someone else.');
+    if (to && !isMember(db, rec.group_id, to)) throw new HttpError(400, "That person isn't in this group anymore.");
+    db.prepare('UPDATE recs SET to_user_id = ? WHERE id = ?').run(to, recId);
+  }
+}
+
+/** Takes an album out of the queue. Once it has reached someone, it stays in their history and stops going to anyone else. */
+export function removeRec(db: DB, user: UserRow, recId: string, now: Date) {
+  ownRec(db, user, recId);
+  if (db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ?').get(recId)) db.prepare('UPDATE recs SET withdrawn_at = ? WHERE id = ?').run(iso(now), recId);
+  else db.prepare('DELETE FROM recs WHERE id = ?').run(recId);
+}
+
+/** Puts a group's queue in the order given (the sender's own recs only; any left out keep their place after). */
+export function reorderQueue(db: DB, user: UserRow, groupId: string, order: unknown) {
+  requireMember(db, groupId, user.id);
+  if (!Array.isArray(order)) throw new HttpError(400, 'Send the new order as a list.');
+  tx(db, () => {
+    const stmt = db.prepare('UPDATE recs SET position = ? WHERE id = ? AND sender_id = ? AND group_id = ?');
+    order.forEach((id, i) => stmt.run(i + 1, String(id), user.id, groupId));
+  });
+}
+
+// ==== Listening ====
+
+export async function reviewDelivery(ctx: Ctx, user: UserRow, deliveryId: string, body: Record<string, unknown>) {
+  const { db } = ctx;
+  const d = deliveryRow(db, deliveryId);
+  if (!d || d.user_id !== user.id) throw notFound('That album');
+  const now = ctx.now();
+  const sets: string[] = [];
+  const vals: (string | number | null)[] = [];
+  let reviewed = false;
+  if ('listened' in body) {
+    sets.push('listened_at = ?');
+    vals.push(body.listened ? (d.listened_at ?? iso(now)) : null);
+  }
+  if ('rating' in body) {
+    const r = body.rating === null ? null : Number(body.rating);
+    if (r !== null && (!Number.isInteger(r) || r < 1 || r > 5)) throw new HttpError(400, 'A rating is 1 to 5.');
+    sets.push('rating = ?');
+    vals.push(r);
+    reviewed = true;
+  }
+  if ('note' in body) {
+    sets.push('review = ?');
+    vals.push(text(body.note, NOTE_MAX, 'A note'));
+    reviewed = true;
+  }
+  if ('favoriteTracks' in body) {
+    const f = body.favoriteTracks;
+    if (!Array.isArray(f) || f.length > 200 || f.some((k) => typeof k !== 'string' || !/^\d+-\d+$/.test(k))) throw new HttpError(400, "Those tracks couldn't be saved.");
+    sets.push('favorite_tracks = ?');
+    vals.push(JSON.stringify([...new Set(f)]));
+    reviewed = true;
+  }
+  if (reviewed) {
+    sets.push('reviewed_at = ?');
+    vals.push(iso(now));
+    // Rating it means they listened.
+    if (!('listened' in body) && !d.listened_at) {
+      sets.push('listened_at = ?');
+      vals.push(iso(now));
+    }
+  }
+  if (!sets.length) return;
+  db.prepare(`UPDATE deliveries SET ${sets.join(', ')} WHERE id = ?`).run(...vals, deliveryId);
+
+  // The sender hears about the first review only, not every edit after it.
+  if (reviewed && !d.reviewed_at) {
+    const after = deliveryRow(db, deliveryId)!;
+    if (after.rating === null && !after.review) return;
+    const rec = recRow(db, d.rec_id)!;
+    const sender = db.prepare('SELECT * FROM users WHERE id = ?').get(rec.sender_id) as UserRow | undefined;
+    if (!sender?.push_activity) return;
+    const album = getAlbum(db, rec.album_id);
+    const stars = after.rating ? ` ${'★'.repeat(after.rating)}${'☆'.repeat(5 - after.rating)}` : '';
+    await pushTo(db, ctx.pusher, sender.id, {
+      title: `${displayName(user)} reviewed ${album.title}${stars}`,
+      body: after.review || `${displayName(user)} rated the album you sent.`,
+      data: { path: `/rec/${rec.id}` },
+    });
+  }
+}
+
+export async function addComment(ctx: Ctx, user: UserRow, recId: string, body: unknown) {
+  const { db } = ctx;
+  const rec = recRow(db, recId);
+  if (!rec || !canSeeRec(db, rec, user.id)) throw notFound('That album');
+  const b = text(body, COMMENT_MAX, 'A comment');
+  if (!b) throw new HttpError(400, 'Type a comment first.');
+  const now = ctx.now();
+  const id = newId();
+  db.prepare('INSERT INTO comments (id, rec_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)').run(id, recId, user.id, b, iso(now));
+  markRead(db, user, recId, now);
+  const album = getAlbum(db, rec.album_id);
+  const others = new Set<string>([rec.sender_id, ...(db.prepare('SELECT user_id FROM deliveries WHERE rec_id = ?').all(recId) as { user_id: string }[]).map((r) => r.user_id)]);
+  others.delete(user.id);
+  for (const uid of others) {
+    const u = db.prepare('SELECT push_activity FROM users WHERE id = ?').get(uid) as { push_activity: number } | undefined;
+    if (!u?.push_activity) continue;
+    await pushTo(db, ctx.pusher, uid, { title: `${displayName(user)} on ${album.title}`, body: b, data: { path: `/rec/${recId}` } });
+  }
+  return id;
+}
+
+export function deleteComment(db: DB, user: UserRow, commentId: string) {
+  const c = db.prepare('SELECT user_id FROM comments WHERE id = ?').get(commentId) as { user_id: string } | undefined;
+  if (!c || c.user_id !== user.id) throw notFound('That comment');
+  db.prepare('DELETE FROM comments WHERE id = ?').run(commentId);
+}
+
+/** The recipient's read marker for a rec's comments (the sender follows them in their activity instead). */
+export function markRead(db: DB, user: UserRow, recId: string, now: Date) {
+  db.prepare('UPDATE deliveries SET comments_read_at = ? WHERE rec_id = ? AND user_id = ?').run(iso(now), recId, user.id);
+}
+
+export function markActivitySeen(db: DB, user: UserRow, now: Date) {
+  db.prepare('UPDATE users SET activity_seen_at = ? WHERE id = ?').run(iso(now), user.id);
+}

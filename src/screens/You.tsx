@@ -1,0 +1,135 @@
+/** You: your name, where you listen, when your album arrives, notifications, your groups, and your account. */
+import { router } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { hourLabel } from '../../shared/day';
+import { SERVICE_NAMES, SERVICES } from '../../shared/links';
+import type { Group, Me } from '../../shared/types';
+import { del, messageOf } from '../lib/api';
+import { confirm, notify } from '../lib/confirm';
+import { pushPermission, pushSupported, registerForPush } from '../lib/push';
+import { useMe, useSession } from '../lib/session';
+import { useApi } from '../lib/useApi';
+import { Avatar, Button, Card, Choice, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
+import { space } from '../ui/theme';
+import { JoinWithCode } from './Join';
+import { DROP_HOURS } from './Welcome';
+
+export function YouScreen() {
+  const me = useMe();
+  const { updateMe, signOut, forget } = useSession();
+  const { data: groups } = useApi<Group[]>('/groups');
+  const [name, setName] = useState(me.name);
+  const [permission, setPermission] = useState<'granted' | 'denied' | 'undetermined'>('undetermined');
+  useEffect(() => {
+    void pushPermission().then(setPermission);
+  }, []);
+
+  const save = async (changes: Partial<Me>) => {
+    try {
+      await updateMe(changes);
+    } catch (e) {
+      notify("Couldn't save that", messageOf(e));
+    }
+  };
+  const hours = DROP_HOURS.includes(me.dropHour) ? DROP_HOURS : [...DROP_HOURS, me.dropHour].sort((a, b) => a - b);
+  const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  return (
+    <Screen topInset keyboard>
+      <T v="display">You</T>
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          <Avatar name={me.name} size={44} />
+          <View style={{ flex: 1 }}>
+            <T v="heading">{me.name}</T>
+            <T v="small" soft>
+              {me.email}
+            </T>
+          </View>
+        </View>
+        <Field
+          label="Your name"
+          value={name}
+          onChangeText={setName}
+          maxLength={40}
+          onBlur={() => name.trim() && name.trim() !== me.name && void save({ name: name.trim() })}
+          returnKeyType="done"
+          onSubmitEditing={() => name.trim() && void save({ name: name.trim() })}
+        />
+      </Card>
+
+      <Section title="Listening">
+        <Card style={{ gap: space.lg }}>
+          <View style={{ gap: space.sm }}>
+            <T>Open albums in</T>
+            <Choice options={SERVICES.map((s) => ({ value: s, label: SERVICE_NAMES[s] }))} value={me.service} onChange={(service) => void save({ service })} />
+          </View>
+          <Divider />
+          <View style={{ gap: space.sm }}>
+            <T>Your album arrives at</T>
+            <Choice options={hours.map((h) => ({ value: h, label: hourLabel(h) }))} value={me.dropHour} onChange={(dropHour) => void save({ dropHour })} />
+            <T v="small" soft>
+              {me.timeZone === deviceZone ? `Your time zone: ${me.timeZone.replace(/_/g, ' ')}.` : `Set to ${me.timeZone.replace(/_/g, ' ')}, but this device is in ${deviceZone.replace(/_/g, ' ')}.`}
+            </T>
+            {me.timeZone !== deviceZone ? <Button label={`Use ${deviceZone.replace(/_/g, ' ')}`} kind="secondary" small onPress={() => void save({ timeZone: deviceZone })} style={{ alignSelf: 'flex-start' }} /> : null}
+          </View>
+        </Card>
+      </Section>
+
+      <Section title="Notifications">
+        <Card style={{ gap: space.md }}>
+          {pushSupported ? (
+            permission === 'granted' ? (
+              <>
+                <Toggle label="When your album arrives" value={me.pushDrops} onChange={(pushDrops) => void save({ pushDrops })} />
+                <Toggle label="Reviews and comments" hint="On albums you sent or got." value={me.pushActivity} onChange={(pushActivity) => void save({ pushActivity })} />
+              </>
+            ) : (
+              <View style={{ gap: space.sm }}>
+                <T soft>{permission === 'denied' ? 'Notifications are off for Recordmendations. Turn them on in the Settings app, under Notifications.' : 'Get a notification when your album arrives.'}</T>
+                {permission === 'undetermined' ? (
+                  <Button label="Turn on notifications" kind="secondary" icon="bell" onPress={async () => setPermission((await registerForPush(true)) ? 'granted' : await pushPermission())} />
+                ) : null}
+              </View>
+            )
+          ) : null}
+          <Toggle label="Email me each album" hint={pushSupported ? undefined : "The web app can't send notifications, so this is how you'll know."} value={me.emailDrops} onChange={(emailDrops) => void save({ emailDrops })} />
+        </Card>
+      </Section>
+
+      <Section title="Groups">
+        <Card style={{ gap: space.xs }}>
+          {groups?.map((g) => (
+            <ListRow key={g.id} title={g.name} subtitle={g.members.map((m) => m.name).join(', ')} onPress={() => router.push(`/group/${g.id}`)} />
+          ))}
+          {groups?.length ? <Divider /> : null}
+          <Button label="Start a group" kind="ghost" icon="plus" onPress={() => router.push('/group-new')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
+        </Card>
+        <Card>
+          <JoinWithCode />
+        </Card>
+      </Section>
+
+      <Section title="Account">
+        <View style={{ gap: space.md }}>
+          <Button label="Sign out" kind="secondary" onPress={() => void signOut()} />
+          <Button
+            label="Delete my account"
+            kind="danger"
+            onPress={async () => {
+              const ok = await confirm('Delete your account?', "Your reviews, comments and the albums you sent are deleted for everyone. This can't be undone.", 'Delete');
+              if (!ok) return;
+              try {
+                await del('/me');
+                await forget();
+              } catch (e) {
+                notify("Couldn't delete your account", messageOf(e));
+              }
+            }}
+          />
+        </View>
+      </Section>
+    </Screen>
+  );
+}

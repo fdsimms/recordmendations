@@ -1,0 +1,75 @@
+import Foundation
+
+// The few API calls the share card makes, with the shapes it reads (shared/types.ts has the full
+// ones). Errors carry the server's own message, written for a person, or one of ours.
+struct ShareApi {
+  let base: URL
+  let token: String
+
+  struct Album: Decodable {
+    let id: String
+    let title: String
+    let artist: String
+    let year: Int?
+    let artworkUrl: String?
+    let trackCount: Int?
+  }
+  struct Person: Decodable {
+    let id: String
+    let name: String
+  }
+  struct Group: Decodable {
+    let id: String
+    let name: String
+    let members: [Person]
+  }
+  struct Me: Decodable {
+    let id: String
+  }
+  struct Sent: Decodable {
+    let id: String
+    let deliveredNow: Bool
+  }
+  private struct ErrorBody: Decodable {
+    let error: String
+  }
+
+  struct Failure: Error {
+    let message: String
+    /// The session ran out: the card asks them to sign in again in the app.
+    var signedOut = false
+  }
+
+  func resolve(link: String) async throws -> Album { try await call("POST", "/albums/resolve", ["url": link]) }
+  func groups() async throws -> [Group] { try await call("GET", "/groups") }
+  func me() async throws -> Me { try await call("GET", "/me") }
+  func send(groupId: String, albumId: String, to: String?, note: String) async throws -> Sent {
+    try await call("POST", "/recs", ["groupId": groupId, "albumId": albumId, "toUserId": to ?? NSNull(), "note": note])
+  }
+
+  private func call<T: Decodable>(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> T {
+    var request = URLRequest(url: base.appendingPathComponent(String(path.dropFirst())))
+    request.httpMethod = method
+    request.timeoutInterval = 20
+    request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }
+    let data: Data
+    let response: URLResponse
+    do {
+      (data, response) = try await URLSession.shared.data(for: request)
+    } catch {
+      throw Failure(message: "Couldn't reach Recordmendations. Check your connection and try again.")
+    }
+    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+    guard (200..<300).contains(status) else {
+      let message = (try? JSONDecoder().decode(ErrorBody.self, from: data))?.error ?? "Something went wrong. Try again in a minute."
+      throw Failure(message: message, signedOut: status == 401)
+    }
+    do {
+      return try JSONDecoder().decode(T.self, from: data)
+    } catch {
+      throw Failure(message: "Something went wrong. Try again in a minute.")
+    }
+  }
+}

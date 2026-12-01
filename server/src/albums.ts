@@ -1,0 +1,97 @@
+/** Albums as stored: one row per album, shared by every rec of it, whoever sent it. */
+import type { Album, Track } from '../../shared/types.ts';
+import type { AlbumLinks } from '../../shared/links.ts';
+import { type DB, iso, newId } from './db.ts';
+import type { ResolvedAlbum } from './music.ts';
+
+export interface AlbumRow {
+  id: string;
+  title: string;
+  artist: string;
+  year: number | null;
+  genre: string | null;
+  artwork_url: string | null;
+  track_count: number | null;
+  apple_id: string | null;
+  spotify_id: string | null;
+  links: string;
+  tracks: string;
+  enriched_at: string | null;
+}
+
+export function albumFromRow(r: AlbumRow): Album {
+  return {
+    id: r.id,
+    title: r.title,
+    artist: r.artist,
+    year: r.year,
+    genre: r.genre,
+    artworkUrl: r.artwork_url,
+    trackCount: r.track_count,
+    links: JSON.parse(r.links) as AlbumLinks,
+    tracks: JSON.parse(r.tracks) as Track[],
+  };
+}
+
+export function albumRow(db: DB, id: string): AlbumRow | undefined {
+  return db.prepare('SELECT * FROM albums WHERE id = ?').get(id) as AlbumRow | undefined;
+}
+
+export function getAlbum(db: DB, id: string): Album {
+  return albumFromRow(albumRow(db, id)!);
+}
+
+/** A stored album that's complete enough to reuse without asking the catalog again. */
+export function cachedAlbum(db: DB, by: { appleId?: string | null; spotifyId?: string | null }): Album | null {
+  const row = by.appleId
+    ? (db.prepare('SELECT * FROM albums WHERE apple_id = ?').get(by.appleId) as AlbumRow | undefined)
+    : by.spotifyId
+      ? (db.prepare('SELECT * FROM albums WHERE spotify_id = ?').get(by.spotifyId) as AlbumRow | undefined)
+      : undefined;
+  if (!row || row.tracks === '[]') return null;
+  return albumFromRow(row);
+}
+
+/**
+ * Stores a resolved album, or merges it into the row already there for the same Apple or Spotify
+ * album: links are added, missing details filled in, nothing already known is thrown away.
+ */
+export function saveAlbum(db: DB, a: ResolvedAlbum, now: Date): string {
+  const existing = (a.appleId ? db.prepare('SELECT * FROM albums WHERE apple_id = ?').get(a.appleId) : undefined) as AlbumRow | undefined;
+  const bySpotify = (!existing && a.spotifyId ? db.prepare('SELECT * FROM albums WHERE spotify_id = ?').get(a.spotifyId) : undefined) as AlbumRow | undefined;
+  const row = existing ?? bySpotify;
+  if (!row) {
+    const id = newId();
+    db.prepare(
+      'INSERT INTO albums (id, title, artist, year, genre, artwork_url, track_count, apple_id, spotify_id, links, tracks, enriched_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).run(id, a.title, a.artist, a.year, a.genre, a.artworkUrl, a.trackCount, a.appleId, a.spotifyId, JSON.stringify(dropEmpty(a.links)), JSON.stringify(a.tracks), iso(now), iso(now));
+    return id;
+  }
+  const links = { ...dropEmpty(JSON.parse(row.links)), ...dropEmpty(a.links) };
+  const spotifyFree = a.spotifyId && !row.spotify_id && !db.prepare('SELECT 1 FROM albums WHERE spotify_id = ?').get(a.spotifyId);
+  const appleFree = a.appleId && !row.apple_id && !db.prepare('SELECT 1 FROM albums WHERE apple_id = ?').get(a.appleId);
+  db.prepare(
+    `UPDATE albums SET
+       year = COALESCE(year, ?), genre = COALESCE(genre, ?), track_count = COALESCE(track_count, ?),
+       artwork_url = COALESCE(?, artwork_url), links = ?,
+       tracks = CASE WHEN tracks = '[]' THEN ? ELSE tracks END,
+       spotify_id = COALESCE(spotify_id, ?), apple_id = COALESCE(apple_id, ?), enriched_at = ?
+     WHERE id = ?`,
+  ).run(
+    a.year,
+    a.genre,
+    a.trackCount,
+    a.appleId ? a.artworkUrl : null,
+    JSON.stringify(links),
+    JSON.stringify(a.tracks),
+    spotifyFree ? a.spotifyId : null,
+    appleFree ? a.appleId : null,
+    iso(now),
+    row.id,
+  );
+  return row.id;
+}
+
+function dropEmpty(links: AlbumLinks): AlbumLinks {
+  return Object.fromEntries(Object.entries(links).filter(([, v]) => !!v)) as AlbumLinks;
+}

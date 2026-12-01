@@ -1,0 +1,153 @@
+import { DatabaseSync } from 'node:sqlite';
+import { randomBytes } from 'node:crypto';
+
+export type DB = DatabaseSync;
+
+// Each entry runs once, in order; PRAGMA user_version records how many have run.
+// Never edit one that has shipped: add a new entry instead.
+const MIGRATIONS = [
+  `
+  CREATE TABLE users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    name TEXT,
+    service TEXT NOT NULL DEFAULT 'spotify',
+    time_zone TEXT NOT NULL DEFAULT 'America/New_York',
+    drop_hour INTEGER NOT NULL DEFAULT 7,
+    push_drops INTEGER NOT NULL DEFAULT 1,
+    push_activity INTEGER NOT NULL DEFAULT 1,
+    email_drops INTEGER NOT NULL DEFAULT 0,
+    -- When they last opened their activity feed: reviews and comments after this are "new".
+    activity_seen_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE login_codes (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL COLLATE NOCASE,
+    code_hash TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX login_codes_email ON login_codes(email, created_at);
+  CREATE TABLE sessions (
+    id_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE groups (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    invite_code TEXT NOT NULL UNIQUE,
+    created_by TEXT NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE members (
+    group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    joined_at TEXT NOT NULL,
+    PRIMARY KEY (group_id, user_id)
+  );
+  CREATE INDEX members_user ON members(user_id);
+  CREATE TABLE albums (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    artist TEXT NOT NULL,
+    year INTEGER,
+    genre TEXT,
+    artwork_url TEXT,
+    track_count INTEGER,
+    apple_id TEXT UNIQUE,
+    spotify_id TEXT UNIQUE,
+    links TEXT NOT NULL DEFAULT '{}',
+    tracks TEXT NOT NULL DEFAULT '[]',
+    -- When the catalog was last asked to fill in artwork and tracks for an imported album.
+    enriched_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE recs (
+    id TEXT PRIMARY KEY,
+    group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    sender_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    -- NULL: for everyone else in the group, each on their own day.
+    to_user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+    album_id TEXT NOT NULL REFERENCES albums(id),
+    note TEXT NOT NULL DEFAULT '',
+    position REAL NOT NULL,
+    withdrawn_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX recs_group_sender ON recs(group_id, sender_id, position);
+  CREATE TABLE deliveries (
+    id TEXT PRIMARY KEY,
+    rec_id TEXT NOT NULL REFERENCES recs(id) ON DELETE CASCADE,
+    group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day_key TEXT NOT NULL,
+    delivered_at TEXT NOT NULL,
+    notified_at TEXT,
+    listened_at TEXT,
+    rating INTEGER,
+    review TEXT NOT NULL DEFAULT '',
+    favorite_tracks TEXT NOT NULL DEFAULT '[]',
+    reviewed_at TEXT,
+    comments_read_at TEXT,
+    -- 1 for history brought over from the old Airtable app, where two albums could share a day.
+    imported INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (rec_id, user_id)
+  );
+  CREATE UNIQUE INDEX deliveries_one_a_day ON deliveries(group_id, user_id, day_key) WHERE imported = 0;
+  CREATE INDEX deliveries_user ON deliveries(user_id, day_key);
+  CREATE TABLE comments (
+    id TEXT PRIMARY KEY,
+    rec_id TEXT NOT NULL REFERENCES recs(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX comments_rec ON comments(rec_id, created_at);
+  CREATE TABLE push_tokens (
+    token TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX push_tokens_user ON push_tokens(user_id);
+  `,
+];
+
+export function openDb(path = ':memory:'): DB {
+  const db = new DatabaseSync(path);
+  db.exec('PRAGMA foreign_keys = ON');
+  if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL');
+  migrate(db);
+  return db;
+}
+
+export function migrate(db: DB) {
+  const { user_version } = db.prepare('PRAGMA user_version').get() as { user_version: number };
+  for (let i = user_version; i < MIGRATIONS.length; i++) {
+    tx(db, () => {
+      db.exec(MIGRATIONS[i]);
+      db.exec(`PRAGMA user_version = ${i + 1}`);
+    });
+  }
+}
+
+export function tx<T>(db: DB, fn: () => T): T {
+  if (db.isTransaction) return fn();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const out = fn();
+    db.exec('COMMIT');
+    return out;
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+export const newId = () => randomBytes(12).toString('base64url');
+export const iso = (d: Date) => d.toISOString();

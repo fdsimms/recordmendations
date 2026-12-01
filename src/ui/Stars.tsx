@@ -1,0 +1,35 @@
+import React from 'react';
+import { Pressable, View } from 'react-native';
+import { Star } from './Icon';
+import { tap } from './kit';
+import { space, useColors } from './theme';
+
+const WORDS = ['', 'Not for me', 'It was OK', 'Liked it', 'Really liked it', 'Loved it'];
+export const ratingWord = (n: number | null) => (n ? WORDS[n] : 'Not rated');
+
+/** A rating shown, or chosen when given `onChange` (tapping the current rating clears it). */
+export function Stars({ value, onChange, size = 22 }: { value: number | null; onChange?: (n: number | null) => void; size?: number }) {
+  const c = useColors();
+  return (
+    <View style={{ flexDirection: 'row', gap: onChange ? space.sm : 2 }} accessibilityRole={onChange ? 'adjustable' : 'text'} accessibilityLabel={`Rating: ${ratingWord(value)}`}>
+      {[1, 2, 3, 4, 5].map((n) =>
+        onChange ? (
+          <Pressable
+            key={n}
+            hitSlop={4}
+            accessibilityRole="button"
+            accessibilityLabel={`${n} of 5: ${WORDS[n]}`}
+            onPress={() => {
+              tap();
+              onChange(value === n ? null : n);
+            }}
+          >
+            <Star size={size} filled={!!value && n <= value} color={c.star} outline={c.inkFaint} />
+          </Pressable>
+        ) : (
+          <Star key={n} size={size} filled={!!value && n <= value} color={c.star} outline={c.border} />
+        ),
+      )}
+    </View>
+  );
+}
