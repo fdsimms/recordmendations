@@ -29,6 +29,8 @@
       "expo-web-browser",
       "expo-font",
       "expo-image",
+      "./plugins/withAppGroup",
+      "./plugins/withShareExtension",
       [
         "expo-notifications",
         { "color": "#221C2E" }

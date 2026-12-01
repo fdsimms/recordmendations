@@ -1,4 +1,8 @@
-/** Sending one album: which group, who it's for, and a note on why. Opened from Send with the album already found. */
+/**
+ * Sending one album: which group, who it's for, and a note on why. Opened from Send with the album
+ * already found. The share sheet's card (targets/share/ShareViewController.swift) is the same form
+ * in Swift: keep the two saying the same things.
+ */
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';

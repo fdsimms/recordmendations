@@ -4,13 +4,15 @@
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { Me } from '../../shared/types';
-import { ApiError, get, onSessionExpired, patch, post, setSession } from './api';
+import { API_URL, ApiError, get, onSessionExpired, patch, post, setSession } from './api';
 import { storage } from './storage';
 import { clearCache } from './useApi';
 import { currentPushToken } from './push';
 
 const TOKEN = 'rec.session';
 const ME = 'rec.me';
+// Where the API is, for the share extension (targets/share/SharedSession.swift reads both).
+const API = 'rec.apiUrl';
 
 interface SessionState {
   status: 'loading' | 'signedOut' | 'signedIn';
@@ -31,6 +33,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setSession(null);
     await storage.remove(TOKEN);
     await storage.remove(ME);
+    await storage.remove(API);
     clearCache();
     setMe(null);
     setStatus('signedOut');
@@ -42,6 +45,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const token = await storage.get(TOKEN);
       if (!token) return setStatus('signedOut');
       setSession(token);
+      // Each launch, in case this build talks to a different API than the one that signed in.
+      void storage.set(API, API_URL);
       const saved = await storage.get(ME);
       if (saved) {
         setMe(JSON.parse(saved) as Me);
@@ -68,6 +73,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         setSession(session);
         await storage.set(TOKEN, session);
         await storage.set(ME, JSON.stringify(m));
+        await storage.set(API, API_URL);
         setMe(m);
         setStatus('signedIn');
       },

@@ -7,7 +7,9 @@ other, and every morning the next one arrives. It also works for a small group o
   [frankiesimms.com/recordmendations](https://frankiesimms.com/recordmendations/).
 - **Any streaming service.** Each person picks Spotify, Apple Music or YouTube Music, and every album
   opens in theirs, whatever the sender uses. Find an album by searching, or paste a link from Spotify,
-  Apple Music, YouTube Music, Bandcamp, Tidal or Deezer (a song link finds its album).
+  Apple Music, YouTube Music, Bandcamp, Tidal or Deezer (a song link finds its album). On iPhone,
+  share it straight from the music app: "Recordmendations" in the share sheet finds the album and
+  sends it without leaving Spotify.
 - **Your queue.** Line up as many albums as you like, whenever. Each person gets one album a day per
   group, at their own hour (7 AM by default) in their own time zone. When several people have albums
   lined up for you, they take turns. An album sent to everyone in a group reaches each person on a day
@@ -30,6 +32,9 @@ src/ui        the design system: theme tokens, kit.tsx (type, buttons, fields, c
 src/lib       the API client, the session, notifications, small platform helpers (*.web.ts for the web)
 shared/       pure TypeScript both sides use: album days (day.ts), who sends next (rotation.ts),
               music links (links.ts), the API's shapes (types.ts)
+plugins/      config plugins: the App Group, and the share extension's Xcode target (lib/nativeTarget.js,
+              copied from Franki)
+targets/share the share extension (Swift): finds a shared album and sends it, as whoever is signed in
 server/       the API: Hono + SQLite (node:sqlite) on Fly.io, run as TypeScript by Node directly
 tests/        tests for shared/; server/test/ for the API (an in-memory database, a fake clock)
 ```

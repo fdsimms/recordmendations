@@ -11,6 +11,11 @@ package.json and check the versioned docs (https://docs.expo.dev/versions/v58.0.
   `src/screens/`. On iPhone the tab bar is the native one (`(tabs)/_layout.ios.tsx`); the web's is
   `(tabs)/_layout.tsx`.
 - `ios/` and `android/` are generated (Continuous Native Generation): configure in app.json.
+- The share extension is Swift in `targets/share/`, added to the Xcode project at prebuild by
+  `plugins/withShareExtension.js`. It reads the session the app keeps in the App Group's Keychain
+  group (`src/lib/storage.ts`, `targets/share/SharedSession.swift`): change one, change the other.
+  Native changes need a new device build. `npx expo prebuild --platform ios --no-install` runs the
+  plugins on any machine, a quick check that the target is still generated (delete `ios/` after).
 - Builds run locally (`npm run build:ios` is `eas build --local`), never on Expo's servers.
 - `expo start --web` serves at the root and ignores `experiments.baseUrl`, so check
   /recordmendations/ paths with a production export (`npm run build:web`).
