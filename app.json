@@ -1,0 +1,7 @@
+{
+  "plugins": [
+    "expo-image",
+    "expo-web-browser",
+    "expo-font"
+  ]
+}

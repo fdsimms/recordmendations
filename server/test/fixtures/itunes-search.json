@@ -1,0 +1,48 @@
+{
+ "resultCount": 2,
+ "results": [
+  {
+   "wrapperType": "collection",
+   "collectionType": "Album",
+   "artistId": 657515,
+   "collectionId": 1109714933,
+   "amgArtistId": 41092,
+   "artistName": "Radiohead",
+   "collectionName": "In Rainbows",
+   "collectionCensoredName": "In Rainbows",
+   "artistViewUrl": "https://music.apple.com/us/artist/radiohead/657515?uo=4",
+   "collectionViewUrl": "https://music.apple.com/us/album/in-rainbows/1109714933?uo=4",
+   "artworkUrl60": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/dd/50/c7/dd50c790-99ac-d3d0-5ab8-e3891fb8fd52/634904032463.png/60x60bb.jpg",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/dd/50/c7/dd50c790-99ac-d3d0-5ab8-e3891fb8fd52/634904032463.png/100x100bb.jpg",
+   "collectionPrice": 9.99,
+   "collectionExplicitness": "notExplicit",
+   "trackCount": 10,
+   "copyright": "\u2117 2007 LLLP LLP under exclusive license to XL Recordings Ltd",
+   "country": "USA",
+   "currency": "USD",
+   "releaseDate": "2007-10-10T07:00:00Z",
+   "primaryGenreName": "Alternative"
+  },
+  {
+   "wrapperType": "collection",
+   "collectionType": "Album",
+   "artistId": 1520886821,
+   "collectionId": 1561693435,
+   "artistName": "[Pink Hapless]",
+   "collectionName": "[In  Rainbows] - EP",
+   "collectionCensoredName": "[In  Rainbows] - EP",
+   "artistViewUrl": "https://music.apple.com/us/artist/pink-hapless/1520886821?uo=4",
+   "collectionViewUrl": "https://music.apple.com/us/album/in-rainbows-ep/1561693435?uo=4",
+   "artworkUrl60": "https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/c8/3b/22/c83b2266-8ae1-9f63-1067-fcefcf637a77/artwork.jpg/60x60bb.jpg",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/c8/3b/22/c83b2266-8ae1-9f63-1067-fcefcf637a77/artwork.jpg/100x100bb.jpg",
+   "collectionPrice": 3.96,
+   "collectionExplicitness": "notExplicit",
+   "trackCount": 4,
+   "copyright": "\u2117 2021 2161888 Records DK",
+   "country": "USA",
+   "currency": "USD",
+   "releaseDate": "2021-04-05T07:00:00Z",
+   "primaryGenreName": "Funk"
+  }
+ ]
+}

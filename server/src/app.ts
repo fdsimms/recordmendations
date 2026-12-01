@@ -1,0 +1,210 @@
+import { Hono, type Context } from 'hono';
+import { cors } from 'hono/cors';
+import type { Ctx } from './context.ts';
+import { HttpError } from './errors.ts';
+import { CODE_MINUTES, endSession, issueCode, normalizeEmail, userForSession, verifyCode, verifyToken, type UserRow } from './auth.ts';
+import * as act from './actions.ts';
+import * as views from './views.ts';
+import { cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
+import { announce, deliverDue, deliverForRec } from './drops.ts';
+import { importAirtable, readAirtableCsv } from './importer.ts';
+import { layout } from './mail.ts';
+import { parseMusicLink } from '../../shared/links.ts';
+
+type Env = { Variables: { user: UserRow; session: string } };
+
+export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
+  const { db } = ctx;
+  const app = new Hono<Env>();
+
+  app.use(
+    '*',
+    cors({
+      origin: (origin) => (!origin || (opts.origins ?? []).includes(origin) || /^http:\/\/localhost:\d+$/.test(origin) ? origin : null),
+      allowHeaders: ['Authorization', 'Content-Type'],
+      allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
+      maxAge: 86400,
+    }),
+  );
+
+  app.onError((err, c) => {
+    if (err instanceof HttpError) return c.json({ error: err.message }, err.status as 400);
+    if (err instanceof SyntaxError) return c.json({ error: "The request couldn't be read. Try again." }, 400);
+    console.error(err);
+    return c.json({ error: 'Something went wrong on our side. Try again in a minute.' }, 500);
+  });
+
+  const body = async (c: Context) => {
+    const text = await c.req.text();
+    if (text.length > 2_000_000) throw new HttpError(413, 'That is too big to send.');
+    return (text ? JSON.parse(text) : {}) as Record<string, unknown>;
+  };
+
+  app.get('/health', (c) => c.json({ ok: true }));
+
+  // ==== Signing in ====
+
+  app.post('/auth/code', async (c) => {
+    const email = normalizeEmail((await body(c)).email);
+    const { code, token } = issueCode(db, email, ctx.now());
+    const link = `${ctx.webUrl}signin?token=${encodeURIComponent(token)}`;
+    await ctx.mailer.send({
+      to: email,
+      subject: `${code} is your Recordmendations code`,
+      text: `Your code is ${code}. Type it into Recordmendations to sign in.\n\nOr open this link: ${link}\n\nIt works for ${CODE_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
+      html: layout({
+        heading: `Your code is ${code}`,
+        lines: ['Type it into Recordmendations to sign in, or tap the button.'],
+        button: { label: 'Sign in', url: link },
+        footer: `It works for ${CODE_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
+      }),
+    });
+    return c.json({ ok: true });
+  });
+
+  app.post('/auth/verify', async (c) => {
+    const b = await body(c);
+    const { session, user } = b.token ? verifyToken(db, b.token, ctx.now(), b.timeZone) : verifyCode(db, b.email, b.code, ctx.now(), b.timeZone);
+    return c.json({ session, me: views.meView(user) });
+  });
+
+  // Everything below needs a session.
+  app.use('*', async (c, next) => {
+    const session = c.req.header('Authorization')?.replace(/^Bearer\s+/i, '');
+    const user = userForSession(db, session, ctx.now());
+    if (!user) return c.json({ error: 'Sign in again to continue.' }, 401);
+    c.set('user', user);
+    c.set('session', session!);
+    await next();
+  });
+
+  app.post('/auth/signout', async (c) => {
+    const b = await body(c);
+    if (typeof b.pushToken === 'string') act.removePushToken(db, c.get('user'), b.pushToken);
+    endSession(db, c.get('session'));
+    return c.json({ ok: true });
+  });
+
+  // ==== You ====
+
+  app.get('/me', (c) => c.json(views.meView(c.get('user'))));
+  app.patch('/me', async (c) => c.json(views.meView(act.updateMe(db, c.get('user'), await body(c)))));
+  app.delete('/me', (c) => {
+    act.deleteAccount(db, c.get('user'));
+    return c.json({ ok: true });
+  });
+  app.post('/push-tokens', async (c) => {
+    act.addPushToken(db, c.get('user'), (await body(c)).token, ctx.now());
+    return c.json({ ok: true });
+  });
+
+  // ==== Groups ====
+
+  app.get('/groups', (c) => c.json(views.groupsFor(db, c.get('user').id)));
+  app.post('/groups', async (c) => {
+    const id = act.createGroup(db, c.get('user'), (await body(c)).name, ctx.now());
+    return c.json(views.groupsFor(db, c.get('user').id).find((g) => g.id === id));
+  });
+  app.patch('/groups/:id', async (c) => {
+    act.renameGroup(db, c.get('user'), c.req.param('id'), (await body(c)).name);
+    return c.json({ ok: true });
+  });
+  app.post('/groups/:id/invite', (c) => {
+    act.resetInvite(db, c.get('user'), c.req.param('id'));
+    return c.json(views.groupsFor(db, c.get('user').id).find((g) => g.id === c.req.param('id')));
+  });
+  app.delete('/groups/:id/members/:userId', (c) => {
+    act.removeMember(db, c.get('user'), c.req.param('id'), c.req.param('userId'));
+    return c.json({ ok: true });
+  });
+  app.put('/groups/:id/queue', async (c) => {
+    act.reorderQueue(db, c.get('user'), c.req.param('id'), (await body(c)).order);
+    return c.json({ ok: true });
+  });
+  app.get('/invites/:code', (c) => c.json(act.invitePreview(db, c.req.param('code'))));
+  app.post('/invites/:code/join', async (c) => {
+    const user = c.get('user');
+    const groupId = act.joinGroup(db, user, c.req.param('code'), ctx.now());
+    // Someone may already have an album waiting for the group's newcomer.
+    const fresh = deliverDue(db, groupId, user, ctx.now());
+    if (fresh) await announce(ctx, [fresh], user.id);
+    return c.json({ groupId });
+  });
+  app.post('/groups/:id/import/preview', async (c) => {
+    if (!views.isMember(db, c.req.param('id'), c.get('user').id)) throw new HttpError(404, "That group isn't there anymore.");
+    const { rows, people, skipped } = readAirtableCsv(String((await body(c)).csv ?? ''));
+    return c.json({ count: rows.length, people, skipped });
+  });
+  app.post('/groups/:id/import', async (c) => {
+    const b = await body(c);
+    return c.json(importAirtable(db, c.get('user'), c.req.param('id'), String(b.csv ?? ''), (b.people ?? {}) as Record<string, string>, ctx.now()));
+  });
+
+  // ==== Albums ====
+
+  app.get('/albums/search', async (c) => c.json(await ctx.music.search(c.req.query('q') ?? '')));
+  app.post('/albums/resolve', async (c) => {
+    const b = await body(c);
+    const appleId = b.appleId ? String(b.appleId) : undefined;
+    const url = b.url ? String(b.url) : undefined;
+    const parsed = url ? parseMusicLink(url) : null;
+    const cached = cachedAlbum(db, {
+      appleId: appleId ?? (parsed?.service === 'appleMusic' && parsed.kind === 'album' ? parsed.id : null),
+      spotifyId: parsed?.service === 'spotify' && parsed.kind === 'album' ? parsed.id : null,
+    });
+    if (cached) return c.json(cached);
+    const resolved = await ctx.music.resolve({ appleId, url });
+    return c.json(getAlbum(db, saveAlbum(db, resolved, ctx.now())));
+  });
+
+  // ==== Today, the queue, history ====
+
+  app.get('/today', async (c) => {
+    const user = c.get('user');
+    const fresh = views.groupsFor(db, user.id).map((g) => deliverDue(db, g.id, user, ctx.now())).filter((id): id is string => !!id);
+    if (fresh.length) await announce(ctx, fresh, user.id);
+    return c.json(views.todayView(db, user, ctx.now()));
+  });
+  app.post('/activity/seen', (c) => {
+    act.markActivitySeen(db, c.get('user'), ctx.now());
+    return c.json({ ok: true });
+  });
+  app.get('/queue', (c) => c.json(views.queueView(db, c.get('user').id)));
+  app.get('/history', (c) => c.json(views.historyView(db, c.get('user').id, { groupId: c.req.query('groupId'), personId: c.req.query('personId') })));
+
+  app.post('/recs', async (c) => {
+    const id = act.addRec(db, c.get('user'), await body(c), ctx.now());
+    // Someone with nothing yet today gets it now (during their drop window).
+    const fresh = deliverForRec(db, id, ctx.now());
+    if (fresh.length) await announce(ctx, fresh);
+    return c.json({ id, deliveredNow: fresh.length > 0 });
+  });
+  app.get('/recs/:id', (c) => c.json(views.recDetail(db, c.req.param('id'), c.get('user').id)));
+  app.patch('/recs/:id', async (c) => {
+    act.editRec(db, c.get('user'), c.req.param('id'), await body(c));
+    return c.json({ ok: true });
+  });
+  app.delete('/recs/:id', (c) => {
+    act.removeRec(db, c.get('user'), c.req.param('id'), ctx.now());
+    return c.json({ ok: true });
+  });
+  app.post('/recs/:id/read', (c) => {
+    act.markRead(db, c.get('user'), c.req.param('id'), ctx.now());
+    return c.json({ ok: true });
+  });
+  app.post('/recs/:id/comments', async (c) => {
+    await act.addComment(ctx, c.get('user'), c.req.param('id'), (await body(c)).body);
+    return c.json(views.recDetail(db, c.req.param('id'), c.get('user').id));
+  });
+  app.delete('/comments/:id', (c) => {
+    act.deleteComment(db, c.get('user'), c.req.param('id'));
+    return c.json({ ok: true });
+  });
+  app.patch('/deliveries/:id', async (c) => {
+    const user = c.get('user');
+    await act.reviewDelivery(ctx, user, c.req.param('id'), await body(c));
+    return c.json(views.deliveryView(db, views.deliveryRow(db, c.req.param('id'))!));
+  });
+
+  return app;
+}

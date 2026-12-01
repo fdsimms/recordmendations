@@ -1,0 +1,131 @@
+/**
+ * Sign-in by email: a 6-digit code and a one-tap link in the same email, so it works whether the
+ * email is opened on the phone that's signing in or somewhere else. A first sign-in makes the account.
+ * Sessions are bearer tokens (the app keeps them in the Keychain, the web app in local storage);
+ * only their hash is stored.
+ */
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { type DB, iso, newId, tx } from './db.ts';
+import { HttpError } from './errors.ts';
+import { DEFAULT_TIME_ZONE, isValidTimeZone } from '../../shared/day.ts';
+
+export const SESSION_DAYS = 365;
+export const CODE_MINUTES = 15;
+const MAX_ATTEMPTS = 5;
+const MAX_CODES_PER_HOUR = 5;
+
+const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+const addMs = (d: Date, ms: number) => new Date(d.getTime() + ms);
+
+export interface UserRow {
+  id: string;
+  email: string;
+  name: string | null;
+  service: string;
+  time_zone: string;
+  drop_hour: number;
+  push_drops: number;
+  push_activity: number;
+  email_drops: number;
+  activity_seen_at: string | null;
+  created_at: string;
+}
+
+export function normalizeEmail(raw: unknown): string {
+  const email = String(raw ?? '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) {
+    throw new HttpError(400, "That email address doesn't look right. Check it and try again.");
+  }
+  return email;
+}
+
+export function issueCode(db: DB, email: string, now: Date) {
+  const since = iso(addMs(now, -3600_000));
+  const recent = db.prepare('SELECT COUNT(*) AS n FROM login_codes WHERE email = ? AND created_at > ?').get(email, since) as { n: number };
+  if (recent.n >= MAX_CODES_PER_HOUR) throw new HttpError(429, 'Several codes were sent to this address in the last hour. Wait a while, then try again.');
+  const token = randomBytes(24).toString('base64url');
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  db.prepare('INSERT INTO login_codes (id, email, code_hash, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(
+    newId(),
+    email,
+    sha256(code),
+    sha256(token),
+    iso(addMs(now, CODE_MINUTES * 60_000)),
+    iso(now),
+  );
+  return { code, token };
+}
+
+interface CodeRow {
+  id: string;
+  email: string;
+  code_hash: string;
+  attempts: number;
+  expires_at: string;
+  used_at: string | null;
+}
+
+const EXPIRED = "That code has expired or was already used. Ask for a new one.";
+
+/** Checks a code typed for an email address. The newest unused code is the one that counts. */
+export function verifyCode(db: DB, rawEmail: unknown, rawCode: unknown, now: Date, timeZone?: unknown) {
+  const email = normalizeEmail(rawEmail);
+  const code = String(rawCode ?? '').replace(/\D/g, '');
+  const row = db
+    .prepare('SELECT id, email, code_hash, attempts, expires_at, used_at FROM login_codes WHERE email = ? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1')
+    .get(email) as CodeRow | undefined;
+  if (!row || row.expires_at <= iso(now) || row.attempts >= MAX_ATTEMPTS) throw new HttpError(400, EXPIRED);
+  const ok = code.length === 6 && timingSafeEqual(Buffer.from(sha256(code)), Buffer.from(row.code_hash));
+  if (!ok) {
+    // Outside any transaction: a wrong guess has to count even though the request fails.
+    db.prepare('UPDATE login_codes SET attempts = attempts + 1 WHERE id = ?').run(row.id);
+    const left = MAX_ATTEMPTS - row.attempts - 1;
+    throw new HttpError(400, left > 0 ? "That code isn't right. Check the email and try again." : EXPIRED);
+  }
+  return tx(db, () => {
+    const used = db.prepare('UPDATE login_codes SET used_at = ? WHERE id = ? AND used_at IS NULL').run(iso(now), row.id);
+    if (!used.changes) throw new HttpError(400, EXPIRED);
+    return startSession(db, email, now, timeZone);
+  });
+}
+
+/** Signs in from the link in the email. */
+export function verifyToken(db: DB, rawToken: unknown, now: Date, timeZone?: unknown) {
+  const token = String(rawToken ?? '');
+  return tx(db, () => {
+    const row = db.prepare('SELECT id, email, expires_at, used_at FROM login_codes WHERE token_hash = ?').get(sha256(token)) as CodeRow | undefined;
+    if (!row || row.used_at || row.expires_at <= iso(now)) throw new HttpError(400, 'That sign-in link has expired or was already used. Ask for a new code.');
+    db.prepare('UPDATE login_codes SET used_at = ? WHERE id = ?').run(iso(now), row.id);
+    return startSession(db, row.email, now, timeZone);
+  });
+}
+
+function startSession(db: DB, email: string, now: Date, timeZone: unknown) {
+  let user = db.prepare('SELECT * FROM users WHERE email = ?').get(email) as UserRow | undefined;
+  if (!user) {
+    const tz = typeof timeZone === 'string' && isValidTimeZone(timeZone) ? timeZone : DEFAULT_TIME_ZONE;
+    const id = newId();
+    db.prepare('INSERT INTO users (id, email, time_zone, created_at) VALUES (?, ?, ?, ?)').run(id, email, tz, iso(now));
+    user = db.prepare('SELECT * FROM users WHERE id = ?').get(id) as unknown as UserRow;
+  }
+  const session = randomBytes(32).toString('base64url');
+  db.prepare('INSERT INTO sessions (id_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)').run(
+    sha256(session),
+    user.id,
+    iso(addMs(now, SESSION_DAYS * 86_400_000)),
+    iso(now),
+  );
+  return { session, user };
+}
+
+export function userForSession(db: DB, session: string | undefined, now: Date): UserRow | null {
+  if (!session) return null;
+  const row = db
+    .prepare('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = ? AND s.expires_at > ?')
+    .get(sha256(session), iso(now)) as UserRow | undefined;
+  return row ?? null;
+}
+
+export function endSession(db: DB, session: string) {
+  db.prepare('DELETE FROM sessions WHERE id_hash = ?').run(sha256(session));
+}
