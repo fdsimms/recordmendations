@@ -1,0 +1,6 @@
+# The old app was deployed by Netlify; the web app is now on GitHub Pages
+# (.github/workflows/pages.yml). Until the repo is unlinked in Netlify (Site configuration,
+# Build & deploy, Link repository), this tells it to skip every build instead of failing on one.
+# Delete this file once it's unlinked.
+[build]
+  ignore = "exit 0"
