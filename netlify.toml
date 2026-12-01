@@ -1,6 +1,15 @@
-# The old app was deployed by Netlify; the web app is now on GitHub Pages
-# (.github/workflows/pages.yml). Until the repo is unlinked in Netlify (Site configuration,
-# Build & deploy, Link repository), this tells it to skip every build instead of failing on one.
-# Delete this file once it's unlinked.
+# The old app lived on Netlify; the web app is now at frankiesimms.com/recordmendations (GitHub
+# Pages, .github/workflows/pages.yml). This site only sends old bookmarks there. It builds from
+# netlify-site/, which has no package.json, so Netlify doesn't install the whole Expo app to serve
+# a redirect.
 [build]
-  ignore = "exit 0"
+  base = "netlify-site"
+  publish = "."
+  command = ""
+
+# Every old address (/, /frankie, /brittany) goes to the new app's front door.
+[[redirects]]
+  from = "/*"
+  to = "https://frankiesimms.com/recordmendations/"
+  status = 301
+  force = true
