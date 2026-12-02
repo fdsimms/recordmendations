@@ -3,7 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { CADENCES, hourLabel, WEEKDAY_NAMES, type Cadence } from '../../shared/day';
-import type { Group, GroupMode } from '../../shared/types';
+import { GROUP_SHARES, type Group, type GroupMode, type GroupShares } from '../../shared/types';
 import { del, messageOf, patch, post } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
 import { inviteLink } from '../lib/links';
@@ -174,13 +174,14 @@ const MODE_HINT: Record<GroupMode, string> = {
   each: 'Each person gets their own album, from the others in turn. Good for two people.',
   club: 'Everyone gets the same album on the same day, and talks about it in one place. Picks take turns around the group.',
 };
+const SHARES_LABEL: Record<GroupShares, string> = { albums: 'Albums', episodes: 'Podcast episodes', both: 'Both' };
 const CADENCE_LABEL: Record<Cadence, string> = { daily: 'Every day', weekdays: 'Weekdays', weekly: 'Once a week' };
 const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** How the group's albums go out and how often. Only whoever started the group can change it. */
 function GroupSettings({ g, maker, makerName }: { g: Group; maker: boolean; makerName: string }) {
   const me = useMe();
-  const save = async (changes: Partial<Pick<Group, 'mode' | 'cadence' | 'weeklyDay'>>) => {
+  const save = async (changes: Partial<Pick<Group, 'mode' | 'cadence' | 'weeklyDay' | 'shares'>>) => {
     try {
       await patch(`/groups/${g.id}/settings`, changes);
       invalidate();
@@ -194,7 +195,7 @@ function GroupSettings({ g, maker, makerName }: { g: Group; maker: boolean; make
       <Section title="How albums go out">
         <Card>
           <T>
-            {g.mode === 'club' ? 'Album club' : 'Everyone gets their own'}. {often}.
+            {g.mode === 'club' ? 'Album club' : 'Everyone gets their own'}. {often}. {g.shares === 'both' ? 'Albums and podcast episodes' : SHARES_LABEL[g.shares]}.
           </T>
           <T v="small" soft>
             {MODE_HINT[g.mode]} Only {makerName} can change this.
@@ -218,6 +219,11 @@ function GroupSettings({ g, maker, makerName }: { g: Group; maker: boolean; make
           <T v="small" soft>
             {MODE_HINT[g.mode]}
           </T>
+        </View>
+        <Divider />
+        <View style={{ gap: space.sm }}>
+          <T>What it shares</T>
+          <Choice<GroupShares> options={GROUP_SHARES.map((value) => ({ value, label: SHARES_LABEL[value] }))} value={g.shares} onChange={(shares) => void save({ shares })} />
         </View>
         <Divider />
         <View style={{ gap: space.sm }}>

@@ -131,6 +131,21 @@ const MIGRATIONS = [
   );
   CREATE INDEX club_days_rec ON club_days(rec_id);
   `,
+  `
+  -- Podcast episodes travel as albums of kind 'episode' (shared/types.ts AlbumKind): artist holds
+  -- the show's name, and these hold what only an episode has.
+  ALTER TABLE albums ADD COLUMN kind TEXT NOT NULL DEFAULT 'album';
+  ALTER TABLE albums ADD COLUMN apple_episode_id TEXT;
+  ALTER TABLE albums ADD COLUMN show_id TEXT;
+  ALTER TABLE albums ADD COLUMN released TEXT;
+  ALTER TABLE albums ADD COLUMN duration_ms INTEGER;
+  ALTER TABLE albums ADD COLUMN description TEXT;
+  CREATE UNIQUE INDEX albums_apple_episode ON albums(apple_episode_id) WHERE apple_episode_id IS NOT NULL;
+  -- What a group sends each other: 'albums', 'episodes' or 'both' (GroupShares).
+  ALTER TABLE groups ADD COLUMN shares TEXT NOT NULL DEFAULT 'albums';
+  -- Where someone listens to podcasts (PodcastService); NULL follows their music service.
+  ALTER TABLE users ADD COLUMN podcast_service TEXT;
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {

@@ -8,11 +8,15 @@ struct ShareApi {
 
   struct Album: Decodable {
     let id: String
+    /// "album" or "episode" (shared/types.ts AlbumKind). For an episode, `artist` is the show.
+    let kind: String?
     let title: String
     let artist: String
     let year: Int?
     let artworkUrl: String?
     let trackCount: Int?
+    let durationMs: Int?
+    var isEpisode: Bool { kind == "episode" }
   }
   struct Person: Decodable {
     let id: String
@@ -25,6 +29,13 @@ struct ShareApi {
     /// "each" or "club" (shared/types.ts GroupMode). Optional so an older server still decodes.
     let mode: String?
     var isClub: Bool { mode == "club" }
+    /// "albums", "episodes" or "both" (GroupShares). Missing (an older server) means albums.
+    let shares: String?
+    /// groupTakes in shared/types.ts.
+    func takes(_ album: Album) -> Bool {
+      let s = shares ?? "albums"
+      return s == "both" || (album.isEpisode ? s == "episodes" : s == "albums")
+    }
   }
   struct Me: Decodable {
     let id: String

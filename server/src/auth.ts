@@ -22,6 +22,7 @@ export interface UserRow {
   email: string;
   name: string | null;
   service: string;
+  podcast_service: string | null;
   time_zone: string;
   drop_hour: number;
   push_drops: number;

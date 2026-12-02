@@ -1,0 +1,71 @@
+{
+ "resultCount": 2,
+ "results": [
+  {
+   "artworkUrl600": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/8f/ff/c9/8fffc9ec-5b35-aad1-2ab9-2acfb51c2a5f/mza_15394459328503654556.jpg/600x600bb.jpg",
+   "episodeUrl": "https://pscrb.fm/rss/p/mgln.ai/e/14/prfx.byspotify.com/e/dts.podtrac.com/pts/redirect.mp3/waaa.wnyc.org/758af4c0-a2c3-47ec-a2d8-05f41bfbde51/episodes/70f75769-f154-4c9a-94aa-e9b3dc82c9eb/audio/128/default.mp3?aid=rss_feed&awCollectionId=758af4c0-a2c3-47ec-a2d8-05f41bfbde51&awEpisodeId=70f75769-f154-4c9a-94aa-e9b3dc82c9eb&feed=EmVW7VGp",
+   "episodeFileExtension": "mp3",
+   "episodeContentType": "audio",
+   "artworkUrl160": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/8f/ff/c9/8fffc9ec-5b35-aad1-2ab9-2acfb51c2a5f/mza_15394459328503654556.jpg/160x160bb.jpg",
+   "artistIds": [],
+   "genres": [
+    {
+     "name": "Natural Sciences",
+     "id": "1534"
+    }
+   ],
+   "episodeGuid": "http://www.radiolab.org/2012/may/21/",
+   "releaseDate": "2012-05-21T16:00:00Z",
+   "trackId": 1000115755470,
+   "trackName": "Colors",
+   "collectionId": 152249110,
+   "collectionName": "Radiolab",
+   "closedCaptioning": "none",
+   "shortDescription": "Radiolab rips the rainbow a new one.",
+   "feedUrl": "https://feeds.simplecast.com/EmVW7VGp",
+   "kind": "podcast-episode",
+   "wrapperType": "podcastEpisode",
+   "description": "Our world is saturated in color, from soft hues to violent stains. How does something so intangible pack such a visceral punch? This hour, in the name of science and poetry, Jad and Robert tear the rainbow to pieces.\n\n\u00a0\n\n Hosted by Simplecast, an AdsWizz company. See pcm.adswizz.com for information ",
+   "country": "USA",
+   "previewUrl": "https://pscrb.fm/rss/p/mgln.ai/e/14/prfx.byspotify.com/e/dts.podtrac.com/pts/redirect.mp3/waaa.wnyc.org/758af4c0-a2c3-47ec-a2d8-05f41bfbde51/episodes/70f75769-f154-4c9a-94aa-e9b3dc82c9eb/audio/128/default.mp3?aid=rss_feed&awCollectionId=758af4c0-a2c3-47ec-a2d8-05f41bfbde51&awEpisodeId=70f75769-f154-4c9a-94aa-e9b3dc82c9eb&feed=EmVW7VGp",
+   "artworkUrl60": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/8f/ff/c9/8fffc9ec-5b35-aad1-2ab9-2acfb51c2a5f/mza_15394459328503654556.jpg/60x60bb.jpg",
+   "contentAdvisoryRating": "Clean",
+   "trackViewUrl": "https://podcasts.apple.com/us/podcast/colors/id152249110?i=1000115755470&uo=4",
+   "collectionViewUrl": "https://itunes.apple.com/us/podcast/radiolab/id152249110?mt=2&uo=4",
+   "trackTimeMillis": 3960000
+  },
+  {
+   "artworkUrl600": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/d8/0a/ac/d80aacca-ecda-e543-2124-96d0051a3925/mza_6653343281020645773.jpeg/600x600bb.jpg",
+   "episodeUrl": "https://pscrb.fm/rss/p/mgln.ai/e/14/prfx.byspotify.com/e/dts.podtrac.com/pts/redirect.mp3/waaa.wnyc.org/758af4c0-a2c3-47ec-a2d8-05f41bfbde51/episodes/8211c956-d831-4e75-9b14-0a12d27c7bf5/audio/128/default.mp3?aid=rss_feed&awCollectionId=758af4c0-a2c3-47ec-a2d8-05f41bfbde51&awEpisodeId=8211c956-d831-4e75-9b14-0a12d27c7bf5&feed=EmVW7VGp",
+   "episodeFileExtension": "mp3",
+   "episodeContentType": "audio",
+   "artworkUrl160": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/d8/0a/ac/d80aacca-ecda-e543-2124-96d0051a3925/mza_6653343281020645773.jpeg/160x160bb.jpg",
+   "artistIds": [],
+   "genres": [
+    {
+     "name": "Natural Sciences",
+     "id": "1534"
+    }
+   ],
+   "episodeGuid": "3ae0084a-230e-445a-8f13-7318a508d21a",
+   "releaseDate": "2026-11-27T15:00:00Z",
+   "trackId": 1000804397805,
+   "trackName": "Bliss",
+   "collectionId": 152249110,
+   "collectionName": "Radiolab",
+   "closedCaptioning": "none",
+   "shortDescription": "",
+   "feedUrl": "https://feeds.simplecast.com/EmVW7VGp",
+   "kind": "podcast-episode",
+   "wrapperType": "podcastEpisode",
+   "description": "In this deep cut from 2012, we are searching for platonic ideals longing for completion, engaged in epic quests for holy grails in science, linguistics, and world peace. And along the way, we\u2019ll meet the dreamers and measure just how impossible their dreams are.\u00a0\nFirst: a perfect moment. On day 86 o",
+   "country": "USA",
+   "previewUrl": "https://pscrb.fm/rss/p/mgln.ai/e/14/prfx.byspotify.com/e/dts.podtrac.com/pts/redirect.mp3/waaa.wnyc.org/758af4c0-a2c3-47ec-a2d8-05f41bfbde51/episodes/8211c956-d831-4e75-9b14-0a12d27c7bf5/audio/128/default.mp3?aid=rss_feed&awCollectionId=758af4c0-a2c3-47ec-a2d8-05f41bfbde51&awEpisodeId=8211c956-d831-4e75-9b14-0a12d27c7bf5&feed=EmVW7VGp",
+   "artworkUrl60": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/d8/0a/ac/d80aacca-ecda-e543-2124-96d0051a3925/mza_6653343281020645773.jpeg/60x60bb.jpg",
+   "contentAdvisoryRating": "Clean",
+   "trackViewUrl": "https://podcasts.apple.com/us/podcast/bliss/id152249110?i=1000804397805&uo=4",
+   "collectionViewUrl": "https://itunes.apple.com/us/podcast/radiolab/id152249110?mt=2&uo=4",
+   "trackTimeMillis": 3071000
+  }
+ ]
+}

@@ -60,7 +60,7 @@ export function WelcomeScreen() {
       {pushSupported ? (
         <Toggle label="Notify me when it arrives" hint="Plus when someone reviews an album you sent." value={notify} onChange={setNotify} />
       ) : (
-        <Toggle label="Email me each album" hint="The web app can't send notifications, so this is how you'll know." value={emailDrops} onChange={setEmailDrops} />
+        <Toggle label="Email me when one arrives" hint="The web app can't send notifications, so this is how you'll know." value={emailDrops} onChange={setEmailDrops} />
       )}
       {error ? <ErrorNote message={error} /> : null}
       <Button label="Let's go" onPress={() => void done()} busy={busy} disabled={!name.trim()} />

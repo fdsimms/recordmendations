@@ -1,16 +1,25 @@
 /** How an album is shown: its title and artist highlighted, the small facts, and where to play it. */
 import React from 'react';
 import { Pressable, View } from 'react-native';
-import type { Album } from '../../shared/types';
-import { linkFor, SERVICE_NAMES, SERVICES, type Service } from '../../shared/links';
+import type { Album, Me } from '../../shared/types';
+import { shortDate } from '../../shared/day';
+import { episodeLinkFor, linkFor, PODCAST_SERVICE_NAMES, PODCAST_SERVICES, SERVICE_NAMES, SERVICES } from '../../shared/links';
 import { openLink } from '../lib/open';
 import { Icon } from './Icon';
 import { Button, Highlight, Row, T, tap } from './kit';
 import { font, space, useColors } from './theme';
 
-export function albumFacts(a: Pick<Album, 'year' | 'genre' | 'trackCount' | 'tracks'>): string {
-  const minutes = a.tracks.reduce((n, t) => n + (t.ms ?? 0), 0) / 60_000;
-  return [a.year, a.genre, a.trackCount ? `${a.trackCount} songs` : null, minutes > 1 ? `${Math.round(minutes)} min` : null].filter(Boolean).join(' · ');
+/** "1 hr 12 min" or "48 min". */
+export function lengthLabel(ms: number | null): string | null {
+  if (!ms || ms < 60_000) return null;
+  const minutes = Math.round(ms / 60_000);
+  return minutes >= 60 ? `${Math.floor(minutes / 60)} hr ${minutes % 60} min` : `${minutes} min`;
+}
+
+export function albumFacts(a: Pick<Album, 'kind' | 'year' | 'genre' | 'trackCount' | 'tracks' | 'released' | 'durationMs'>): string {
+  if (a.kind === 'episode') return ['Podcast episode', a.released ? shortDate(a.released) : null, lengthLabel(a.durationMs)].filter(Boolean).join(' · ');
+  const minutes = a.tracks.reduce((n, t) => n + (t.ms ?? 0), 0);
+  return [a.year, a.genre, a.trackCount ? `${a.trackCount} songs` : null, lengthLabel(minutes)].filter(Boolean).join(' · ');
 }
 
 export function AlbumTitle({ album, big }: { album: Pick<Album, 'title' | 'artist'>; big?: boolean }) {
@@ -26,40 +35,41 @@ export function AlbumTitle({ album, big }: { album: Pick<Album, 'title' | 'artis
   );
 }
 
-/** "Open in Spotify" for the person's own service, and the others as small links under it. */
-export function OpenButtons({ album, service }: { album: Album; service: Service }) {
+/**
+ * "Open in Spotify" for the person's own service (their podcast app, for an episode), and the others
+ * as small links under it. An episode with an audio file can also play right in the browser, on any device.
+ */
+export function OpenButtons({ album, me }: { album: Album; me: Pick<Me, 'service' | 'podcastService'> }) {
   const c = useColors();
-  const mine = linkFor(service, album);
-  const others = SERVICES.filter((s) => s !== service);
+  const episode = album.kind === 'episode';
+  const mine = episode ? episodeLinkFor(me.podcastService, album) : linkFor(me.service, album);
+  const name = episode ? PODCAST_SERVICE_NAMES[me.podcastService] : SERVICE_NAMES[me.service];
+  const others = episode
+    ? PODCAST_SERVICES.filter((s) => s !== me.podcastService).map((s) => ({ label: PODCAST_SERVICE_NAMES[s], url: episodeLinkFor(s, album).url }))
+    : SERVICES.filter((s) => s !== me.service).map((s) => ({ label: SERVICE_NAMES[s], url: linkFor(s, album).url }));
+  const extra = [
+    ...(episode && album.links.audio ? [{ label: 'Play in your browser', url: album.links.audio }] : []),
+    ...(album.links.other ? [{ label: 'Original link', url: album.links.other }] : []),
+  ];
   return (
     <View style={{ gap: space.md }}>
-      <Button label={`${mine.exact ? 'Open' : 'Find it'} in ${SERVICE_NAMES[service]}`} icon="play" onPress={() => void openLink(mine.url)} />
+      <Button label={`${mine.exact ? 'Open' : mine.showOnly ? 'Open the show' : 'Find it'} in ${name}`} icon="play" onPress={() => void openLink(mine.url)} />
       <Row gap={space.lg} wrap style={{ justifyContent: 'center' }}>
-        {others.map((s) => (
+        {[...others, ...extra].map((o) => (
           <Pressable
-            key={s}
+            key={o.label}
             accessibilityRole="link"
             onPress={() => {
               tap();
-              void openLink(linkFor(s, album).url);
+              void openLink(o.url);
             }}
             hitSlop={6}
           >
             <T v="small" color={c.accent} style={{ fontFamily: font.semi }}>
-              {SERVICE_NAMES[s]}
+              {o.label}
             </T>
           </Pressable>
         ))}
-        {album.links.other ? (
-          <Pressable accessibilityRole="link" onPress={() => void openLink(album.links.other!)} hitSlop={6}>
-            <Row gap={4}>
-              <T v="small" color={c.accent} style={{ fontFamily: font.semi }}>
-                Original link
-              </T>
-              <Icon name="external" size={13} color={c.accent} />
-            </Row>
-          </Pressable>
-        ) : null}
       </Row>
     </View>
   );

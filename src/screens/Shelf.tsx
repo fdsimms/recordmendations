@@ -56,7 +56,7 @@ export function ShelfScreen() {
         <T v="display">Shelf</T>
         {data && data.length > 0 ? (
           <T soft>
-            {data.length} {data.length === 1 ? 'album' : 'albums'} shared{first ? ` since ${monthOf(first)}` : ''}.
+            {sharedCount(data)} shared{first ? ` since ${monthOf(first)}` : ''}.
             {avg ? ` What you sent averages ${avg.toFixed(1)} stars.` : ''}
           </T>
         ) : null}
@@ -103,7 +103,7 @@ export function ShelfScreen() {
                     {h.album.title}
                   </T>
                   <T v="small" soft numberOfLines={1}>
-                    {h.album.artist}
+                    {h.album.kind === 'episode' ? `Episode · ${h.album.artist}` : h.album.artist}
                   </T>
                   <T v="small" numberOfLines={1} color={h.direction === 'sent' ? c.accent : c.inkSoft}>
                     {sub}
@@ -121,6 +121,16 @@ export function ShelfScreen() {
       ))}
     </Screen>
   );
+}
+
+/** "12 albums", "1 episode", or "12 albums and 3 episodes". */
+function sharedCount(items: HistoryItem[]) {
+  const episodes = items.filter((h) => h.album.kind === 'episode').length;
+  const albums = items.length - episodes;
+  const n = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
+  if (!episodes) return n(albums, 'album');
+  if (!albums) return n(episodes, 'episode');
+  return `${n(albums, 'album')} and ${n(episodes, 'episode')}`;
 }
 
 function SentRatings({ h }: { h: HistoryItem }) {

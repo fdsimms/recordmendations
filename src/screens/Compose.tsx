@@ -3,10 +3,10 @@
  * already found. The share sheet's card (targets/share/ShareViewController.swift) is the same form
  * in Swift: keep the two saying the same things.
  */
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { REC_NOTE_MAX, type Album, type Group } from '../../shared/types';
+import { groupTakes, REC_NOTE_MAX, type Album, type Group } from '../../shared/types';
 import { messageOf, post } from '../lib/api';
 import { notify } from '../lib/confirm';
 import { useMe } from '../lib/session';
@@ -19,13 +19,15 @@ import { space } from '../ui/theme';
 export function ComposeScreen() {
   const me = useMe();
   const { albumId, groupId: preferred } = useLocalSearchParams<{ albumId: string; groupId?: string }>();
-  const { data: groups } = useApi<Group[]>('/groups');
+  const { data: allGroups } = useApi<Group[]>('/groups');
   const { data: a, error: albumError } = useApi<Album>(`/albums/${albumId}`);
   const [groupId, setGroupId] = useState<string | null>(null);
   const [to, setTo] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Only the groups that take this kind of pick (an albums-only group can't get an episode).
+  const groups = a && allGroups ? allGroups.filter((g) => groupTakes(g.shares, a.kind)) : undefined;
   useEffect(() => {
     if (!groups || groupId) return;
     const g = groups.find((x) => x.id === preferred) ?? groups[0];
@@ -40,7 +42,17 @@ export function ComposeScreen() {
     setTo(others.length === 1 ? others[0].id : null);
   }, [groupId, others.length]);
 
-  if (!groups) return <Screen><Loading /></Screen>;
+  if (albumError) return <Screen><ErrorNote message={albumError} /></Screen>;
+  if (!groups || !a) return <Screen><Loading /></Screen>;
+  if (groups.length === 0 && allGroups!.length > 0) {
+    return (
+      <Screen>
+        <T v="heading">None of your groups take {a.kind === 'episode' ? 'podcast episodes' : 'albums'}</T>
+        <T soft>Whoever started a group can change what it shares on the group's page, under "What it shares".</T>
+        <Button label="Back" kind="secondary" onPress={() => router.back()} />
+      </Screen>
+    );
+  }
   if (groups.length === 0) {
     return (
       <Screen>
@@ -59,9 +71,10 @@ export function ComposeScreen() {
       const r = await post<{ id: string; deliveredNow: boolean }>('/recs', { groupId: group.id, albumId: a.id, toUserId: to, note });
       invalidate();
       const who = to ? others.find((o) => o.id === to)?.name : 'everyone';
+      const noun = a.kind === 'episode' ? 'episode' : 'album';
       router.back();
-      if (club) notify(r.deliveredNow ? 'Sent' : 'Added to your picks', r.deliveredNow ? `It's today's album in ${group.name}.` : 'It goes out to everyone on your next turn.');
-      else notify(r.deliveredNow ? 'Sent' : 'Added to your queue', r.deliveredNow ? `It's ${who === 'everyone' ? "today's album for whoever didn't have one yet" : `${who}'s album for today`}.` : `It goes out after anything ahead of it in your queue.`);
+      if (club) notify(r.deliveredNow ? 'Sent' : 'Added to your picks', r.deliveredNow ? `It's today's ${noun} in ${group.name}.` : 'It goes out to everyone on your next turn.');
+      else notify(r.deliveredNow ? 'Sent' : 'Added to your queue', r.deliveredNow ? `It's ${who === 'everyone' ? `today's ${noun} for whoever didn't have one yet` : `${who}'s ${noun} for today`}.` : `It goes out after anything ahead of it in your queue.`);
     } catch (e) {
       setError(messageOf(e));
       setBusy(false);
@@ -70,21 +83,16 @@ export function ComposeScreen() {
 
   return (
     <Screen keyboard>
-      {a ? (
-        <View style={{ gap: space.lg, alignItems: 'center' }}>
-          <AlbumArt uri={a.artworkUrl} size={180} record />
-          <View style={{ alignSelf: 'stretch', gap: space.sm }}>
-            <AlbumTitle album={a} big />
-            <T v="small" soft>
-              {albumFacts(a)}
-            </T>
-          </View>
+      <Stack.Screen options={{ title: a.kind === 'episode' ? 'Send this episode' : 'Send this album' }} />
+      <View style={{ gap: space.lg, alignItems: 'center' }}>
+        <AlbumArt uri={a.artworkUrl} size={180} record={a.kind === 'album'} />
+        <View style={{ alignSelf: 'stretch', gap: space.sm }}>
+          <AlbumTitle album={a} big />
+          <T v="small" soft>
+            {albumFacts(a)}
+          </T>
         </View>
-      ) : albumError ? (
-        <ErrorNote message={albumError} />
-      ) : (
-        <Loading />
-      )}
+      </View>
       {groups.length > 1 ? (
         <View style={{ gap: space.md }}>
           <T v="label">Group</T>

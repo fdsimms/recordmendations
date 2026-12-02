@@ -1,10 +1,10 @@
 import UIKit
 
-// "Recordmendations" in another app's share sheet. An album or song shared from Spotify, Apple Music,
-// YouTube Music, Bandcamp or anywhere else with a link is found (the server's /albums/resolve, the same
-// call as the app's Send screen) and shown on a card: its cover, who it's for, a note, and Add to
-// queue. Sending happens right here, as whoever is signed in to the app (SharedSession.swift), so
-// there's no need to open the app. The app's own version of this card is src/screens/Compose.tsx:
+// "Recordmendations" in another app's share sheet. An album, song or podcast episode shared from
+// Spotify, Apple Music, Apple Podcasts, Overcast, Bandcamp or anywhere else with a link is found (the
+// server's /albums/resolve, the same call as the app's Send screen) and shown on a card: its cover,
+// who it's for, a note, and Add to queue. Sending happens right here, as whoever is signed in to
+// the app (SharedSession.swift), so there's no need to open the app. The app's own version of this card is src/screens/Compose.tsx:
 // keep the two saying the same things.
 @MainActor
 class ShareViewController: UIViewController, UITextFieldDelegate {
@@ -52,7 +52,7 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
   private func load() async {
     guard let api else { return }
     guard let link = await sharedLink() else {
-      showMessage(title: "There's no link to send", detail: "Share an album or a song from your music app, and Recordmendations finds the album.")
+      showMessage(title: "There's no link to send", detail: "Share an album, a song or a podcast episode from the app you listen in, and Recordmendations finds it.")
       return
     }
     do {
@@ -61,10 +61,18 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
       async let me = api.me()
       let (a, g, m) = try await (found, mine, me)
       album = a
-      groups = g
+      // Only the groups that take this kind of pick (as Compose.tsx filters them).
+      groups = g.filter { $0.takes(a) }
       meId = m.id
-      guard let first = g.first else {
-        showMessage(title: "Start a group first", detail: "Albums go to the people in a group. Open Recordmendations to start one and invite them.")
+      guard let first = groups.first else {
+        if g.isEmpty {
+          showMessage(title: "Start a group first", detail: "Albums go to the people in a group. Open Recordmendations to start one and invite them.")
+        } else {
+          showMessage(
+            title: a.isEpisode ? "None of your groups take podcast episodes" : "None of your groups take albums",
+            detail: "Whoever started a group can change what it shares on the group's page, under \"What it shares\"."
+          )
+        }
         return
       }
       groupId = first.id
@@ -72,11 +80,11 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
       showForm()
     } catch let failure as ShareApi.Failure {
       showMessage(
-        title: failure.signedOut ? "Sign in to Recordmendations again" : "Couldn't find that album",
+        title: failure.signedOut ? "Sign in to Recordmendations again" : "Couldn't find that",
         detail: failure.signedOut ? "Open the app and sign in, then share the album again." : failure.message
       )
     } catch {
-      showMessage(title: "Couldn't find that album", detail: "Something went wrong. Try again in a minute.")
+      showMessage(title: "Couldn't find that", detail: "Something went wrong. Try again in a minute.")
     }
   }
 
@@ -121,19 +129,20 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     let who = toId.flatMap { id in others.first { $0.id == id }?.name }
     let club = group?.isClub == true
     let groupName = group?.name ?? "the group"
+    let noun = album.isEpisode ? "episode" : "album"
     Task {
       do {
         let sent = try await api.send(groupId: groupId, albumId: album.id, to: toId, note: text)
         if club {
           showDone(
             title: sent.deliveredNow ? "Sent" : "Added to your picks",
-            detail: sent.deliveredNow ? "It's today's album in \(groupName)." : "It goes out to everyone on your next turn."
+            detail: sent.deliveredNow ? "It's today's \(noun) in \(groupName)." : "It goes out to everyone on your next turn."
           )
         } else {
           showDone(
             title: sent.deliveredNow ? "Sent" : "Added to your queue",
             detail: sent.deliveredNow
-              ? (who.map { "It's \($0)'s album for today." } ?? "It's today's album for whoever didn't have one yet.")
+              ? (who.map { "It's \($0)'s \(noun) for today." } ?? "It's today's \(noun) for whoever didn't have one yet.")
               : "It goes out after anything ahead of it in your queue."
           )
         }
@@ -272,7 +281,7 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     stack.addArrangedSubview(header())
     let spinner = UIActivityIndicatorView(style: .medium)
     spinner.startAnimating()
-    let row = UIStackView(arrangedSubviews: [spinner, label("Finding the album…", style: .body, color: .secondaryLabel)])
+    let row = UIStackView(arrangedSubviews: [spinner, label("Finding it…", style: .body, color: .secondaryLabel)])
     row.spacing = 10
     row.alignment = .center
     let wrap = UIStackView(arrangedSubviews: [UIView(), row, UIView()])
@@ -301,7 +310,9 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
         }
       }
     }
-    let facts = [album.year.map(String.init), album.trackCount.map { "\($0) songs" }].compactMap { $0 }.joined(separator: " · ")
+    let facts = album.isEpisode
+      ? ["Podcast episode", album.durationMs.map { "\(max(1, $0 / 60_000)) min" }].compactMap { $0 }.joined(separator: " · ")
+      : [album.year.map(String.init), album.trackCount.map { "\($0) songs" }].compactMap { $0 }.joined(separator: " · ")
     let words = UIStackView(arrangedSubviews: [
       highlighted(album.title, style: .headline, color: Self.mint),
       highlighted(album.artist, style: .subheadline, color: Self.pink),

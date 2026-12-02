@@ -148,6 +148,8 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   // ==== Albums ====
 
   app.get('/albums/search', async (c) => c.json(await ctx.music.search(c.req.query('q') ?? '')));
+  app.get('/podcasts/search', async (c) => c.json(await ctx.music.searchPodcasts(c.req.query('q') ?? '')));
+  app.get('/podcasts/:showId/episodes', async (c) => c.json(await ctx.music.showEpisodes(c.req.param('showId'))));
   app.get('/albums/:id', (c) => {
     if (!albumRow(db, c.req.param('id'))) throw new HttpError(404, "That album couldn't be found. Search for it again.");
     return c.json(getAlbum(db, c.req.param('id')));
@@ -155,14 +157,17 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   app.post('/albums/resolve', async (c) => {
     const b = await body(c);
     const appleId = b.appleId ? String(b.appleId) : undefined;
+    const episodeId = b.episodeId ? String(b.episodeId) : undefined;
+    const showId = b.showId ? String(b.showId) : undefined;
     const url = b.url ? String(b.url) : undefined;
     const parsed = url ? parseMusicLink(url) : null;
     const cached = cachedAlbum(db, {
       appleId: appleId ?? (parsed?.service === 'appleMusic' && parsed.kind === 'album' ? parsed.id : null),
-      spotifyId: parsed?.service === 'spotify' && parsed.kind === 'album' ? parsed.id : null,
+      spotifyId: parsed?.service === 'spotify' && (parsed.kind === 'album' || parsed.kind === 'episode') ? parsed.id : null,
+      appleEpisodeId: episodeId ?? (parsed?.service === 'applePodcasts' && parsed.kind === 'episode' ? parsed.id : null),
     });
     if (cached) return c.json(cached);
-    const resolved = await ctx.music.resolve({ appleId, url });
+    const resolved = await ctx.music.resolve({ appleId, url, episodeId, showId });
     return c.json(getAlbum(db, saveAlbum(db, resolved, ctx.now())));
   });
 

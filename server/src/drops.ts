@@ -11,7 +11,7 @@
 import { albumDayKey, isDropDay, wallClock, type Cadence } from '../../shared/day.ts';
 import type { GroupMode } from '../../shared/types.ts';
 import { pickNextRec, type PendingRec } from '../../shared/rotation.ts';
-import { linkFor, SERVICE_NAMES, type Service } from '../../shared/links.ts';
+import { defaultPodcastService, episodeLinkFor, linkFor, PODCAST_SERVICE_NAMES, SERVICE_NAMES, type PodcastService, type Service } from '../../shared/links.ts';
 import type { Ctx } from './context.ts';
 import { type DB, iso, newId } from './db.ts';
 import type { UserRow } from './auth.ts';
@@ -183,35 +183,41 @@ export async function announce(ctx: Ctx, deliveryIds: string[], quietFor?: strin
     const sender = d.sender_name ?? 'Someone';
     const club = d.mode === 'club';
     const where = d.member_count > 2 ? ` in ${d.group_name}` : '';
+    const episode = album.kind === 'episode';
+    const noun = episode ? 'episode' : 'album';
+    const what = episode ? `${album.title}, from ${album.artist}` : `${album.title} by ${album.artist}`;
     if (user.push_drops) {
       await pushTo(ctx.db, ctx.pusher, user.id, {
-        title: club ? `Today's album in ${d.group_name}: ${sender}'s pick` : `Today's album from ${sender}${where}`,
-        body: `${album.title} by ${album.artist}${d.note ? `: "${d.note}"` : ''}`,
+        title: club ? `Today's ${noun} in ${d.group_name}: ${sender}'s pick` : `Today's ${noun} from ${sender}${where}`,
+        body: `${what}${d.note ? `: "${d.note}"` : ''}`,
         data: { path: `/rec/${d.rec_id}` },
       });
     }
     if (user.email_drops) {
-      const service = user.service as Service;
-      const open = linkFor(service, album);
+      const podcastService = (user.podcast_service as PodcastService | null) ?? defaultPodcastService(user.service as Service);
+      const open = episode ? episodeLinkFor(podcastService, album) : linkFor(user.service as Service, album);
+      const appName = episode ? PODCAST_SERVICE_NAMES[podcastService] : SERVICE_NAMES[user.service as Service];
       const appUrl = `${ctx.webUrl}rec/${d.rec_id}`;
       const lines = [
         club
-          ? `Today's album in ${d.group_name} is ${sender}'s pick: ${album.title} by ${album.artist}. Everyone in the group got it today.`
-          : `${sender} picked ${album.title} by ${album.artist} for you today${where}.`,
+          ? `Today's ${noun} in ${d.group_name} is ${sender}'s pick: ${what}. Everyone in the group got it today.`
+          : `${sender} picked ${what} for you today${where}.`,
       ];
       if (d.note) lines.push(`"${d.note}"`);
-      lines.push(`Open it in ${SERVICE_NAMES[service]}: ${open.url}`);
+      lines.push(`${open.showOnly ? 'Open the show' : 'Open it'} in ${appName}: ${open.url}`);
+      // Any device can play an episode's audio file, app or no app.
+      if (episode && album.links.audio) lines.push(`Or play it in your browser: ${album.links.audio}`);
       try {
         await ctx.mailer.send({
           to: user.email,
-          subject: `Today's album: ${album.title} by ${album.artist}`,
-          text: `${lines.join('\n\n')}\n\nRate it and leave a note: ${appUrl}\n\nTo stop these emails, turn off "Email me each album" under You in the app.`,
+          subject: `Today's ${noun}: ${what}`,
+          text: `${lines.join('\n\n')}\n\nRate it and leave a note: ${appUrl}\n\nTo stop these emails, turn off "Email me when one arrives" under You in the app.`,
           html: layout({
             heading: `${album.title}`,
-            lines: [`by ${album.artist}`, ...lines.slice(0, d.note ? 2 : 1)],
+            lines: [episode ? `from ${album.artist}` : `by ${album.artist}`, ...lines.slice(0, d.note ? 2 : 1), ...(episode && album.links.audio ? [`Or play it in your browser: ${album.links.audio}`] : [])],
             image: album.artworkUrl,
-            button: { label: `Open in ${SERVICE_NAMES[service]}`, url: open.url },
-            footer: `Rate it and leave a note at ${appUrl}. To stop these emails, turn off "Email me each album" under You in the app.`,
+            button: { label: `${open.showOnly ? 'Open the show' : 'Open'} in ${appName}`, url: open.url },
+            footer: `Rate it and leave a note at ${appUrl}. To stop these emails, turn off "Email me when one arrives" under You in the app.`,
           }),
         });
       } catch (e) {

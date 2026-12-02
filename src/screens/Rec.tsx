@@ -57,7 +57,7 @@ export function RecScreen() {
     <Screen keyboard>
       <Stack.Screen options={{ title: data.album.title }} />
       <View style={{ alignItems: 'center' }}>
-        <AlbumArt uri={data.album.artworkUrl} size={240} record={!!mine && mine.dayKey === todayKey} />
+        <AlbumArt uri={data.album.artworkUrl} size={240} record={data.album.kind === 'album' && !!mine && mine.dayKey === todayKey} />
       </View>
       <View style={{ gap: space.sm }}>
         <AlbumTitle album={data.album} big />
@@ -76,8 +76,15 @@ export function RecScreen() {
         </T>
       </View>
       {isSender ? <SenderTools rec={data} onChanged={reload} /> : <SenderNote note={data.note} from={data.from.name} />}
-      <OpenButtons album={data.album} service={me.service} />
+      <OpenButtons album={data.album} me={me} />
       {mine ? <MyReview d={mine} onChange={setMine} /> : null}
+      {data.album.kind === 'episode' && data.album.description ? (
+        <Section title="About this episode">
+          <Card>
+            <T selectable>{data.album.description}</T>
+          </Card>
+        </Section>
+      ) : null}
       {data.album.tracks.length > 0 ? <Tracklist tracks={data.album.tracks} mine={mine} reviews={others} onChange={setMine} /> : null}
       {others.length > 0 ? (
         <Section title={isSender ? 'What they thought' : 'What the others thought'}>
@@ -314,7 +321,7 @@ function SenderTools({ rec, onChanged }: { rec: RecDetail; onChanged: () => void
             icon="trash"
             onPress={async () => {
               const ok = await confirm(
-                delivered ? 'Stop sending this album?' : 'Remove from your queue?',
+                delivered ? `Stop sending this ${rec.album.kind === 'episode' ? 'episode' : 'album'}?` : 'Remove from your queue?',
                 delivered ? `${rec.waitingFor.map((p) => p.name).join(', ')} won't get it. Whoever already has it keeps it.` : "It won't go to anyone.",
                 delivered ? 'Stop sending' : 'Remove',
               );

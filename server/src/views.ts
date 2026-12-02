@@ -5,9 +5,9 @@
  * - A rec, its reviews and its comments are seen by its sender and by whoever it has reached.
  *   Another member it hasn't reached yet gets "isn't there" (404), so nothing is spoiled.
  */
-import type { Activity, Comment, Delivery, Group, GroupMode, HistoryItem, Me, Person, QueuedRec, RecDetail, Review, TodayView } from '../../shared/types.ts';
+import type { Activity, Comment, Delivery, Group, GroupMode, GroupShares, HistoryItem, Me, Person, QueuedRec, RecDetail, Review, TodayView } from '../../shared/types.ts';
 import { albumDayKey, isDropDay, listeningStreak, nextDropDay, type Cadence } from '../../shared/day.ts';
-import type { Service } from '../../shared/links.ts';
+import { defaultPodcastService, type PodcastService, type Service } from '../../shared/links.ts';
 import type { UserRow } from './auth.ts';
 import type { DB } from './db.ts';
 import { notFound } from './errors.ts';
@@ -22,6 +22,7 @@ export function meView(u: UserRow): Me {
     name: displayName(u),
     email: u.email,
     service: u.service as Service,
+    podcastService: (u.podcast_service as PodcastService | null) ?? defaultPodcastService(u.service as Service),
     timeZone: u.time_zone,
     dropHour: u.drop_hour,
     pushDrops: !!u.push_drops,
@@ -51,7 +52,7 @@ export function isMember(db: DB, groupId: string, userId: string) {
 export function groupsFor(db: DB, userId: string): Group[] {
   const rows = db
     .prepare('SELECT g.* FROM groups g JOIN members m ON m.group_id = g.id WHERE m.user_id = ? ORDER BY m.joined_at, m.rowid')
-    .all(userId) as { id: string; name: string; invite_code: string; created_by: string; mode: GroupMode; cadence: Cadence; weekly_day: number }[];
+    .all(userId) as { id: string; name: string; invite_code: string; created_by: string; mode: GroupMode; cadence: Cadence; weekly_day: number; shares: GroupShares }[];
   return rows.map((g) => ({
     id: g.id,
     name: g.name,
@@ -61,6 +62,7 @@ export function groupsFor(db: DB, userId: string): Group[] {
     mode: g.mode,
     cadence: g.cadence,
     weeklyDay: g.weekly_day,
+    shares: g.shares,
   }));
 }
 
@@ -135,7 +137,7 @@ export function todayView(db: DB, user: UserRow, now: Date): TodayView {
     const pending = g.mode === 'club' ? clubPending(db, g.id).filter((p) => p.senderId !== user.id) : pendingFor(db, g.id, user.id);
     for (const p of pending) bySender.set(p.senderId, (bySender.get(p.senderId) ?? 0) + 1);
     return {
-      group: { id: g.id, name: g.name, mode: g.mode, cadence: g.cadence, weeklyDay: g.weeklyDay },
+      group: { id: g.id, name: g.name, mode: g.mode, cadence: g.cadence, weeklyDay: g.weeklyDay, shares: g.shares },
       members: g.members,
       today: today ? deliveryView(db, today) : null,
       waiting: [...bySender].map(([id, count]) => ({ from: person(db, id), count })),
@@ -330,7 +332,7 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
       dayKey: d.day_key,
       groupId: d.group_id,
       groupName: d.group_name,
-      album: { id: a.id, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, year: a.year },
+      album: { id: a.id, kind: a.kind, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, year: a.year },
       from: person(db, d.sender_id),
       to: d.to_user_id ? person(db, d.to_user_id) : null,
       ratings: [{ who: person(db, userId), rating: d.rating, listened: !!d.listened_at }],
@@ -354,7 +356,7 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
       dayKey: r.first_day,
       groupId: r.group_id,
       groupName: r.group_name,
-      album: { id: a.id, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, year: a.year },
+      album: { id: a.id, kind: a.kind, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, year: a.year },
       from: person(db, userId),
       to: r.to_user_id ? person(db, r.to_user_id) : null,
       ratings: ds.map((d) => ({ who: person(db, d.user_id), rating: d.rating, listened: !!d.listened_at })),
