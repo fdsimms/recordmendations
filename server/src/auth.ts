@@ -28,6 +28,7 @@ export interface UserRow {
   push_drops: number;
   push_activity: number;
   email_drops: number;
+  nudges: number;
   activity_seen_at: string | null;
   created_at: string;
 }

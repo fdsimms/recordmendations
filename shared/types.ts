@@ -81,6 +81,8 @@ export interface Me extends Person {
   pushDrops: boolean;
   pushActivity: boolean;
   emailDrops: boolean;
+  /** The evening-before reminder when it's their pick and nothing's lined up. */
+  nudges: boolean;
   /** True until they've picked a name: the app shows the welcome screen first. */
   needsSetup: boolean;
 }
@@ -104,6 +106,8 @@ export interface Group {
   weeklyDay: number;
   /** What the group sends each other. */
   shares: GroupShares;
+  /** False when the group doesn't use star ratings: notes and comments only. */
+  ratings: boolean;
 }
 
 export type GroupShares = 'albums' | 'episodes' | 'both';
@@ -145,6 +149,8 @@ export interface Delivery {
   toEveryone: boolean;
   /** True when it's an album club's pick: everyone in the group got it the same day. */
   club: boolean;
+  /** False when its group doesn't use star ratings. */
+  ratings: boolean;
   album: Album;
   mine: Review;
   commentCount: number;
@@ -212,9 +218,17 @@ export interface RecDetail {
   withdrawn: boolean;
   /** An album club's pick (or one waiting for its turn in a club). */
   club: boolean;
+  /** False when its group doesn't use star ratings. */
+  ratings: boolean;
   /** The reader's own delivery, when it was sent to them. */
   myDelivery: Delivery | null;
   reviews: Review[];
+  /**
+   * In an album club, how many others have reviewed it while the reader hasn't rated it (or, with
+   * ratings off, listened to it): their reviews stay hidden until then (reviewsHiddenFrom in
+   * server/src/views.ts).
+   */
+  hiddenReviews: number;
   /** Members it hasn't reached yet (only shown to the sender). */
   waitingFor: Person[];
   comments: Comment[];
@@ -233,6 +247,13 @@ export interface HistoryItem {
   ratings: { who: Person; rating: number | null; listened: boolean }[];
   commentCount: number;
 }
+
+/**
+ * The most picks someone can have lined up in a group at once (not yet gone out to anyone). Two:
+ * one for tomorrow and one in reserve for a busy week, but never so many that the picking stops
+ * being a choice made for that person, that week.
+ */
+export const QUEUE_MAX = 2;
 
 export const NOTE_MAX = 1000;
 export const REC_NOTE_MAX = 280;

@@ -195,7 +195,7 @@ function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => vo
       <OpenButtons album={d.album} me={me} />
       <View style={{ height: 1, backgroundColor: c.border }} />
       <Row style={{ justifyContent: 'space-between' }}>
-        <Stars value={d.mine.rating} onChange={(n) => void rate(n)} size={28} />
+        {d.ratings ? <Stars value={d.mine.rating} onChange={(n) => void rate(n)} size={28} /> : <View />}
         {saving ? null : (
           <Pressable onPress={() => void listened()} accessibilityRole="checkbox" accessibilityState={{ checked: !!d.mine.listenedAt }} hitSlop={8}>
             <Row gap={6}>

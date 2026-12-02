@@ -10,11 +10,13 @@ other, and every morning the next one arrives. It also works for a small group o
   Apple Music, YouTube Music, Bandcamp, Tidal or Deezer (a song link finds its album). On iPhone,
   share it straight from the music app: "Recordmendations" in the share sheet finds the album and
   sends it without leaving Spotify.
-- **Your queue.** Line up as many albums as you like, whenever. Each person gets one album a day per
-  group, at their own hour (7 AM by default) in their own time zone. When several people have albums
-  lined up for you, they take turns. An album sent to everyone in a group reaches each person on a day
-  of their own. Albums lined up for you stay a surprise: you see how many are waiting and from whom,
-  never which ones.
+- **Your queue.** Line up to two at a time in each group: one for next time and one in reserve for a
+  busy week, but never so many that picking stops being a choice you make for that person, that
+  week. A reminder the evening before (which you can turn off) says when it's your pick and nothing's
+  lined up. Each person gets one album a day per group, at their own hour (7 AM by default) in their
+  own time zone. When several people have albums lined up for you, they take turns. An album sent to
+  everyone in a group reaches each person on a day of their own. Albums lined up for you stay a
+  surprise: you see how many are waiting and from whom, never which ones.
 - **Podcast episodes too.** A group can share albums, podcast episodes, or both (whoever started it
   chooses). Find an episode by searching for the show and picking from its recent episodes, or paste
   or share a link from Apple Podcasts, Spotify, Overcast or Pocket Casts. Everyone picks their own
@@ -24,6 +26,10 @@ other, and every morning the next one arrives. It also works for a small group o
   day and talks about it in one thread, and the pick passes from member to member (someone with
   nothing lined up is skipped). Good for a team or a group of friends. Whoever starts a group picks
   which kind it is, and how often albums come: every day, weekdays, or once a week on a chosen day.
+  In a club, nobody sees the others' ratings and notes until they've rated it themselves, so the
+  first person to love (or hate) it doesn't sway everyone else.
+- **Ratings are optional.** A group can turn star ratings off and share notes and comments only.
+  Ratings already given are kept, just hidden, and come back if it's turned on again.
 - **Listening.** Rate it (1 to 5), write a note (it saves as you type, like the old app), heart your
   favorite tracks, and talk about it in a comment thread with whoever sent it.
 - **Notifications** on iPhone when your album arrives and when someone reviews or comments. The web

@@ -77,7 +77,18 @@ export function RecScreen() {
       </View>
       {isSender ? <SenderTools rec={data} onChanged={reload} /> : <SenderNote note={data.note} from={data.from.name} />}
       <OpenButtons album={data.album} me={me} />
-      {mine ? <MyReview d={mine} onChange={setMine} /> : null}
+      {mine ? <MyReview d={mine} ratings={data.ratings} onChange={setMine} onOpened={data.hiddenReviews > 0 ? reload : undefined} /> : null}
+      {data.hiddenReviews > 0 ? (
+        <Card>
+          <T>
+            {data.hiddenReviews === 1 ? '1 person has' : `${data.hiddenReviews} people have`} shared what they thought.{' '}
+            {data.ratings ? 'Rate it to see what they said.' : 'Mark it as listened to see what they said.'}
+          </T>
+          <T v="small" soft>
+            In an album club, everyone gives their own take before seeing the others'.
+          </T>
+        </Card>
+      ) : null}
       {data.album.kind === 'episode' && data.album.description ? (
         <Section title="About this episode">
           <Card>
@@ -110,7 +121,11 @@ export function RecScreen() {
 
 // ==== Your review ====
 
-function MyReview({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => void }) {
+/**
+ * Your rating (when the group uses them), note and listened mark. `onOpened` is called once a change
+ * could open the others' hidden reviews (a rating, or with ratings off, listening), to show them.
+ */
+function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: boolean; onChange: (d: Delivery) => void; onOpened?: () => void }) {
   const c = useColors();
   const [note, setNote] = useState(d.mine.note);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -121,9 +136,11 @@ function MyReview({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => voi
   const save = async (changes: Record<string, unknown>) => {
     setState('saving');
     try {
-      onChange(await patch<Delivery>(`/deliveries/${d.id}`, changes));
+      const saved = await patch<Delivery>(`/deliveries/${d.id}`, changes);
+      onChange(saved);
       setState('saved');
       invalidate();
+      if (onOpened && (ratings ? saved.mine.rating !== null : saved.mine.listenedAt !== null)) onOpened();
     } catch (e) {
       setState('error');
       notify("Couldn't save that", messageOf(e));
@@ -152,19 +169,21 @@ function MyReview({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => voi
           {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state === 'error' ? 'Not saved' : ''}
         </T>
       </Row>
-      <View style={{ gap: space.sm }}>
-        <Stars
-          value={d.mine.rating}
-          size={32}
-          onChange={(rating) => {
-            onChange({ ...d, mine: { ...d.mine, rating } });
-            void save({ rating });
-          }}
-        />
-        <T v="small" soft>
-          {ratingWord(d.mine.rating)}
-        </T>
-      </View>
+      {ratings ? (
+        <View style={{ gap: space.sm }}>
+          <Stars
+            value={d.mine.rating}
+            size={32}
+            onChange={(rating) => {
+              onChange({ ...d, mine: { ...d.mine, rating } });
+              void save({ rating });
+            }}
+          />
+          <T v="small" soft>
+            {ratingWord(d.mine.rating)}
+          </T>
+        </View>
+      ) : null}
       <Field value={note} onChangeText={onNote} placeholder="What did you think?" multiline maxLength={NOTE_MAX} hint={note.length > NOTE_MAX - 100 ? `${note.length}/${NOTE_MAX}` : undefined} />
       <Pressable
         onPress={() => {

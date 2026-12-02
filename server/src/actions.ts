@@ -1,6 +1,6 @@
 /** Every change. Each checks that the person may make it: the app hides buttons, the server decides. */
 import { randomInt } from 'node:crypto';
-import { COMMENT_MAX, GROUP_MEMBERS_MAX, GROUP_MODES, GROUP_NAME_MAX, GROUP_SHARES, groupTakes, NAME_MAX, NOTE_MAX, REC_NOTE_MAX, type AlbumKind, type GroupMode, type GroupShares } from '../../shared/types.ts';
+import { COMMENT_MAX, GROUP_MEMBERS_MAX, GROUP_MODES, GROUP_NAME_MAX, GROUP_SHARES, groupTakes, NAME_MAX, NOTE_MAX, QUEUE_MAX, REC_NOTE_MAX, type AlbumKind, type GroupMode, type GroupShares } from '../../shared/types.ts';
 import { CADENCES, isValidTimeZone, shortDate, type Cadence } from '../../shared/day.ts';
 import { PODCAST_SERVICES, SERVICES, type PodcastService } from '../../shared/links.ts';
 import type { UserRow } from './auth.ts';
@@ -9,7 +9,7 @@ import { type DB, iso, newId, tx } from './db.ts';
 import { HttpError, notFound } from './errors.ts';
 import { pushTo } from './push.ts';
 import { getAlbum } from './albums.ts';
-import { canSeeRec, deliveryRow, displayName, isMember, recRow } from './views.ts';
+import { canSeeRec, deliveryRow, displayName, isMember, recRow, usesRatings } from './views.ts';
 
 const text = (v: unknown, max: number, what: string) => {
   const s = String(v ?? '').trim();
@@ -57,6 +57,7 @@ export function updateMe(db: DB, user: UserRow, body: Record<string, unknown>) {
     ['pushDrops', 'push_drops'],
     ['pushActivity', 'push_activity'],
     ['emailDrops', 'email_drops'],
+    ['nudges', 'nudges'],
   ] as const) {
     if (key in body) {
       sets.push(`${col} = ?`);
@@ -130,7 +131,7 @@ export function renameGroup(db: DB, user: UserRow, groupId: string, name: unknow
  * How the group's albums go out and how often. Only whoever started the group changes these: they
  * change what everyone gets and when.
  */
-export function updateGroupSettings(db: DB, user: UserRow, groupId: string, body: { mode?: unknown; cadence?: unknown; weeklyDay?: unknown; shares?: unknown }) {
+export function updateGroupSettings(db: DB, user: UserRow, groupId: string, body: { mode?: unknown; cadence?: unknown; weeklyDay?: unknown; shares?: unknown; ratings?: unknown }) {
   requireMember(db, groupId, user.id);
   const g = db.prepare('SELECT created_by FROM groups WHERE id = ?').get(groupId) as { created_by: string };
   if (g.created_by !== user.id) throw new HttpError(403, 'Only the person who started the group can change how its albums go out.');
@@ -141,6 +142,10 @@ export function updateGroupSettings(db: DB, user: UserRow, groupId: string, body
   if ('cadence' in body) {
     if (!CADENCES.includes(body.cadence as Cadence)) throw new HttpError(400, 'Pick every day, weekdays or once a week.');
     db.prepare('UPDATE groups SET cadence = ? WHERE id = ?').run(String(body.cadence), groupId);
+  }
+  if ('ratings' in body) {
+    if (typeof body.ratings !== 'boolean') throw new HttpError(400, 'Turn ratings on or off.');
+    db.prepare('UPDATE groups SET ratings = ? WHERE id = ?').run(body.ratings ? 1 : 0, groupId);
   }
   if ('shares' in body) {
     if (!GROUP_SHARES.includes(body.shares as GroupShares)) throw new HttpError(400, 'Pick albums, podcast episodes or both.');
@@ -192,6 +197,19 @@ export function removeMember(db: DB, user: UserRow, groupId: string, memberId: s
 
 // ==== Queue ====
 
+/** How many picks someone has lined up in a group that haven't gone out to anyone yet (QUEUE_MAX caps it). */
+export function linedUp(db: DB, userId: string, groupId: string): number {
+  return (
+    db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM recs r WHERE r.group_id = ? AND r.sender_id = ? AND r.withdrawn_at IS NULL
+           AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.rec_id = r.id)
+           AND NOT EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = r.id)`,
+      )
+      .get(groupId, userId) as { n: number }
+  ).n;
+}
+
 export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId?: unknown; toUserId?: unknown; note?: unknown }, now: Date): string {
   const groupId = String(body.groupId ?? '');
   requireMember(db, groupId, user.id);
@@ -203,6 +221,15 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
     throw new HttpError(409, `${g.name} only shares ${g.shares === 'albums' ? 'albums' : 'podcast episodes'}. Whoever started it can change that on the group's page.`);
   }
   const club = g.mode === 'club';
+  const lined = linedUp(db, user.id, groupId);
+  if (lined >= QUEUE_MAX) {
+    const others = db.prepare('SELECT u.name, u.email FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.user_id != ?').all(groupId, user.id) as {
+      name: string | null;
+      email: string;
+    }[];
+    const forWhom = others.length === 1 && !club ? displayName(others[0]) : g.name;
+    throw new HttpError(409, `You already have ${lined} lined up for ${forWhom}. Add another once one of them goes out.`);
+  }
   // In an album club every pick goes to the whole group.
   const to = body.toUserId && !club ? String(body.toUserId) : null;
   if (to === user.id) throw new HttpError(400, "Pick someone else: albums you send go to the others in the group.");
@@ -304,6 +331,10 @@ export async function reviewDelivery(ctx: Ctx, user: UserRow, deliveryId: string
   if ('rating' in body) {
     const r = body.rating === null ? null : Number(body.rating);
     if (r !== null && (!Number.isInteger(r) || r < 1 || r > 5)) throw new HttpError(400, 'A rating is 1 to 5.');
+    if (r !== null && !usesRatings(db, d.group_id)) {
+      const g = db.prepare('SELECT name FROM groups WHERE id = ?').get(d.group_id) as { name: string };
+      throw new HttpError(400, `${g.name} doesn't use ratings. Write a note instead.`);
+    }
     sets.push('rating = ?');
     vals.push(r);
     reviewed = true;
@@ -340,7 +371,7 @@ export async function reviewDelivery(ctx: Ctx, user: UserRow, deliveryId: string
     const sender = db.prepare('SELECT * FROM users WHERE id = ?').get(rec.sender_id) as UserRow | undefined;
     if (!sender?.push_activity) return;
     const album = getAlbum(db, rec.album_id);
-    const stars = after.rating ? ` ${'★'.repeat(after.rating)}${'☆'.repeat(5 - after.rating)}` : '';
+    const stars = after.rating && usesRatings(db, d.group_id) ? ` ${'★'.repeat(after.rating)}${'☆'.repeat(5 - after.rating)}` : '';
     await pushTo(db, ctx.pusher, sender.id, {
       title: `${displayName(user)} reviewed ${album.title}${stars}`,
       body: after.review || `${displayName(user)} rated the album you sent.`,

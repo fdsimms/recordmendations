@@ -122,11 +122,26 @@ describe('the daily drop', () => {
     const g = await t.group('Us', [a, b]);
     t.clock.set('2026-12-01T03:00:00Z');
     const ids = [];
-    for (const id of ['1000', '1001', '1002']) ids.push((await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album(id), toUserId: b.id })).body.id);
-    await t.call('PUT', `/groups/${g}/queue`, a.session, { order: [ids[2], ids[0], ids[1]] });
-    expect((await t.call('GET', '/queue', a.session)).body.map((q: any) => q.album.title)).toEqual(['Kind of Blue', 'In Rainbows', 'Blue']);
+    for (const id of ['1000', '1001']) ids.push((await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album(id), toUserId: b.id })).body.id);
+    await t.call('PUT', `/groups/${g}/queue`, a.session, { order: [ids[1], ids[0]] });
+    expect((await t.call('GET', '/queue', a.session)).body.map((q: any) => q.album.title)).toEqual(['Blue', 'In Rainbows']);
     t.clock.set('2026-12-01T13:00:00Z');
-    expect((await t.call('GET', '/today', b.session)).body.groups[0].today.album.title).toBe('Kind of Blue');
+    expect((await t.call('GET', '/today', b.session)).body.groups[0].today.album.title).toBe('Blue');
+  });
+
+  it('keeps no more than two lined up at once, and makes room as they go out', async () => {
+    const t = setup();
+    const a = await t.person('Ana');
+    const b = await t.person('Ben');
+    const g = await t.group('Us', [a, b]);
+    t.clock.set('2026-12-01T03:00:00Z');
+    for (const id of ['1000', '1001']) await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album(id), toUserId: b.id });
+    const third = await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1002'), toUserId: b.id });
+    expect(third.status).toBe(409);
+    expect(third.body.error).toBe('You already have 2 lined up for Ben. Add another once one of them goes out.');
+    t.clock.set('2026-12-01T13:00:00Z');
+    await t.call('GET', '/today', b.session); // the first goes out
+    expect((await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1002'), toUserId: b.id })).status).toBe(200);
   });
 
   it('announces each album once, by push and by email when asked', async () => {
