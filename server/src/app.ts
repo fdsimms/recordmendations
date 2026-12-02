@@ -109,6 +109,11 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     act.renameGroup(db, c.get('user'), c.req.param('id'), (await body(c)).name);
     return c.json({ ok: true });
   });
+  app.patch('/groups/:id/settings', async (c) => {
+    const user = c.get('user');
+    act.updateGroupSettings(db, user, c.req.param('id'), await body(c));
+    return c.json(views.groupsFor(db, user.id).find((g) => g.id === c.req.param('id')));
+  });
   app.post('/groups/:id/invite', (c) => {
     act.resetInvite(db, c.get('user'), c.req.param('id'));
     return c.json(views.groupsFor(db, c.get('user').id).find((g) => g.id === c.req.param('id')));
@@ -178,10 +183,12 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
 
   app.post('/recs', async (c) => {
     const id = act.addRec(db, c.get('user'), await body(c), ctx.now());
-    // Someone with nothing yet today gets it now (during their drop window).
+    // Someone with nothing yet today gets their next album now (during their drop window). That may
+    // be someone else's whose turn it is, so "delivered now" means this album went out.
     const fresh = deliverForRec(db, id, ctx.now());
     if (fresh.length) await announce(ctx, fresh);
-    return c.json({ id, deliveredNow: fresh.length > 0 });
+    const deliveredNow = !!db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ?').get(id);
+    return c.json({ id, deliveredNow });
   });
   app.get('/recs/:id', (c) => c.json(views.recDetail(db, c.req.param('id'), c.get('user').id)));
   app.patch('/recs/:id', async (c) => {

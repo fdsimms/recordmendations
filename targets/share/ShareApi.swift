@@ -22,6 +22,9 @@ struct ShareApi {
     let id: String
     let name: String
     let members: [Person]
+    /// "each" or "club" (shared/types.ts GroupMode). Optional so an older server still decodes.
+    let mode: String?
+    var isClub: Bool { mode == "club" }
   }
   struct Me: Decodable {
     let id: String

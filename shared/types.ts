@@ -1,5 +1,6 @@
 /** The shapes the API sends and the app reads. The server builds them in server/src/views.ts. */
 import type { AlbumLinks, Service } from './links.ts';
+import type { Cadence } from './day.ts';
 
 export interface Track {
   disc: number;
@@ -48,12 +49,23 @@ export interface Me extends Person {
   needsSetup: boolean;
 }
 
+/**
+ * How a group's albums go out. 'each': everyone gets their own album, from the others in turn.
+ * 'club': the whole group gets the same album, the pick passing from member to member.
+ */
+export type GroupMode = 'each' | 'club';
+export const GROUP_MODES: GroupMode[] = ['each', 'club'];
+
 export interface Group {
   id: string;
   name: string;
   inviteCode: string;
   createdBy: string;
   members: Person[];
+  mode: GroupMode;
+  cadence: Cadence;
+  /** For a weekly group: 0 for Sunday to 6 for Saturday. */
+  weeklyDay: number;
 }
 
 export interface Review {
@@ -87,6 +99,8 @@ export interface Delivery {
   note: string;
   /** True when it was sent to the whole group rather than only to them. */
   toEveryone: boolean;
+  /** True when it's an album club's pick: everyone in the group got it the same day. */
+  club: boolean;
   album: Album;
   mine: Review;
   commentCount: number;
@@ -94,11 +108,17 @@ export interface Delivery {
 }
 
 export interface TodayGroup {
-  group: Pick<Group, 'id' | 'name'>;
+  group: Pick<Group, 'id' | 'name' | 'mode' | 'cadence' | 'weeklyDay'>;
   members: Person[];
   today: Delivery | null;
   /** How many albums are lined up for them in this group, and from whom (never which ones). */
   waiting: { from: Person; count: number }[];
+  /** Whether the group gets an album today at all (a weekdays group doesn't on Saturday). */
+  dropToday: boolean;
+  /** The next album day after today, for "the next one comes Monday". */
+  nextDropDay: string;
+  /** In an album club, today's pick when it's theirs: who has it so far and who has listened. */
+  myPick: { recId: string; album: Pick<Album, 'title' | 'artist' | 'artworkUrl'>; delivered: number; listened: number; members: number } | null;
 }
 
 export interface TodayView {
@@ -146,6 +166,8 @@ export interface RecDetail {
   album: Album;
   createdAt: string;
   withdrawn: boolean;
+  /** An album club's pick (or one waiting for its turn in a club). */
+  club: boolean;
   /** The reader's own delivery, when it was sent to them. */
   myDelivery: Delivery | null;
   reviews: Review[];

@@ -1,7 +1,7 @@
 /** Every change. Each checks that the person may make it: the app hides buttons, the server decides. */
 import { randomInt } from 'node:crypto';
-import { COMMENT_MAX, GROUP_MEMBERS_MAX, GROUP_NAME_MAX, NAME_MAX, NOTE_MAX, REC_NOTE_MAX } from '../../shared/types.ts';
-import { isValidTimeZone, shortDate } from '../../shared/day.ts';
+import { COMMENT_MAX, GROUP_MEMBERS_MAX, GROUP_MODES, GROUP_NAME_MAX, NAME_MAX, NOTE_MAX, REC_NOTE_MAX, type GroupMode } from '../../shared/types.ts';
+import { CADENCES, isValidTimeZone, shortDate, type Cadence } from '../../shared/day.ts';
 import { SERVICES } from '../../shared/links.ts';
 import type { UserRow } from './auth.ts';
 import type { Ctx } from './context.ts';
@@ -121,6 +121,29 @@ export function renameGroup(db: DB, user: UserRow, groupId: string, name: unknow
   db.prepare('UPDATE groups SET name = ? WHERE id = ?').run(n, groupId);
 }
 
+/**
+ * How the group's albums go out and how often. Only whoever started the group changes these: they
+ * change what everyone gets and when.
+ */
+export function updateGroupSettings(db: DB, user: UserRow, groupId: string, body: { mode?: unknown; cadence?: unknown; weeklyDay?: unknown }) {
+  requireMember(db, groupId, user.id);
+  const g = db.prepare('SELECT created_by FROM groups WHERE id = ?').get(groupId) as { created_by: string };
+  if (g.created_by !== user.id) throw new HttpError(403, 'Only the person who started the group can change how its albums go out.');
+  if ('mode' in body) {
+    if (!GROUP_MODES.includes(body.mode as GroupMode)) throw new HttpError(400, 'Pick "Everyone gets their own" or "Album club".');
+    db.prepare('UPDATE groups SET mode = ? WHERE id = ?').run(String(body.mode), groupId);
+  }
+  if ('cadence' in body) {
+    if (!CADENCES.includes(body.cadence as Cadence)) throw new HttpError(400, 'Pick every day, weekdays or once a week.');
+    db.prepare('UPDATE groups SET cadence = ? WHERE id = ?').run(String(body.cadence), groupId);
+  }
+  if ('weeklyDay' in body) {
+    const d = Number(body.weeklyDay);
+    if (!Number.isInteger(d) || d < 0 || d > 6) throw new HttpError(400, 'Pick a day of the week.');
+    db.prepare('UPDATE groups SET weekly_day = ? WHERE id = ?').run(d, groupId);
+  }
+}
+
 export function resetInvite(db: DB, user: UserRow, groupId: string) {
   requireMember(db, groupId, user.id);
   db.prepare('UPDATE groups SET invite_code = ? WHERE id = ?').run(newInviteCode(db), groupId);
@@ -165,11 +188,22 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
   requireMember(db, groupId, user.id);
   const albumId = String(body.albumId ?? '');
   if (!db.prepare('SELECT 1 FROM albums WHERE id = ?').get(albumId)) throw new HttpError(400, "That album couldn't be found. Search for it again.");
-  const to = body.toUserId ? String(body.toUserId) : null;
+  const club = (db.prepare('SELECT mode FROM groups WHERE id = ?').get(groupId) as { mode: string }).mode === 'club';
+  // In an album club every pick goes to the whole group.
+  const to = body.toUserId && !club ? String(body.toUserId) : null;
   if (to === user.id) throw new HttpError(400, "Pick someone else: albums you send go to the others in the group.");
   if (to && !isMember(db, groupId, to)) throw new HttpError(400, "That person isn't in this group anymore.");
   const note = text(body.note, REC_NOTE_MAX, 'A note');
-  if (to) {
+  if (club) {
+    const had = db
+      .prepare('SELECT c.day_key FROM club_days c JOIN recs r ON r.id = c.rec_id WHERE c.group_id = ? AND r.album_id = ? ORDER BY c.day_key LIMIT 1')
+      .get(groupId, albumId) as { day_key: string } | undefined;
+    if (had) throw new HttpError(409, `The group already had this album on ${shortDate(had.day_key)}.`);
+    const queued = db
+      .prepare('SELECT 1 FROM recs r WHERE r.group_id = ? AND r.sender_id = ? AND r.album_id = ? AND r.withdrawn_at IS NULL AND NOT EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = r.id)')
+      .get(groupId, user.id, albumId);
+    if (queued) throw new HttpError(409, 'This album is already in your queue for the group.');
+  } else if (to) {
     const had = db
       .prepare(
         `SELECT d.day_key, s.name, s.email FROM deliveries d JOIN recs r ON r.id = d.rec_id JOIN users s ON s.id = r.sender_id
@@ -212,6 +246,9 @@ export function editRec(db: DB, user: UserRow, recId: string, body: { note?: unk
   if ('note' in body) db.prepare('UPDATE recs SET note = ? WHERE id = ?').run(text(body.note, REC_NOTE_MAX, 'A note'), recId);
   if ('toUserId' in body) {
     const to = body.toUserId ? String(body.toUserId) : null;
+    if (to && (db.prepare('SELECT mode FROM groups WHERE id = ?').get(rec.group_id) as { mode: string }).mode === 'club') {
+      throw new HttpError(400, 'In an album club every pick goes to the whole group.');
+    }
     if (db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ?').get(recId)) throw new HttpError(409, "This album has already reached someone, so who it's for can't change.");
     if (to === user.id) throw new HttpError(400, 'Pick someone else.');
     if (to && !isMember(db, rec.group_id, to)) throw new HttpError(400, "That person isn't in this group anymore.");

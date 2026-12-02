@@ -8,7 +8,8 @@
  * to 6 PM by default). An album queued in the evening for someone who has nothing yet today waits
  * for the morning, instead of landing at 10 PM and leaving the next day empty.
  */
-import { albumDayKey, wallClock } from '../../shared/day.ts';
+import { albumDayKey, isDropDay, wallClock, type Cadence } from '../../shared/day.ts';
+import type { GroupMode } from '../../shared/types.ts';
 import { pickNextRec, type PendingRec } from '../../shared/rotation.ts';
 import { linkFor, SERVICE_NAMES, type Service } from '../../shared/links.ts';
 import type { Ctx } from './context.ts';
@@ -48,30 +49,91 @@ export function memberOrder(db: DB, groupId: string): string[] {
   return (db.prepare('SELECT user_id FROM members WHERE group_id = ? ORDER BY joined_at, rowid').all(groupId) as { user_id: string }[]).map((r) => r.user_id);
 }
 
+export interface GroupSettings {
+  mode: GroupMode;
+  cadence: Cadence;
+  weekly_day: number;
+}
+
+export function groupSettings(db: DB, groupId: string): GroupSettings | undefined {
+  return db.prepare('SELECT mode, cadence, weekly_day FROM groups WHERE id = ?').get(groupId) as GroupSettings | undefined;
+}
+
+/**
+ * An album club's recs still waiting for a turn: never picked, never delivered (a rec that started
+ * going out before the group became a club finishes the old way), from someone still in the group.
+ */
+export function clubPending(db: DB, groupId: string): PendingRec[] {
+  return db
+    .prepare(
+      `SELECT r.id AS recId, r.sender_id AS senderId, r.position, r.created_at AS createdAt
+       FROM recs r
+       WHERE r.group_id = ? AND r.withdrawn_at IS NULL
+         AND r.sender_id IN (SELECT user_id FROM members WHERE group_id = r.group_id)
+         AND NOT EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = r.id)
+         AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.rec_id = r.id)`,
+    )
+    .all(groupId) as unknown as PendingRec[];
+}
+
+/**
+ * An album club's pick for one album day, choosing it the first time anyone's day comes round:
+ * members take turns (whoever picked least recently first, as `pickNextRec` does for senders), and
+ * someone with nothing lined up is skipped. Everyone whose day it is, in any time zone, gets the same one.
+ */
+export function clubPick(db: DB, groupId: string, dayKey: string): string | null {
+  const existing = db.prepare('SELECT rec_id FROM club_days WHERE group_id = ? AND day_key = ?').get(groupId, dayKey) as { rec_id: string } | undefined;
+  if (existing) return existing.rec_id;
+  const last = new Map(
+    (
+      db
+        .prepare('SELECT r.sender_id AS sender, MAX(c.day_key) AS at FROM club_days c JOIN recs r ON r.id = c.rec_id WHERE c.group_id = ? GROUP BY r.sender_id')
+        .all(groupId) as { sender: string; at: string }[]
+    ).map((r) => [r.sender, r.at]),
+  );
+  const next = pickNextRec(clubPending(db, groupId), last, memberOrder(db, groupId));
+  if (!next) return null;
+  db.prepare('INSERT OR IGNORE INTO club_days (group_id, day_key, rec_id) VALUES (?, ?, ?)').run(groupId, dayKey, next.recId);
+  return (db.prepare('SELECT rec_id FROM club_days WHERE group_id = ? AND day_key = ?').get(groupId, dayKey) as { rec_id: string }).rec_id;
+}
+
 /** Makes today's delivery for one member of one group if it's due and something is waiting. Returns its id. */
 export function deliverDue(db: DB, groupId: string, user: UserRow, now: Date): string | null {
   if (!inDropWindow(now, user.time_zone, user.drop_hour)) return null;
   const dayKey = albumDayKey(now, user.time_zone, user.drop_hour);
+  const settings = groupSettings(db, groupId);
+  if (!settings || !isDropDay(dayKey, settings.cadence, settings.weekly_day)) return null;
   const taken = db.prepare('SELECT 1 FROM deliveries WHERE group_id = ? AND user_id = ? AND day_key = ? AND imported = 0').get(groupId, user.id, dayKey);
   if (taken) return null;
   const order = memberOrder(db, groupId);
   if (!order.includes(user.id)) return null;
-  const last = new Map(
-    (
-      db
-        .prepare(
-          `SELECT r.sender_id AS sender, MAX(d.delivered_at) AS at FROM deliveries d JOIN recs r ON r.id = d.rec_id
-           WHERE d.group_id = ? AND d.user_id = ? GROUP BY r.sender_id`,
-        )
-        .all(groupId, user.id) as { sender: string; at: string }[]
-    ).map((r) => [r.sender, r.at]),
-  );
-  const next = pickNextRec(pendingFor(db, groupId, user.id), last, order);
-  if (!next) return null;
+
+  let recId: string;
+  if (settings.mode === 'club') {
+    const pick = clubPick(db, groupId, dayKey);
+    // The picker knows what they picked: today, the club album is theirs to hear about, not to get.
+    if (!pick || (db.prepare('SELECT sender_id FROM recs WHERE id = ?').get(pick) as { sender_id: string }).sender_id === user.id) return null;
+    if (db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ? AND user_id = ?').get(pick, user.id)) return null;
+    recId = pick;
+  } else {
+    const last = new Map(
+      (
+        db
+          .prepare(
+            `SELECT r.sender_id AS sender, MAX(d.delivered_at) AS at FROM deliveries d JOIN recs r ON r.id = d.rec_id
+             WHERE d.group_id = ? AND d.user_id = ? GROUP BY r.sender_id`,
+          )
+          .all(groupId, user.id) as { sender: string; at: string }[]
+      ).map((r) => [r.sender, r.at]),
+    );
+    const next = pickNextRec(pendingFor(db, groupId, user.id), last, order);
+    if (!next) return null;
+    recId = next.recId;
+  }
   const id = newId();
   const res = db
     .prepare('INSERT OR IGNORE INTO deliveries (id, rec_id, group_id, user_id, day_key, delivered_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(id, next.recId, groupId, user.id, dayKey, iso(now));
+    .run(id, recId, groupId, user.id, dayKey, iso(now));
   return res.changes ? id : null;
 }
 
@@ -105,13 +167,13 @@ export async function announce(ctx: Ctx, deliveryIds: string[], quietFor?: strin
   for (const id of deliveryIds) {
     const d = ctx.db
       .prepare(
-        `SELECT d.id, d.rec_id, d.user_id, d.notified_at, r.album_id, r.note, s.name AS sender_name, g.name AS group_name,
+        `SELECT d.id, d.rec_id, d.user_id, d.notified_at, r.album_id, r.note, s.name AS sender_name, g.name AS group_name, g.mode,
                 (SELECT COUNT(*) FROM members WHERE group_id = d.group_id) AS member_count
          FROM deliveries d JOIN recs r ON r.id = d.rec_id JOIN users s ON s.id = r.sender_id JOIN groups g ON g.id = d.group_id
          WHERE d.id = ?`,
       )
       .get(id) as
-      | { id: string; rec_id: string; user_id: string; notified_at: string | null; album_id: string; note: string; sender_name: string | null; group_name: string; member_count: number }
+      | { id: string; rec_id: string; user_id: string; notified_at: string | null; album_id: string; note: string; sender_name: string | null; group_name: string; mode: string; member_count: number }
       | undefined;
     if (!d || d.notified_at) continue;
     ctx.db.prepare('UPDATE deliveries SET notified_at = ? WHERE id = ?').run(iso(ctx.now()), id);
@@ -119,10 +181,11 @@ export async function announce(ctx: Ctx, deliveryIds: string[], quietFor?: strin
     const user = ctx.db.prepare('SELECT * FROM users WHERE id = ?').get(d.user_id) as unknown as UserRow;
     const album = getAlbum(ctx.db, d.album_id);
     const sender = d.sender_name ?? 'Someone';
+    const club = d.mode === 'club';
     const where = d.member_count > 2 ? ` in ${d.group_name}` : '';
     if (user.push_drops) {
       await pushTo(ctx.db, ctx.pusher, user.id, {
-        title: `Today's album from ${sender}${where}`,
+        title: club ? `Today's album in ${d.group_name}: ${sender}'s pick` : `Today's album from ${sender}${where}`,
         body: `${album.title} by ${album.artist}${d.note ? `: "${d.note}"` : ''}`,
         data: { path: `/rec/${d.rec_id}` },
       });
@@ -131,20 +194,24 @@ export async function announce(ctx: Ctx, deliveryIds: string[], quietFor?: strin
       const service = user.service as Service;
       const open = linkFor(service, album);
       const appUrl = `${ctx.webUrl}rec/${d.rec_id}`;
-      const lines = [`${sender} picked ${album.title} by ${album.artist} for you today${where}.`];
+      const lines = [
+        club
+          ? `Today's album in ${d.group_name} is ${sender}'s pick: ${album.title} by ${album.artist}. Everyone in the group got it today.`
+          : `${sender} picked ${album.title} by ${album.artist} for you today${where}.`,
+      ];
       if (d.note) lines.push(`"${d.note}"`);
       lines.push(`Open it in ${SERVICE_NAMES[service]}: ${open.url}`);
       try {
         await ctx.mailer.send({
           to: user.email,
           subject: `Today's album: ${album.title} by ${album.artist}`,
-          text: `${lines.join('\n\n')}\n\nRate it and leave a note: ${appUrl}\n\nTo stop these emails, turn off "Email me each album" in Settings.`,
+          text: `${lines.join('\n\n')}\n\nRate it and leave a note: ${appUrl}\n\nTo stop these emails, turn off "Email me each album" under You in the app.`,
           html: layout({
             heading: `${album.title}`,
             lines: [`by ${album.artist}`, ...lines.slice(0, d.note ? 2 : 1)],
             image: album.artworkUrl,
             button: { label: `Open in ${SERVICE_NAMES[service]}`, url: open.url },
-            footer: `Rate it and leave a note at ${appUrl}. To stop these emails, turn off "Email me each album" in Settings.`,
+            footer: `Rate it and leave a note at ${appUrl}. To stop these emails, turn off "Email me each album" under You in the app.`,
           }),
         });
       } catch (e) {

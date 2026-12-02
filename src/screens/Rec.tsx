@@ -50,6 +50,8 @@ export function RecScreen() {
   const isSender = data.from.id === me.id;
   const others = data.reviews.filter((r) => r.userId !== me.id);
   const setMine = (d: Delivery) => setData({ ...data, myDelivery: d });
+  const club = data.club;
+  const ratings = data.reviews.map((r) => r.rating).filter((n): n is number => !!n);
 
   return (
     <Screen keyboard>
@@ -63,7 +65,13 @@ export function RecScreen() {
           {albumFacts(data.album)}
         </T>
         <T v="small" soft>
-          {isSender ? `You sent it ${data.to ? `to ${data.to.name}` : 'to everyone'} in ${data.groupName}` : `From ${data.from.name}`}
+          {club
+            ? isSender
+              ? `Your pick for ${data.groupName}`
+              : `${data.from.name}'s pick for ${data.groupName}`
+            : isSender
+              ? `You sent it ${data.to ? `to ${data.to.name}` : 'to everyone'} in ${data.groupName}`
+              : `From ${data.from.name}`}
           {mine ? ` · ${dayLabel(mine.dayKey, todayKey)}` : ''}
         </T>
       </View>
@@ -73,6 +81,11 @@ export function RecScreen() {
       {data.album.tracks.length > 0 ? <Tracklist tracks={data.album.tracks} mine={mine} reviews={others} onChange={setMine} /> : null}
       {others.length > 0 ? (
         <Section title={isSender ? 'What they thought' : 'What the others thought'}>
+          {ratings.length > 1 ? (
+            <T soft>
+              Average {(ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1)} stars from {ratings.length} ratings.
+            </T>
+          ) : null}
           {others.map((r) => (
             <ReviewCard key={r.userId} r={r} tracks={data.album.tracks} todayKey={todayKey} />
           ))}

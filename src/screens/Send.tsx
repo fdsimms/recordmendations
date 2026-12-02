@@ -167,10 +167,10 @@ function Queue() {
         .map((g) => {
           const list = queue.filter((r) => r.groupId === g.id);
           return (
-            <Section key={g.id} title={groups.length > 1 ? `Your queue in ${g.name}` : 'Your queue'}>
+            <Section key={g.id} title={g.mode === 'club' ? `Your picks for ${g.name}` : groups.length > 1 ? `Your queue in ${g.name}` : 'Your queue'}>
               <Card style={{ gap: space.md }}>
                 {list.map((r, i) => (
-                  <QueueRow key={r.id} r={r} first={i === 0} last={i === list.length - 1} onMove={(by) => void move(g.id, r.id, by)} />
+                  <QueueRow key={r.id} r={r} club={g.mode === 'club'} first={i === 0} last={i === list.length - 1} onMove={(by) => void move(g.id, r.id, by)} />
                 ))}
               </Card>
             </Section>
@@ -180,9 +180,9 @@ function Queue() {
   );
 }
 
-function QueueRow({ r, first, last, onMove }: { r: QueuedRec; first: boolean; last: boolean; onMove: (by: -1 | 1) => void }) {
+function QueueRow({ r, club, first, last, onMove }: { r: QueuedRec; club: boolean; first: boolean; last: boolean; onMove: (by: -1 | 1) => void }) {
   const c = useColors();
-  const to = r.to ? `For ${r.to.name}` : r.deliveredTo.length ? `For everyone · ${r.deliveredTo.map((p) => p.name).join(', ')} got it` : 'For everyone';
+  const to = club ? 'On your turn' : r.to ? `For ${r.to.name}` : r.deliveredTo.length ? `For everyone · ${r.deliveredTo.map((p) => p.name).join(', ')} got it` : 'For everyone';
   return (
     <Row gap={space.md}>
       <Pressable onPress={() => router.push(`/rec/${r.id}`)} style={({ pressed }) => ({ flex: 1, flexDirection: 'row', gap: space.md, alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>

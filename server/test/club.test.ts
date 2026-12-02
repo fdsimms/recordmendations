@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import { setup } from './helpers.ts';
+
+/** Ana (who starts the group), Ben, Cy and Dee in an album club, with Ben and Cy's picks queued the night before. */
+async function club() {
+  const t = setup();
+  const [ana, ben, cy, dee] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy'), await t.person('Dee')];
+  const g = await t.group('Work', [ana, ben, cy, dee]);
+  expect((await t.call('PATCH', `/groups/${g}/settings`, ana.session, { mode: 'club' })).status).toBe(200);
+  t.clock.set('2026-12-01T03:00:00Z'); // 10 PM the night before in New York: nothing drops while queueing
+  const pick = async (who: { session: string }, appleId: string) => (await t.call('POST', '/recs', who.session, { groupId: g, albumId: await t.album(appleId) })).body;
+  const ben1 = await pick(ben, '1000');
+  const cy1 = await pick(cy, '1001');
+  const ben2 = await pick(ben, '1002');
+  return { t, g, ana, ben, cy, dee, ben1, cy1, ben2 };
+}
+
+const todayFor = async (t: ReturnType<typeof setup>, who: { session: string }) => (await t.call('GET', '/today', who.session)).body.groups[0];
+
+describe('album club', () => {
+  it('gives the whole group the same album, the pick passing from member to member', async () => {
+    const { t, ana, ben, cy, dee } = await club();
+    const titles: string[][] = [];
+    for (const day of ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04']) {
+      t.clock.set(`${day}T13:00:00Z`);
+      const row = [];
+      for (const p of [ana, ben, cy, dee]) {
+        const g = await todayFor(t, p);
+        row.push(g.today ? `${g.today.album.title} (${g.today.from.name})` : g.myPick ? `my pick: ${g.myPick.album.title}` : '-');
+      }
+      titles.push(row);
+    }
+    expect(titles).toEqual([
+      // Ben joined before Cy, so his pick goes first; Dee has nothing queued, so her turn passes.
+      ['In Rainbows (Ben)', 'my pick: In Rainbows', 'In Rainbows (Ben)', 'In Rainbows (Ben)'],
+      ['Blue (Cy)', 'Blue (Cy)', 'my pick: Blue', 'Blue (Cy)'],
+      ['Kind of Blue (Ben)', 'my pick: Kind of Blue', 'Kind of Blue (Ben)', 'Kind of Blue (Ben)'],
+      ['-', '-', '-', '-'],
+    ]);
+  });
+
+  it('shows the picker how far their pick has gone round', async () => {
+    const { t, ana, ben } = await club();
+    t.clock.set('2026-12-01T13:00:00Z');
+    const d = (await todayFor(t, ana)).today;
+    await t.call('PATCH', `/deliveries/${d.id}`, ana.session, { rating: 4 });
+    // Only Ana has opened the app (or reached the minute job) so far today.
+    expect((await todayFor(t, ben)).myPick).toMatchObject({ delivered: 1, listened: 1, members: 3 });
+  });
+
+  it('keeps one conversation that everyone who got it can see', async () => {
+    const { t, ana, ben, cy, ben1 } = await club();
+    t.clock.set('2026-12-01T13:00:00Z');
+    await todayFor(t, ana);
+    await todayFor(t, cy);
+    await t.call('POST', `/recs/${ben1.id}/comments`, ana.session, { body: 'Track 4!' });
+    const detail = (await t.call('GET', `/recs/${ben1.id}`, cy.session)).body;
+    expect(detail.comments.map((c: { body: string }) => c.body)).toEqual(['Track 4!']);
+    expect(detail.myDelivery.club).toBe(true);
+    expect((await t.call('GET', `/recs/${ben1.id}`, ben.session)).body.club).toBe(true);
+  });
+
+  it('keeps queued picks a surprise until their turn', async () => {
+    const { t, ana, cy1 } = await club();
+    t.clock.set('2026-12-01T13:00:00Z');
+    expect((await t.call('GET', `/recs/${cy1.id}`, ana.session)).status).toBe(404);
+    const today = await todayFor(t, ana);
+    expect(JSON.stringify(today.waiting)).not.toContain('Blue');
+    expect(today.waiting.map((w: { from: { name: string }; count: number }) => `${w.from.name} ${w.count}`).sort()).toEqual(['Ben 1', 'Cy 1']);
+  });
+
+  it('gives each member the same pick on their own morning, whatever their time zone', async () => {
+    const t = setup();
+    const ana = await t.person('Ana', { timeZone: 'America/New_York' });
+    const piotr = await t.person('Piotr', { timeZone: 'Europe/Warsaw' });
+    const ben = await t.person('Ben');
+    const g = await t.group('Work', [ana, piotr, ben]);
+    await t.call('PATCH', `/groups/${g}/settings`, ana.session, { mode: 'club' });
+    t.clock.set('2026-12-01T03:00:00Z');
+    await t.call('POST', '/recs', ben.session, { groupId: g, albumId: await t.album('1000') });
+    await t.call('POST', '/recs', ana.session, { groupId: g, albumId: await t.album('1001') });
+    // Ana started the group, so her pick goes first: Piotr in Warsaw gets it hours before Ben in New York.
+    t.clock.set('2026-12-01T06:30:00Z'); // 7:30 AM in Warsaw, 1:30 AM in New York
+    expect((await todayFor(t, piotr)).today.album.title).toBe('Blue');
+    expect((await todayFor(t, ben)).today).toBeNull();
+    t.clock.set('2026-12-01T12:30:00Z'); // 7:30 AM in New York
+    expect((await todayFor(t, ben)).today.album.title).toBe('Blue');
+  });
+
+  it('sends every pick to the whole group and refuses an album the group already had', async () => {
+    const { t, g, ana, dee, ben1 } = await club();
+    t.clock.set('2026-12-01T13:00:00Z');
+    await todayFor(t, ana);
+    const direct = await t.call('POST', '/recs', dee.session, { groupId: g, albumId: await t.album('1003'), toUserId: ana.id });
+    expect((await t.call('GET', `/recs/${direct.body.id}`, dee.session)).body.to).toBeNull();
+    const again = await t.call('POST', '/recs', dee.session, { groupId: g, albumId: (await t.call('GET', `/recs/${ben1.id}`, ana.session)).body.album.id });
+    expect(again.status).toBe(409);
+    expect(again.body.error).toBe('The group already had this album on Dec 1, 2026.');
+  });
+
+  it('takes a pick out of the queue once its turn comes', async () => {
+    const { t, ben } = await club();
+    expect((await t.call('GET', '/queue', ben.session)).body.map((q: { album: { title: string } }) => q.album.title)).toEqual(['In Rainbows', 'Kind of Blue']);
+    t.clock.set('2026-12-01T13:00:00Z');
+    await t.call('GET', '/today', ben.session);
+    expect((await t.call('GET', '/queue', ben.session)).body.map((q: { album: { title: string } }) => q.album.title)).toEqual(['Kind of Blue']);
+  });
+
+  it('lets only whoever started the group change how it works', async () => {
+    const { t, g, ben } = await club();
+    const res = await t.call('PATCH', `/groups/${g}/settings`, ben.session, { mode: 'each' });
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe('Only the person who started the group can change how its albums go out.');
+  });
+});
+
+describe('how often a group gets an album', () => {
+  async function pair(cadence: string, weeklyDay?: number) {
+    const t = setup();
+    const a = await t.person('Ana');
+    const b = await t.person('Ben');
+    const g = await t.group('Us', [a, b]);
+    await t.call('PATCH', `/groups/${g}/settings`, a.session, { cadence, ...(weeklyDay !== undefined ? { weeklyDay } : {}) });
+    return { t, a, b, g };
+  }
+
+  it('skips weekends for a weekdays group', async () => {
+    const { t, a, b, g } = await pair('weekdays');
+    t.clock.set('2026-12-05T14:00:00Z'); // Saturday, 9 AM in New York
+    const r = await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1000'), toUserId: b.id });
+    expect(r.body.deliveredNow).toBe(false);
+    const sat = await todayFor(t, b);
+    expect(sat).toMatchObject({ today: null, dropToday: false, nextDropDay: '2026-12-07' });
+    t.clock.set('2026-12-07T13:00:00Z'); // Monday
+    expect((await todayFor(t, b)).today.album.title).toBe('In Rainbows');
+  });
+
+  it('gives a weekly group its album on its day only', async () => {
+    const { t, a, b, g } = await pair('weekly', 5); // Fridays
+    await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1000'), toUserId: b.id });
+    expect((await todayFor(t, b)).today).toBeNull(); // Tuesday
+    t.clock.set('2026-12-04T13:00:00Z');
+    expect((await todayFor(t, b)).today.album.title).toBe('In Rainbows');
+  });
+
+  it('refuses a cadence or day that isn’t one', async () => {
+    const { t, a, g } = await pair('daily');
+    expect((await t.call('PATCH', `/groups/${g}/settings`, a.session, { cadence: 'hourly' })).status).toBe(400);
+    expect((await t.call('PATCH', `/groups/${g}/settings`, a.session, { weeklyDay: 7 })).status).toBe(400);
+  });
+});
+
+describe('saying whether an album went out', () => {
+  it('says not yet when queueing it sent someone else’s whose turn it was', async () => {
+    const t = setup();
+    const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];
+    const g = await t.group('Friends', [ana, ben, cy]);
+    t.clock.set('2026-12-01T03:00:00Z');
+    await t.call('POST', '/recs', ben.session, { groupId: g, albumId: await t.album('1000'), toUserId: ana.id });
+    t.clock.set('2026-12-01T13:00:00Z');
+    const r = await t.call('POST', '/recs', cy.session, { groupId: g, albumId: await t.album('1001'), toUserId: ana.id });
+    expect(r.body.deliveredNow).toBe(false);
+    expect((await todayFor(t, ana)).today.from.name).toBe('Ben');
+  });
+});

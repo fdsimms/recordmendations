@@ -104,17 +104,55 @@ export function shortDate(key: string): string {
   return `${MONTHS[m - 1]} ${d}, ${y}`;
 }
 
+/** How often a group gets an album: every day, Monday to Friday, or one day a week. */
+export const CADENCES = ['daily', 'weekdays', 'weekly'] as const;
+export type Cadence = (typeof CADENCES)[number];
+
+/** 0 for Sunday to 6 for Saturday, for an album day. */
+export function weekdayOf(key: string): number {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+export const WEEKDAY_NAMES = WEEKDAYS;
+
+/** Whether a group with this cadence gets an album on this album day. */
+export function isDropDay(key: string, cadence: Cadence, weeklyDay: number): boolean {
+  const day = weekdayOf(key);
+  if (cadence === 'weekdays') return day >= 1 && day <= 5;
+  if (cadence === 'weekly') return day === weeklyDay;
+  return true;
+}
+
+/** The next album day after `key` that a group with this cadence gets an album on. */
+export function nextDropDay(key: string, cadence: Cadence, weeklyDay: number): string {
+  let day = addDaysToKey(key, 1);
+  while (!isDropDay(day, cadence, weeklyDay)) day = addDaysToKey(day, 1);
+  return day;
+}
+
+/** "Tomorrow", "Monday" (within a week) or "Mar 4": when the next album comes, said from today. */
+export function upcomingDayLabel(key: string, todayKey: string): string {
+  const diff = daysBetween(todayKey, key);
+  if (diff === 0) return 'today';
+  if (diff === 1) return 'tomorrow';
+  if (diff > 1 && diff < 7) return WEEKDAYS[weekdayOf(key)];
+  const [, m, d] = key.split('-').map(Number);
+  return `${MONTHS[m - 1]} ${d}`;
+}
+
 /**
- * How many days in a row, ending today or yesterday, have a listened album. Today not being
- * listened to yet doesn't break the streak: the day isn't over.
+ * How many albums in a row someone has listened to, counting back from their latest. Today's album
+ * not being listened to yet doesn't break the run: the day isn't over. Counted in albums rather
+ * than days, so a weekly group's run isn't broken by the six days with no album.
  */
-export function listeningStreak(listenedDays: Iterable<string>, todayKey: string): number {
-  const set = new Set(listenedDays);
-  let day = set.has(todayKey) ? todayKey : addDaysToKey(todayKey, -1);
+export function listeningStreak(albums: Iterable<{ dayKey: string; listened: boolean }>, todayKey: string): number {
+  const sorted = [...albums].sort((a, b) => (a.dayKey < b.dayKey ? 1 : a.dayKey > b.dayKey ? -1 : 0));
   let n = 0;
-  while (set.has(day)) {
-    n++;
-    day = addDaysToKey(day, -1);
+  for (const a of sorted) {
+    if (a.listened) n++;
+    else if (a.dayKey === todayKey) continue;
+    else break;
   }
   return n;
 }

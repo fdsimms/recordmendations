@@ -23,8 +23,10 @@ Read the closing `git status` of `npm run verify`: an uncommitted file looks exa
   `toISOString()` (UTC) or use a bare `new Date()` as "today". Fixtures are explicit instants with a
   stated zone; `npm run test:tz` runs the suite in three zones.
 - **`deliverDue` (server/src/drops.ts) is the only place an album is delivered.** The timer, opening
-  Today and queueing an album all call it. One a day per group per person, only during the drop
-  window (11 hours from the drop hour, so an evening pick waits for the morning).
+  Today and queueing an album all call it. One a day per group per person, only on the group's album
+  days (its cadence, `isDropDay`) and during the drop window (11 hours from the drop hour, so an
+  evening pick waits for the morning). In an album club, `clubPick` chooses one rec per group per album
+  day, the first time anyone's day comes round, so every time zone gets the same album.
 - **An album lined up for someone is a surprise until it arrives.** Anything new that exposes a rec
   goes through `canSeeRec` (server/src/views.ts) and gets a case in `server/test/visibility.test.ts`.
 - **Every change checks permission in `server/src/actions.ts`**, not in the app.

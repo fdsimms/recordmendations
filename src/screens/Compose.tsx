@@ -34,6 +34,7 @@ export function ComposeScreen() {
 
   const group = groups?.find((g) => g.id === groupId) ?? null;
   const others = group?.members.filter((m) => m.id !== me.id) ?? [];
+  const club = group?.mode === 'club';
   // In a pair there's one person to send to; in a bigger group, everyone by default.
   useEffect(() => {
     setTo(others.length === 1 ? others[0].id : null);
@@ -59,7 +60,8 @@ export function ComposeScreen() {
       invalidate();
       const who = to ? others.find((o) => o.id === to)?.name : 'everyone';
       router.back();
-      notify(r.deliveredNow ? 'Sent' : 'Added to your queue', r.deliveredNow ? `It's ${who === 'everyone' ? "today's album for whoever didn't have one yet" : `${who}'s album for today`}.` : `It goes out after anything ahead of it in your queue.`);
+      if (club) notify(r.deliveredNow ? 'Sent' : 'Added to your picks', r.deliveredNow ? `It's today's album in ${group.name}.` : 'It goes out to everyone on your next turn.');
+      else notify(r.deliveredNow ? 'Sent' : 'Added to your queue', r.deliveredNow ? `It's ${who === 'everyone' ? "today's album for whoever didn't have one yet" : `${who}'s album for today`}.` : `It goes out after anything ahead of it in your queue.`);
     } catch (e) {
       setError(messageOf(e));
       setBusy(false);
@@ -89,7 +91,9 @@ export function ComposeScreen() {
           <Choice options={groups.map((g) => ({ value: g.id as string | null, label: g.name }))} value={groupId} onChange={(v) => setGroupId(v)} />
         </View>
       ) : null}
-      {others.length > 1 ? (
+      {club ? (
+        <T soft>It goes to everyone in {group?.name} on your next turn.</T>
+      ) : others.length > 1 ? (
         <View style={{ gap: space.md }}>
           <T v="label">For</T>
           <Choice options={[{ value: null as string | null, label: 'Everyone' }, ...others.map((o) => ({ value: o.id as string | null, label: o.name }))]} value={to} onChange={setTo} />
@@ -112,7 +116,7 @@ export function ComposeScreen() {
         hint={`${note.length}/${REC_NOTE_MAX}`}
       />
       {error ? <ErrorNote message={error} /> : null}
-      <Button label="Add to queue" icon="send" onPress={() => void send()} busy={busy} disabled={!a || !group} />
+      <Button label={club ? 'Add to my picks' : 'Add to queue'} icon="send" onPress={() => void send()} busy={busy} disabled={!a || !group} />
     </Screen>
   );
 }
