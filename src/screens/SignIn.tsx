@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import type { Me } from '../../shared/types';
 import { messageOf, post } from '../lib/api';
+import { pendingInvite } from '../lib/pendingInvite';
 import { useSession } from '../lib/session';
 import { Record } from '../ui/AlbumArt';
 import { Button, ErrorNote, Field, Loading, Screen, T } from '../ui/kit';
@@ -24,7 +25,9 @@ export function SignInScreen() {
     setBusy(true);
     setError(null);
     try {
-      await post('/auth/code', { email });
+      // An invite link opened before signing in is what lets a new email sign up while sign-ups are
+      // invite-only (mayRequestCode on the server).
+      await post('/auth/code', { email, invite: await pendingInvite.get() });
       setSentTo(email.trim().toLowerCase());
       setCode('');
     } catch (e) {

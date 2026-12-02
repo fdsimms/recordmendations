@@ -3,6 +3,13 @@ import type { Mailer } from './mail.ts';
 import type { Music } from './music.ts';
 import type { Pusher } from './push.ts';
 
+export interface Signups {
+  /** When on, a new email gets a code only with a valid group invite, or when it's in `allowed`. */
+  inviteOnly: boolean;
+  /** Emails that may sign up without an invite (lowercase): how the first person gets in. */
+  allowed: string[];
+}
+
 /** Everything a route or job needs from the outside world, so tests can swap each part. */
 export interface Ctx {
   db: DB;
@@ -11,5 +18,7 @@ export interface Ctx {
   music: Music;
   /** The web app's address, ending in a slash: links in emails start from it. */
   webUrl: string;
+  /** Who may make an account (auth.ts, `mayRequestCode`). */
+  signups: Signups;
   now: () => Date;
 }

@@ -22,6 +22,10 @@ const ctx: Ctx = {
   music: new CatalogMusic({
     spotify: env.SPOTIFY_CLIENT_ID && env.SPOTIFY_CLIENT_SECRET ? new SpotifyApi(env.SPOTIFY_CLIENT_ID, env.SPOTIFY_CLIENT_SECRET) : null,
   }),
+  signups: {
+    inviteOnly: env.SIGNUPS === 'invite',
+    allowed: (env.SIGNUP_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
+  },
   webUrl: (env.WEB_URL ?? 'http://localhost:8081/').replace(/\/?$/, '/'),
   now: () => new Date(),
 };

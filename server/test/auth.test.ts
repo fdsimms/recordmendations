@@ -54,3 +54,35 @@ describe('signing in', () => {
     expect((await t.call('GET', '/me', a.session)).status).toBe(401);
   });
 });
+
+describe('invite-only sign-up', () => {
+  const inviteOnly = { inviteOnly: true, allowed: ['first@example.com'] };
+
+  it('refuses a new email with no invite, and sends nothing', async () => {
+    const t = setup({ signups: inviteOnly });
+    const r = await t.call('POST', '/auth/code', undefined, { email: 'stranger@example.com' });
+    expect(r.status).toBe(403);
+    expect(r.body.error).toMatch(/invite-only/);
+    expect(t.mailer.sent).toHaveLength(0);
+    expect(t.db.prepare('SELECT COUNT(*) AS n FROM users').get()).toMatchObject({ n: 0 });
+  });
+
+  it('lets in the allowlist, then anyone with a live invite, and refuses an old one', async () => {
+    const t = setup({ signups: inviteOnly });
+    const first = await t.person('First');
+    const g = (await t.call('POST', '/groups', first.session, { name: 'Us' })).body;
+    expect((await t.call('POST', '/auth/code', undefined, { email: 'b@example.com', invite: 'nope' })).status).toBe(403);
+    expect((await t.call('POST', '/auth/code', undefined, { email: 'b@example.com', invite: g.inviteCode.toLowerCase() })).status).toBe(200);
+    // A whole pasted link works too, the same as joining.
+    expect((await t.call('POST', '/auth/code', undefined, { email: 'c@example.com', invite: `https://app.example/join/${g.inviteCode}` })).status).toBe(200);
+    await t.call('POST', `/groups/${g.id}/invite`, first.session);
+    expect((await t.call('POST', '/auth/code', undefined, { email: 'd@example.com', invite: g.inviteCode })).status).toBe(403);
+  });
+
+  it('always lets an existing account sign in', async () => {
+    const t = setup();
+    await t.person('Old');
+    t.ctx.signups.inviteOnly = true;
+    expect((await t.call('POST', '/auth/code', undefined, { email: 'old@example.com' })).status).toBe(200);
+  });
+});

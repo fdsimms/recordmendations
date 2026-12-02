@@ -60,13 +60,14 @@ export function GroupScreen() {
                 setShared(r === 'copied' ? 'Copied. Paste it into a text or email.' : null);
               }}
             />
+            <Button label="Print an invite" icon="print" kind="secondary" small onPress={() => router.push(`/invite-sheet/${g.id}`)} />
             {admin ? (
               <Button
                 label="New link"
                 kind="ghost"
                 small
                 onPress={async () => {
-                  if (!(await confirm('Make a new link?', "The old link stops working. People already in the group stay.", 'Make a new link'))) return;
+                  if (!(await confirm('Make a new link?', "The old link and any printed invites stop working. People already in the group stay.", 'Make a new link'))) return;
                   await post(`/groups/${g.id}/invite`);
                   invalidate();
                 }}

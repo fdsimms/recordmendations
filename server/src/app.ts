@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import type { Ctx } from './context.ts';
 import { HttpError } from './errors.ts';
-import { CODE_MINUTES, endSession, issueCode, normalizeEmail, userForSession, verifyCode, verifyToken, type UserRow } from './auth.ts';
+import { CODE_MINUTES, endSession, issueCode, mayRequestCode, normalizeEmail, userForSession, verifyCode, verifyToken, type UserRow } from './auth.ts';
 import * as act from './actions.ts';
 import * as views from './views.ts';
 import { albumRow, cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
@@ -44,7 +44,9 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   // ==== Signing in ====
 
   app.post('/auth/code', async (c) => {
-    const email = normalizeEmail((await body(c)).email);
+    const b = await body(c);
+    const email = normalizeEmail(b.email);
+    mayRequestCode(db, ctx.signups, email, b.invite);
     const { code, token } = issueCode(db, email, ctx.now());
     const link = `${ctx.webUrl}signin?token=${encodeURIComponent(token)}`;
     await ctx.mailer.send({

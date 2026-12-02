@@ -43,6 +43,10 @@ other, and every morning the next one arrives. It also works for a small group o
 - **Admins.** Whoever starts a group is its admin, and can make others admins too. Admins change how
   the group works, rename it, make new invite links and remove people; everyone can share the link and
   leave. A group always has one: when the last admin leaves, whoever joined next takes over.
+- **Invite-only.** On the live server, a new email can only sign up after opening a group's invite
+  link (or being on the `SIGNUP_EMAILS` list). Anyone with an account signs in as usual.
+- **Printed invites.** "Print an invite" on a group's page makes a page to give someone: their name,
+  a note, and a QR code that opens the invite, with the link and code written out.
 
 ## How it's built
 
@@ -83,7 +87,9 @@ Once:
 1. **API on Fly.io.** `fly apps create recordmendations-api`, `fly volumes create recordmendations_data --size 1 --region ewr`,
    then the secrets: `fly secrets set RESEND_API_KEY=...` (the same Resend account as Wishy; the
    frankiesimms.com domain is already verified there). Optional: `SPOTIFY_CLIENT_ID` and
-   `SPOTIFY_CLIENT_SECRET` from a Spotify developer app, for exact Spotify links. Deploy with
+   `SPOTIFY_CLIENT_SECRET` from a Spotify developer app, for exact Spotify links. Sign-ups are
+   invite-only (`SIGNUPS = "invite"` in `fly.toml`), so the first account needs to be allowed in:
+   `fly secrets set SIGNUP_EMAILS=you@example.com` (a comma-separated list). Deploy with
    `fly deploy --ha=false`, or add a `FLY_API_TOKEN` repo secret (`fly tokens create deploy`) and every
    push to master that touches the server deploys it. The machine stays on (about $2 a month) so
    albums and notifications arrive on the hour; see the comment in `fly.toml`.
