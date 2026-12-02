@@ -52,7 +52,7 @@ export function isMember(db: DB, groupId: string, userId: string) {
 export function groupsFor(db: DB, userId: string): Group[] {
   const rows = db
     .prepare('SELECT g.* FROM groups g JOIN members m ON m.group_id = g.id WHERE m.user_id = ? ORDER BY m.joined_at, m.rowid')
-    .all(userId) as { id: string; name: string; invite_code: string; created_by: string; mode: GroupMode; cadence: Cadence; weekly_day: number; shares: GroupShares }[];
+    .all(userId) as { id: string; name: string; invite_code: string; created_by: string; mode: GroupMode; cadence: Cadence; weekly_day: number; shares: GroupShares; ratings: number }[];
   return rows.map((g) => ({
     id: g.id,
     name: g.name,
@@ -63,6 +63,7 @@ export function groupsFor(db: DB, userId: string): Group[] {
     cadence: g.cadence,
     weeklyDay: g.weekly_day,
     shares: g.shares,
+    ratings: !!g.ratings,
   }));
 }
 
@@ -81,13 +82,21 @@ interface DeliveryRow {
   comments_read_at: string | null;
 }
 
+/**
+ * Whether a group uses star ratings. Everything that shows a rating goes through this (or, in a
+ * query, `g.ratings`): with ratings off, they're kept but never shown.
+ */
+export function usesRatings(db: DB, groupId: string): boolean {
+  return !!(db.prepare('SELECT ratings FROM groups WHERE id = ?').get(groupId) as { ratings: number } | undefined)?.ratings;
+}
+
 function reviewFrom(db: DB, d: DeliveryRow): Review {
   return {
     userId: d.user_id,
     name: person(db, d.user_id).name,
     dayKey: d.day_key,
     listenedAt: d.listened_at,
-    rating: d.rating,
+    rating: usesRatings(db, d.group_id) ? d.rating : null,
     note: d.review,
     favoriteTracks: JSON.parse(d.favorite_tracks) as string[],
     reviewedAt: d.reviewed_at,
@@ -118,6 +127,7 @@ export function deliveryView(db: DB, d: DeliveryRow): Delivery {
     note: rec.note,
     toEveryone: rec.to_user_id === null,
     club: !!rec.club,
+    ratings: usesRatings(db, d.group_id),
     album: getAlbum(db, rec.album_id),
     mine: reviewFrom(db, d),
     commentCount: counts.n,
@@ -174,9 +184,16 @@ export function activityFor(db: DB, user: UserRow, now: Date): Activity[] {
   const visible = `(r.sender_id = $me OR EXISTS (SELECT 1 FROM deliveries v WHERE v.rec_id = r.id AND v.user_id = $me))`;
   const reviews = db
     .prepare(
-      `SELECT d.rec_id, d.user_id, d.rating, d.review, d.reviewed_at, a.title, a.artist, a.artwork_url
-       FROM deliveries d JOIN recs r ON r.id = d.rec_id JOIN albums a ON a.id = r.album_id
+      `SELECT d.rec_id, d.user_id, CASE WHEN g.ratings THEN d.rating END AS rating, d.review, d.reviewed_at, a.title, a.artist, a.artwork_url
+       FROM deliveries d JOIN recs r ON r.id = d.rec_id JOIN albums a ON a.id = r.album_id JOIN groups g ON g.id = r.group_id
        WHERE d.user_id != $me AND d.reviewed_at > $since AND ${visible}
+         -- A rating alone in a group without ratings is nothing to show.
+         AND (g.ratings OR d.review != '')
+         -- reviewsHiddenFrom, as SQL: a club pick's reviews wait until they've rated it (or listened).
+         AND (r.sender_id = $me
+           OR NOT EXISTS (SELECT 1 FROM club_days cd WHERE cd.rec_id = r.id)
+           OR EXISTS (SELECT 1 FROM deliveries m WHERE m.rec_id = r.id AND m.user_id = $me
+                      AND CASE WHEN g.ratings THEN m.rating IS NOT NULL ELSE m.listened_at IS NOT NULL END))
        ORDER BY d.reviewed_at DESC LIMIT 20`,
     )
     .all({ $me: user.id, $since: since }) as { rec_id: string; user_id: string; rating: number | null; review: string; reviewed_at: string; title: string; artist: string; artwork_url: string | null }[];
@@ -282,6 +299,23 @@ export function queueView(db: DB, userId: string): QueuedRec[] {
   return out;
 }
 
+/**
+ * In an album club, everyone who got the pick sees the others' ratings and notes only once they've
+ * rated it themselves (or listened, in a group without ratings), so nobody is swayed by whoever
+ * spoke first. Its sender, who doesn't rate their
+ * own pick, sees them all along. Everything that shows a review checks this: the album's page and
+ * the activity feed (whose query repeats it as SQL; keep the two the same).
+ */
+export function reviewsHiddenFrom(db: DB, rec: { id: string; sender_id: string; group_id: string }, viewer: string): boolean {
+  if (rec.sender_id === viewer) return false;
+  if (!db.prepare('SELECT 1 FROM club_days WHERE rec_id = ?').get(rec.id)) return false;
+  const mine = db.prepare('SELECT rating, listened_at FROM deliveries WHERE rec_id = ? AND user_id = ?').get(rec.id, viewer) as
+    | { rating: number | null; listened_at: string | null }
+    | undefined;
+  // With ratings off, there's no rating to give: listening to it (or writing a note, which counts) opens them.
+  return !mine || (usesRatings(db, rec.group_id) ? mine.rating === null : mine.listened_at === null);
+}
+
 export function recDetail(db: DB, recId: string, viewer: string): RecDetail {
   const rec = recRow(db, recId);
   if (!rec || !canSeeRec(db, rec, viewer)) throw notFound('That album');
@@ -289,6 +323,7 @@ export function recDetail(db: DB, recId: string, viewer: string): RecDetail {
   const picked = !!db.prepare('SELECT 1 FROM club_days WHERE rec_id = ?').get(rec.id);
   const deliveries = db.prepare('SELECT * FROM deliveries WHERE rec_id = ? ORDER BY day_key, delivered_at').all(rec.id) as unknown as DeliveryRow[];
   const mine = deliveries.find((d) => d.user_id === viewer);
+  const hidden = reviewsHiddenFrom(db, rec, viewer);
   const comments: Comment[] = (
     db.prepare('SELECT * FROM comments WHERE rec_id = ? ORDER BY created_at').all(rec.id) as { id: string; user_id: string; body: string; created_at: string }[]
   ).map((c) => ({ id: c.id, userId: c.user_id, name: person(db, c.user_id).name, body: c.body, createdAt: c.created_at }));
@@ -304,7 +339,9 @@ export function recDetail(db: DB, recId: string, viewer: string): RecDetail {
     withdrawn: !!rec.withdrawn_at,
     club: picked || (group.mode === 'club' && deliveries.length === 0),
     myDelivery: mine ? deliveryView(db, mine) : null,
-    reviews: deliveries.map((d) => reviewFrom(db, d)),
+    reviews: (hidden ? deliveries.filter((d) => d.user_id === viewer) : deliveries).map((d) => reviewFrom(db, d)),
+    hiddenReviews: hidden ? deliveries.filter((d) => d.user_id !== viewer && d.reviewed_at !== null).length : 0,
+    ratings: usesRatings(db, rec.group_id),
     waitingFor: rec.sender_id === viewer && !rec.withdrawn_at ? waitingFor(db, rec) : [],
     comments,
   };
@@ -335,7 +372,7 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
       album: { id: a.id, kind: a.kind, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, year: a.year },
       from: person(db, d.sender_id),
       to: d.to_user_id ? person(db, d.to_user_id) : null,
-      ratings: [{ who: person(db, userId), rating: d.rating, listened: !!d.listened_at }],
+      ratings: [{ who: person(db, userId), rating: usesRatings(db, d.group_id) ? d.rating : null, listened: !!d.listened_at }],
       commentCount: commentCount(d.rec_id),
     });
   }
@@ -359,7 +396,7 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
       album: { id: a.id, kind: a.kind, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, year: a.year },
       from: person(db, userId),
       to: r.to_user_id ? person(db, r.to_user_id) : null,
-      ratings: ds.map((d) => ({ who: person(db, d.user_id), rating: d.rating, listened: !!d.listened_at })),
+      ratings: ds.map((d) => ({ who: person(db, d.user_id), rating: usesRatings(db, r.group_id) ? d.rating : null, listened: !!d.listened_at })),
       commentCount: commentCount(r.id),
     });
   }

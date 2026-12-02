@@ -9,7 +9,7 @@ import { type DB, iso, newId, tx } from './db.ts';
 import { HttpError, notFound } from './errors.ts';
 import { pushTo } from './push.ts';
 import { getAlbum } from './albums.ts';
-import { canSeeRec, deliveryRow, displayName, isMember, recRow } from './views.ts';
+import { canSeeRec, deliveryRow, displayName, isMember, recRow, usesRatings } from './views.ts';
 
 const text = (v: unknown, max: number, what: string) => {
   const s = String(v ?? '').trim();
@@ -130,7 +130,7 @@ export function renameGroup(db: DB, user: UserRow, groupId: string, name: unknow
  * How the group's albums go out and how often. Only whoever started the group changes these: they
  * change what everyone gets and when.
  */
-export function updateGroupSettings(db: DB, user: UserRow, groupId: string, body: { mode?: unknown; cadence?: unknown; weeklyDay?: unknown; shares?: unknown }) {
+export function updateGroupSettings(db: DB, user: UserRow, groupId: string, body: { mode?: unknown; cadence?: unknown; weeklyDay?: unknown; shares?: unknown; ratings?: unknown }) {
   requireMember(db, groupId, user.id);
   const g = db.prepare('SELECT created_by FROM groups WHERE id = ?').get(groupId) as { created_by: string };
   if (g.created_by !== user.id) throw new HttpError(403, 'Only the person who started the group can change how its albums go out.');
@@ -141,6 +141,10 @@ export function updateGroupSettings(db: DB, user: UserRow, groupId: string, body
   if ('cadence' in body) {
     if (!CADENCES.includes(body.cadence as Cadence)) throw new HttpError(400, 'Pick every day, weekdays or once a week.');
     db.prepare('UPDATE groups SET cadence = ? WHERE id = ?').run(String(body.cadence), groupId);
+  }
+  if ('ratings' in body) {
+    if (typeof body.ratings !== 'boolean') throw new HttpError(400, 'Turn ratings on or off.');
+    db.prepare('UPDATE groups SET ratings = ? WHERE id = ?').run(body.ratings ? 1 : 0, groupId);
   }
   if ('shares' in body) {
     if (!GROUP_SHARES.includes(body.shares as GroupShares)) throw new HttpError(400, 'Pick albums, podcast episodes or both.');
@@ -304,6 +308,10 @@ export async function reviewDelivery(ctx: Ctx, user: UserRow, deliveryId: string
   if ('rating' in body) {
     const r = body.rating === null ? null : Number(body.rating);
     if (r !== null && (!Number.isInteger(r) || r < 1 || r > 5)) throw new HttpError(400, 'A rating is 1 to 5.');
+    if (r !== null && !usesRatings(db, d.group_id)) {
+      const g = db.prepare('SELECT name FROM groups WHERE id = ?').get(d.group_id) as { name: string };
+      throw new HttpError(400, `${g.name} doesn't use ratings. Write a note instead.`);
+    }
     sets.push('rating = ?');
     vals.push(r);
     reviewed = true;
@@ -340,7 +348,7 @@ export async function reviewDelivery(ctx: Ctx, user: UserRow, deliveryId: string
     const sender = db.prepare('SELECT * FROM users WHERE id = ?').get(rec.sender_id) as UserRow | undefined;
     if (!sender?.push_activity) return;
     const album = getAlbum(db, rec.album_id);
-    const stars = after.rating ? ` ${'★'.repeat(after.rating)}${'☆'.repeat(5 - after.rating)}` : '';
+    const stars = after.rating && usesRatings(db, d.group_id) ? ` ${'★'.repeat(after.rating)}${'☆'.repeat(5 - after.rating)}` : '';
     await pushTo(db, ctx.pusher, sender.id, {
       title: `${displayName(user)} reviewed ${album.title}${stars}`,
       body: after.review || `${displayName(user)} rated the album you sent.`,

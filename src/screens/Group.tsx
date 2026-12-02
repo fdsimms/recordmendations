@@ -10,7 +10,7 @@ import { inviteLink } from '../lib/links';
 import { shareLink } from '../lib/share';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
-import { Avatar, Button, Card, Choice, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { Avatar, Button, Card, Choice, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, Toggle } from '../ui/kit';
 import { space, useColors } from '../ui/theme';
 
 export function GroupScreen() {
@@ -172,7 +172,7 @@ export function NewGroupScreen() {
 
 const MODE_HINT: Record<GroupMode, string> = {
   each: 'Each person gets their own album, from the others in turn. Good for two people.',
-  club: 'Everyone gets the same album on the same day, and talks about it in one place. Picks take turns around the group.',
+  club: "Everyone gets the same album on the same day, and talks about it in one place. Picks take turns around the group, and nobody sees the others' take until they've given their own.",
 };
 const SHARES_LABEL: Record<GroupShares, string> = { albums: 'Albums', episodes: 'Podcast episodes', both: 'Both' };
 const CADENCE_LABEL: Record<Cadence, string> = { daily: 'Every day', weekdays: 'Weekdays', weekly: 'Once a week' };
@@ -181,7 +181,7 @@ const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** How the group's albums go out and how often. Only whoever started the group can change it. */
 function GroupSettings({ g, maker, makerName }: { g: Group; maker: boolean; makerName: string }) {
   const me = useMe();
-  const save = async (changes: Partial<Pick<Group, 'mode' | 'cadence' | 'weeklyDay' | 'shares'>>) => {
+  const save = async (changes: Partial<Pick<Group, 'mode' | 'cadence' | 'weeklyDay' | 'shares' | 'ratings'>>) => {
     try {
       await patch(`/groups/${g.id}/settings`, changes);
       invalidate();
@@ -196,6 +196,7 @@ function GroupSettings({ g, maker, makerName }: { g: Group; maker: boolean; make
         <Card>
           <T>
             {g.mode === 'club' ? 'Album club' : 'Everyone gets their own'}. {often}. {g.shares === 'both' ? 'Albums and podcast episodes' : SHARES_LABEL[g.shares]}.
+            {g.ratings ? '' : ' No ratings, just notes and comments.'}
           </T>
           <T v="small" soft>
             {MODE_HINT[g.mode]} Only {makerName} can change this.
@@ -225,6 +226,13 @@ function GroupSettings({ g, maker, makerName }: { g: Group; maker: boolean; make
           <T>What it shares</T>
           <Choice<GroupShares> options={GROUP_SHARES.map((value) => ({ value, label: SHARES_LABEL[value] }))} value={g.shares} onChange={(shares) => void save({ shares })} />
         </View>
+        <Divider />
+        <Toggle
+          label="Ratings"
+          hint={g.ratings ? 'Everyone can rate what they get, 1 to 5 stars.' : 'No stars: people share what they thought in notes and comments. Ratings already given come back if you turn this on.'}
+          value={g.ratings}
+          onChange={(ratings) => void save({ ratings })}
+        />
         <Divider />
         <View style={{ gap: space.sm }}>
           <T>How often</T>

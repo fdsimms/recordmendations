@@ -29,6 +29,8 @@ Read the closing `git status` of `npm run verify`: an uncommitted file looks exa
   day, the first time anyone's day comes round, so every time zone gets the same album.
 - **An album lined up for someone is a surprise until it arrives.** Anything new that exposes a rec
   goes through `canSeeRec` (server/src/views.ts) and gets a case in `server/test/visibility.test.ts`.
+  Anything new that shows a review also goes through `reviewsHiddenFrom` (a club's reviews wait until
+  you've rated) and `usesRatings` (a group can turn ratings off).
 - **Every change checks permission in `server/src/actions.ts`**, not in the app.
 - **Node runs the server's TypeScript directly**: imports use `.ts` extensions, type-only imports use
   `import type`, no enums or parameter properties. `shared/` is imported by both, so it keeps `.ts`

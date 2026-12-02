@@ -24,6 +24,10 @@ other, and every morning the next one arrives. It also works for a small group o
   day and talks about it in one thread, and the pick passes from member to member (someone with
   nothing lined up is skipped). Good for a team or a group of friends. Whoever starts a group picks
   which kind it is, and how often albums come: every day, weekdays, or once a week on a chosen day.
+  In a club, nobody sees the others' ratings and notes until they've rated it themselves, so the
+  first person to love (or hate) it doesn't sway everyone else.
+- **Ratings are optional.** A group can turn star ratings off and share notes and comments only.
+  Ratings already given are kept, just hidden, and come back if it's turned on again.
 - **Listening.** Rate it (1 to 5), write a note (it saves as you type, like the old app), heart your
   favorite tracks, and talk about it in a comment thread with whoever sent it.
 - **Notifications** on iPhone when your album arrives and when someone reviews or comments. The web
