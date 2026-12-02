@@ -9,7 +9,7 @@ import { type DB, iso, newId, tx } from './db.ts';
 import { HttpError, notFound } from './errors.ts';
 import { pushTo } from './push.ts';
 import { getAlbum } from './albums.ts';
-import { canSeeRec, deliveryRow, displayName, groupShares, isMember, recRow, usesRatings } from './views.ts';
+import { canSeeRec, deliveryRow, displayName, groupShares, isAdmin, isMember, recRow, usesRatings } from './views.ts';
 
 const text = (v: unknown, max: number, what: string) => {
   const s = String(v ?? '').trim();
@@ -20,6 +20,18 @@ const text = (v: unknown, max: number, what: string) => {
 const requireMember = (db: DB, groupId: string, userId: string) => {
   if (!isMember(db, groupId, userId)) throw notFound('That group');
 };
+
+/** Admin-only changes: `what` finishes "Only the group's admins can ...". */
+const requireAdmin = (db: DB, groupId: string, userId: string, what: string) => {
+  requireMember(db, groupId, userId);
+  if (!isAdmin(db, groupId, userId)) throw new HttpError(403, `Only the group's admins can ${what}.`);
+};
+
+/** A group always has an admin: when the last one goes, whoever joined first among the rest becomes one. */
+function keepAnAdmin(db: DB, groupId: string) {
+  if (db.prepare('SELECT 1 FROM members WHERE group_id = ? AND admin = 1').get(groupId)) return;
+  db.prepare('UPDATE members SET admin = 1 WHERE rowid = (SELECT rowid FROM members WHERE group_id = ? ORDER BY joined_at, rowid LIMIT 1)').run(groupId);
+}
 
 // ==== You ====
 
@@ -76,7 +88,9 @@ export function deleteAccount(db: DB, user: UserRow) {
       if (next) db.prepare('UPDATE groups SET created_by = ? WHERE id = ?').run(next.user_id, g.id);
       else db.prepare('DELETE FROM groups WHERE id = ?').run(g.id);
     }
+    const groups = (db.prepare('SELECT group_id FROM members WHERE user_id = ?').all(user.id) as { group_id: string }[]).map((m) => m.group_id);
     db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
+    for (const id of groups) if (db.prepare('SELECT 1 FROM groups WHERE id = ?').get(id)) keepAnAdmin(db, id);
   });
 }
 
@@ -115,26 +129,21 @@ export function createGroup(db: DB, user: UserRow, name: unknown, now: Date): st
   const id = newId();
   tx(db, () => {
     db.prepare('INSERT INTO groups (id, name, invite_code, created_by, created_at) VALUES (?, ?, ?, ?, ?)').run(id, n, newInviteCode(db), user.id, iso(now));
-    db.prepare('INSERT INTO members (group_id, user_id, joined_at) VALUES (?, ?, ?)').run(id, user.id, iso(now));
+    db.prepare('INSERT INTO members (group_id, user_id, joined_at, admin) VALUES (?, ?, ?, 1)').run(id, user.id, iso(now));
   });
   return id;
 }
 
 export function renameGroup(db: DB, user: UserRow, groupId: string, name: unknown) {
-  requireMember(db, groupId, user.id);
+  requireAdmin(db, groupId, user.id, 'rename it');
   const n = text(name, GROUP_NAME_MAX, 'A group name');
   if (!n) throw new HttpError(400, 'Give the group a name.');
   db.prepare('UPDATE groups SET name = ? WHERE id = ?').run(n, groupId);
 }
 
-/**
- * How the group's albums go out and how often. Only whoever started the group changes these: they
- * change what everyone gets and when.
- */
+/** How the group's picks go out, how often, what it shares and whether it rates. Admins only: they change what everyone gets and when. */
 export function updateGroupSettings(db: DB, user: UserRow, groupId: string, body: { mode?: unknown; cadence?: unknown; weeklyDay?: unknown; shares?: unknown; ratings?: unknown }) {
-  requireMember(db, groupId, user.id);
-  const g = db.prepare('SELECT created_by FROM groups WHERE id = ?').get(groupId) as { created_by: string };
-  if (g.created_by !== user.id) throw new HttpError(403, 'Only the person who started the group can change how its albums go out.');
+  requireAdmin(db, groupId, user.id, 'change how its picks go out');
   if ('mode' in body) {
     if (!GROUP_MODES.includes(body.mode as GroupMode)) throw new HttpError(400, 'Pick "Everyone gets their own" or "Everyone gets the same".');
     db.prepare('UPDATE groups SET mode = ? WHERE id = ?').run(String(body.mode), groupId);
@@ -162,7 +171,7 @@ export function updateGroupSettings(db: DB, user: UserRow, groupId: string, body
 }
 
 export function resetInvite(db: DB, user: UserRow, groupId: string) {
-  requireMember(db, groupId, user.id);
+  requireAdmin(db, groupId, user.id, 'make a new invite link');
   db.prepare('UPDATE groups SET invite_code = ? WHERE id = ?').run(newInviteCode(db), groupId);
 }
 
@@ -185,17 +194,34 @@ export function joinGroup(db: DB, user: UserRow, code: unknown, now: Date): stri
   return groupId;
 }
 
-/** Leaving (yourself) or removing someone (only whoever made the group). History stays with the group. */
+/** Leaving (yourself) or removing someone (admins only). History stays with the group. */
 export function removeMember(db: DB, user: UserRow, groupId: string, memberId: string) {
-  requireMember(db, groupId, user.id);
+  if (memberId === user.id) requireMember(db, groupId, user.id);
+  else requireAdmin(db, groupId, user.id, 'remove people from it');
   const g = db.prepare('SELECT created_by FROM groups WHERE id = ?').get(groupId) as { created_by: string };
-  if (memberId !== user.id && g.created_by !== user.id) throw new HttpError(403, 'Only the person who made the group can remove people from it.');
   tx(db, () => {
     db.prepare('DELETE FROM members WHERE group_id = ? AND user_id = ?').run(groupId, memberId);
     const left = db.prepare('SELECT user_id FROM members WHERE group_id = ? ORDER BY joined_at, rowid LIMIT 1').get(groupId) as { user_id: string } | undefined;
-    if (!left) db.prepare('DELETE FROM groups WHERE id = ?').run(groupId);
-    else if (g.created_by === memberId) db.prepare('UPDATE groups SET created_by = ? WHERE id = ?').run(left.user_id, groupId);
+    if (!left) {
+      db.prepare('DELETE FROM groups WHERE id = ?').run(groupId);
+      return;
+    }
+    keepAnAdmin(db, groupId);
+    // created_by only says who started it, but it must name someone still around.
+    if (g.created_by === memberId) db.prepare('UPDATE groups SET created_by = ? WHERE id = ?').run(left.user_id, groupId);
   });
+}
+
+/** Makes someone an admin, or not (admins only). The last admin can't stop being one: someone has to be. */
+export function setAdmin(db: DB, user: UserRow, groupId: string, memberId: string, admin: unknown) {
+  requireAdmin(db, groupId, user.id, 'choose who else is one');
+  if (typeof admin !== 'boolean') throw new HttpError(400, 'Say whether they should be an admin.');
+  if (!isMember(db, groupId, memberId)) throw new HttpError(400, "That person isn't in this group anymore.");
+  if (!admin) {
+    const others = db.prepare('SELECT COUNT(*) AS n FROM members WHERE group_id = ? AND admin = 1 AND user_id != ?').get(groupId, memberId) as { n: number };
+    if (others.n === 0) throw new HttpError(409, 'A group needs at least one admin. Make someone else an admin first.');
+  }
+  db.prepare('UPDATE members SET admin = ? WHERE group_id = ? AND user_id = ?').run(admin ? 1 : 0, groupId, memberId);
 }
 
 // ==== Queue ====

@@ -7,5 +7,7 @@ COPY server/package.json server/package-lock.json server/
 RUN npm ci --prefix server --omit=dev --no-audit --no-fund
 COPY shared shared
 COPY server/src server/src
+# The one-off Airtable import (README.md, "Bringing over the old app").
+COPY server/scripts server/scripts
 # Node runs the TypeScript directly (type stripping, Node 22.18 and later).
 CMD ["node", "server/src/index.ts"]

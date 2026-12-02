@@ -25,13 +25,15 @@ Read the closing `git status` of `npm run verify`: an uncommitted file looks exa
 - **`deliverDue` (server/src/drops.ts) is the only place an album is delivered.** The timer, opening
   Today and queueing an album all call it. One a day per group per person, only on the group's album
   days (its cadence, `isDropDay`) and during the drop window (11 hours from the drop hour, so an
-  evening pick waits for the morning). Where everyone gets the same pick (mode `'club'`), `clubPick` chooses one rec per group per album
-  day, the first time anyone's day comes round, so every time zone gets the same album.
+  evening pick waits for the morning). Where everyone gets the same pick (mode `'club'`), `clubPick`
+  chooses one rec per group per album day, the first time anyone's day comes round, so every time
+  zone gets the same album.
 - **An album lined up for someone is a surprise until it arrives.** Anything new that exposes a rec
   goes through `canSeeRec` (server/src/views.ts) and gets a case in `server/test/visibility.test.ts`.
-  Anything new that shows a review also goes through `reviewsHiddenFrom` (when everyone gets the same pick, reviews wait until
-  you've rated) and `usesRatings` (a group can turn ratings off).
-- **Every change checks permission in `server/src/actions.ts`**, not in the app.
+  Anything new that shows a review also goes through `reviewsHiddenFrom` (when everyone gets the same
+  pick, reviews wait until you've rated) and `usesRatings` (a group can turn ratings off).
+- **Every change checks permission in `server/src/actions.ts`**, not in the app. A group's admin-only
+  changes go through `requireAdmin`, and `keepAnAdmin` makes sure a group always has one.
 - **Node runs the server's TypeScript directly**: imports use `.ts` extensions, type-only imports use
   `import type`, no enums or parameter properties. `shared/` is imported by both, so it keeps `.ts`
   extensions and no dependencies.

@@ -57,6 +57,10 @@ export function members(db: DB, groupId: string): Person[] {
   }[]).map((u) => ({ id: u.id, name: displayName(u) }));
 }
 
+export function isAdmin(db: DB, groupId: string, userId: string) {
+  return !!db.prepare('SELECT 1 FROM members WHERE group_id = ? AND user_id = ? AND admin = 1').get(groupId, userId);
+}
+
 export function isMember(db: DB, groupId: string, userId: string) {
   return !!db.prepare('SELECT 1 FROM members WHERE group_id = ? AND user_id = ?').get(groupId, userId);
 }
@@ -64,18 +68,18 @@ export function isMember(db: DB, groupId: string, userId: string) {
 export function groupsFor(db: DB, userId: string): Group[] {
   const rows = db
     .prepare('SELECT g.* FROM groups g JOIN members m ON m.group_id = g.id WHERE m.user_id = ? ORDER BY m.joined_at, m.rowid')
-    .all(userId) as unknown as { id: string; name: string; invite_code: string; created_by: string; mode: GroupMode; cadence: Cadence; weekly_day: number; shares: string; ratings: number }[];
+    .all(userId) as unknown as { id: string; name: string; invite_code: string; mode: GroupMode; cadence: Cadence; weekly_day: number; shares: string; ratings: number }[];
   return rows.map((g) => ({
     id: g.id,
     name: g.name,
     inviteCode: g.invite_code,
-    createdBy: g.created_by,
     members: members(db, g.id),
     mode: g.mode,
     cadence: g.cadence,
     weeklyDay: g.weekly_day,
     shares: parseShares(g.shares),
     ratings: !!g.ratings,
+    admins: (db.prepare('SELECT user_id FROM members WHERE group_id = ? AND admin = 1 ORDER BY joined_at, rowid').all(g.id) as { user_id: string }[]).map((m) => m.user_id),
   }));
 }
 

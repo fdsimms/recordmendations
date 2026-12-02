@@ -40,8 +40,13 @@ other, and every morning the next one arrives. It also works for a small group o
   app can email you each album instead.
 - **Light or dark**, or matching the device (the default), chosen under You and kept on that device.
 - **The shelf**: everything you've sent and been sent, by month, with what everyone thought.
-- **Bringing over the old app's history** from an Airtable CSV export (a group of two, "Bring over old
-  albums").
+- **Admins.** Whoever starts a group is its admin, and can make others admins too. Admins change how
+  the group works, rename it, make new invite links and remove people; everyone can share the link and
+  leave. A group always has one: when the last admin leaves, whoever joined next takes over.
+- **Invite-only.** On the live server, a new email can only sign up after opening a group's invite
+  link (or being on the `SIGNUP_EMAILS` list). Anyone with an account signs in as usual.
+- **Printed invites.** "Print an invite" on a group's page makes a page to give someone: their name,
+  a note, and a QR code that opens the invite, with the link and code written out.
 
 ## How it's built
 
@@ -82,7 +87,9 @@ Once:
 1. **API on Fly.io.** `fly apps create recordmendations-api`, `fly volumes create recordmendations_data --size 1 --region ewr`,
    then the secrets: `fly secrets set RESEND_API_KEY=...` (the same Resend account as Wishy; the
    frankiesimms.com domain is already verified there). Optional: `SPOTIFY_CLIENT_ID` and
-   `SPOTIFY_CLIENT_SECRET` from a Spotify developer app, for exact Spotify links. Deploy with
+   `SPOTIFY_CLIENT_SECRET` from a Spotify developer app, for exact Spotify links. Sign-ups are
+   invite-only (`SIGNUPS = "invite"` in `fly.toml`), so the first account needs to be allowed in:
+   `fly secrets set SIGNUP_EMAILS=you@example.com` (a comma-separated list). Deploy with
    `fly deploy --ha=false`, or add a `FLY_API_TOKEN` repo secret (`fly tokens create deploy`) and every
    push to master that touches the server deploys it. The machine stays on (about $2 a month) so
    albums and notifications arrive on the hour; see the comment in `fly.toml`.
@@ -94,6 +101,17 @@ Once:
 
 ## Bringing over the old app
 
-In Airtable, open the old table, use the view menu's "Download CSV", then in the web app open the
-group of two, "Bring over old albums", and pick the file. You'll be asked which person each name in
-the file is. Importing the same file again adds nothing new. Artwork fills in over a few minutes.
+A one-off for Frankie and Brittany's history from the Airtable version, so it's a script rather than a
+feature. Both of you sign in to the new app once and put yourselves in a group (say "Us"). Then:
+
+1. In Airtable, open the old table and use the view menu's "Download CSV".
+2. Copy it onto the server: `fly ssh sftp shell`, then `put ~/Downloads/Table\ 1-Grid\ view.csv /data/old.csv`.
+3. Check it, then run it:
+
+   ```bash
+   fly ssh console -C 'node server/scripts/import-airtable.ts /data/old.csv --db /data/recordmendations.db --group "Us" --person "Frankie=you@example.com" --person "Brittany=her@example.com" --dry-run'
+   fly ssh console -C 'node server/scripts/import-airtable.ts /data/old.csv --db /data/recordmendations.db --group "Us" --person "Frankie=you@example.com" --person "Brittany=her@example.com"'
+   ```
+
+`--person` says whose email each name in the file's Recommendee column is. Running it again adds
+nothing new. Artwork fills in over the next few minutes.

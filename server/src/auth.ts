@@ -7,6 +7,8 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { type DB, iso, newId, tx } from './db.ts';
 import { HttpError } from './errors.ts';
+import { normalizeInviteCode } from './actions.ts';
+import type { Signups } from './context.ts';
 import { DEFAULT_TIME_ZONE, isValidTimeZone } from '../../shared/day.ts';
 
 export const SESSION_DAYS = 365;
@@ -39,6 +41,23 @@ export function normalizeEmail(raw: unknown): string {
     throw new HttpError(400, "That email address doesn't look right. Check it and try again.");
   }
   return email;
+}
+
+export const INVITE_ONLY_MESSAGE =
+  "Recordmendations is invite-only for now. Ask someone in a group for their invite link, open it, and then sign up.";
+
+/**
+ * Whether this email may be sent a code. Anyone with an account always may. While sign-ups are
+ * invite-only, a new email also needs a group's invite code (the one the invite link stored before
+ * sign-in, `pendingInvite` in the app) or a place on the allowlist. Checked before a code is made,
+ * so a refused email gets no email and no account.
+ */
+export function mayRequestCode(db: DB, signups: Signups, email: string, invite: unknown) {
+  if (!signups.inviteOnly || signups.allowed.includes(email)) return;
+  if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) return;
+  const code = normalizeInviteCode(invite);
+  if (code && db.prepare('SELECT 1 FROM groups WHERE invite_code = ?').get(code)) return;
+  throw new HttpError(403, INVITE_ONLY_MESSAGE);
 }
 
 export function issueCode(db: DB, email: string, now: Date) {

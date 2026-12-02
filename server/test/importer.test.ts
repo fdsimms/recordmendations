@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCsv, readAirtableCsv } from '../src/importer.ts';
+import { importAirtable, parseCsv, readAirtableCsv } from '../src/importer.ts';
 import { setup } from './helpers.ts';
 
 const CSV = `Title,Genre,Artist,Recommendee,Spotify link,Spotify ID,Release Date,Recommend Date,Listened?,Number of Tracks,Spotify Popularity,Review
@@ -30,10 +30,8 @@ describe('importing the old Airtable table', () => {
     const b = await t.person('Brittany');
     const g = await t.group('Us', [f, b]);
     const people = { Frankie: f.id, Brittany: b.id };
-    const first = await t.call('POST', `/groups/${g}/import`, f.session, { csv: CSV, people });
-    expect(first.body).toEqual({ added: 3, skipped: 0, alreadyThere: 0 });
-    const again = await t.call('POST', `/groups/${g}/import`, f.session, { csv: CSV, people });
-    expect(again.body.added).toBe(0);
+    expect(importAirtable(t.db, g, CSV, people, t.clock.now())).toEqual({ added: 3, skipped: 0, alreadyThere: 0 });
+    expect(importAirtable(t.db, g, CSV, people, t.clock.now()).added).toBe(0);
     const history = (await t.call('GET', '/history', b.session)).body;
     expect(history.filter((h: any) => h.direction === 'received').map((h: any) => [h.album.title, h.from.name, h.dayKey])).toEqual([
       ['Discovery', 'Frankie', '2020-04-25'],
@@ -49,8 +47,7 @@ describe('importing the old Airtable table', () => {
     const t = setup();
     const f = await t.person('Frankie');
     const g = await t.group('Us', [f]);
-    const res = await t.call('POST', `/groups/${g}/import`, f.session, { csv: CSV, people: { Frankie: f.id } });
-    expect(res.body.error).toBe('Say who "Brittany" is in this group.');
+    expect(() => importAirtable(t.db, g, CSV, { Frankie: f.id }, t.clock.now())).toThrow('Say who "Brittany" is in this group.');
   });
 });
 
@@ -63,7 +60,7 @@ describe('filling in imported albums', () => {
     const g = await t.group('Us', [f, b]);
     // In Rainbows (FakeMusic's 1000) is already stored from a new-style send.
     await t.call('POST', '/recs', f.session, { groupId: g, albumId: await t.album('1000'), toUserId: b.id });
-    await t.call('POST', `/groups/${g}/import`, f.session, { csv: CSV, people: { Frankie: f.id, Brittany: b.id } });
+    importAirtable(t.db, g, CSV, { Frankie: f.id, Brittany: b.id }, t.clock.now());
     await enrichAlbums(t.ctx, 10);
     const rows = t.db.prepare('SELECT title, apple_id, artwork_url, links FROM albums ORDER BY title').all() as { title: string; apple_id: string | null; artwork_url: string | null; links: string }[];
     expect(rows.map((r) => r.title)).toEqual(['Blue', 'Discovery', 'In Rainbows']);
@@ -79,7 +76,7 @@ describe('filling in imported albums', () => {
     const f = await t.person('Frankie');
     const b = await t.person('Brittany');
     const g = await t.group('Us', [f, b]);
-    await t.call('POST', `/groups/${g}/import`, f.session, { csv: CSV, people: { Frankie: f.id, Brittany: b.id } });
+    importAirtable(t.db, g, CSV, { Frankie: f.id, Brittany: b.id }, t.clock.now());
     const search = t.music.search.bind(t.music);
     t.music.search = async () => {
       throw new HttpError(503, 'busy');

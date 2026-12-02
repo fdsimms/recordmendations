@@ -9,6 +9,8 @@ primary_region = "ewr"
   DATABASE_PATH = "/data/recordmendations.db"
   PORT = "8080"
   MAIL_FROM = "Recordmendations <albums@frankiesimms.com>"
+  # New accounts only through a group's invite link, or for the emails in the SIGNUP_EMAILS secret.
+  SIGNUPS = "invite"
 
 [[mounts]]
   source = "recordmendations_data"
