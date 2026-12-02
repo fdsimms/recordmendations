@@ -116,6 +116,21 @@ const MIGRATIONS = [
   );
   CREATE INDEX push_tokens_user ON push_tokens(user_id);
   `,
+  `
+  -- How a group's albums go out ('each' or 'club', shared/types.ts GroupMode) and how often
+  -- ('daily', 'weekdays' or 'weekly' on weekly_day, 0 for Sunday; shared/day.ts Cadence).
+  ALTER TABLE groups ADD COLUMN mode TEXT NOT NULL DEFAULT 'each';
+  ALTER TABLE groups ADD COLUMN cadence TEXT NOT NULL DEFAULT 'daily';
+  ALTER TABLE groups ADD COLUMN weekly_day INTEGER NOT NULL DEFAULT 1;
+  -- An album club's pick for each album day: every member whose day it is gets this rec.
+  CREATE TABLE club_days (
+    group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    day_key TEXT NOT NULL,
+    rec_id TEXT NOT NULL REFERENCES recs(id) ON DELETE CASCADE,
+    PRIMARY KEY (group_id, day_key)
+  );
+  CREATE INDEX club_days_rec ON club_days(rec_id);
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {

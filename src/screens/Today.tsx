@@ -5,7 +5,7 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { dayLabel, hourLabel } from '../../shared/day';
+import { dayLabel, hourLabel, upcomingDayLabel } from '../../shared/day';
 import type { Activity, Delivery, Person, TodayGroup, TodayView } from '../../shared/types';
 import { messageOf, patch, post } from '../lib/api';
 import { notify } from '../lib/confirm';
@@ -45,7 +45,7 @@ export function TodayScreen() {
             <T v="small" soft>
               {longDate(data.dayKey)}
             </T>
-            {data.streak > 1 ? <StreakPill days={data.streak} /> : null}
+            {data.streak > 1 ? <StreakPill count={data.streak} /> : null}
           </Row>
         ) : null}
       </View>
@@ -53,7 +53,7 @@ export function TodayScreen() {
       {!data && !error ? <Loading /> : null}
       {data && data.groups.length === 0 ? <NoGroups /> : null}
       {data?.groups.map((g) => (
-        <GroupToday key={g.group.id} g={g} meId={me.id} many={data.groups.length > 1} dropHour={data.dropHour} onChange={updateDelivery} />
+        <GroupToday key={g.group.id} g={g} meId={me.id} many={data.groups.length > 1} dropHour={data.dropHour} todayKey={data.dayKey} onChange={updateDelivery} />
       ))}
       {data && data.activity.length > 0 ? <ActivityList items={data.activity} /> : null}
       {data && data.backlog.length > 0 ? <Backlog items={data.backlog} todayKey={data.dayKey} /> : null}
@@ -61,13 +61,13 @@ export function TodayScreen() {
   );
 }
 
-function StreakPill({ days }: { days: number }) {
+function StreakPill({ count }: { count: number }) {
   const c = useColors();
   return (
     <Row gap={6} style={{ backgroundColor: c.fill, paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.pill }}>
       <Icon name="disc" size={14} color={c.accent} />
       <T v="small" style={{ fontFamily: font.semi }}>
-        {days} days in a row
+        {count} albums in a row
       </T>
     </Row>
   );
@@ -84,36 +84,67 @@ function NoGroups() {
   );
 }
 
-function GroupToday({ g, meId, many, dropHour, onChange }: { g: TodayGroup; meId: string; many: boolean; dropHour: number; onChange: (d: Delivery) => void }) {
+function GroupToday({ g, meId, many, dropHour, todayKey, onChange }: { g: TodayGroup; meId: string; many: boolean; dropHour: number; todayKey: string; onChange: (d: Delivery) => void }) {
   const people = others(g, meId);
-  const heading = people.length === 0 ? g.group.name : people.length === 1 && !many ? `From ${people[0].name}` : g.group.name;
+  const club = g.group.mode === 'club';
+  const heading = club || people.length !== 1 || many ? g.group.name : `From ${people[0].name}`;
   const waitingTotal = g.waiting.reduce((n, w) => n + w.count, 0);
+  const next = `The next one comes ${upcomingDayLabel(g.nextDropDay, todayKey)} at ${hourLabel(dropHour)}.`;
+  const from = names(g.waiting.map((w) => w.from));
+  let empty: string;
+  // Their own picks aren't counted in `waiting`, so on a day off just say when the next one comes.
+  if (!g.dropToday) empty = `No album today. ${next}`;
+  else if (club) empty = waitingTotal > 0 ? `${from} ${g.waiting.length === 1 ? 'has' : 'have'} picks lined up. ${next}` : 'Nobody has a pick lined up. Add one and it goes out on your turn.';
+  else empty = waitingTotal > 0 ? `${from} ${waitingTotal === 1 ? 'has one' : `${g.waiting.length === 1 ? 'has' : 'have'} ${waitingTotal}`} lined up for you. ${next}` : `When ${names(people)} ${people.length === 1 ? 'lines' : 'line'} one up for you, it arrives here.`;
   return (
     <Section title={heading}>
+      {g.myPick ? <MyPickCard pick={g.myPick} groupName={g.group.name} /> : null}
       {g.today ? (
         <TodayCard d={g.today} onChange={onChange} />
-      ) : people.length === 0 ? (
+      ) : g.myPick ? null : people.length === 0 ? (
         <Card>
           <T>Nobody else is in {g.group.name} yet.</T>
           <Button label="Invite someone" icon="share" kind="secondary" onPress={() => router.push(`/group/${g.group.id}`)} />
         </Card>
       ) : (
         <Card>
-          <T v="heading">Nothing today yet.</T>
-          <T soft>
-            {waitingTotal > 0
-              ? `${names(g.waiting.map((w) => w.from))} ${waitingTotal === 1 ? 'has one' : `${g.waiting.length === 1 ? 'has' : 'have'} ${waitingTotal}`} lined up for you. The next one arrives at ${hourLabel(dropHour)}.`
-              : `When ${names(people)} ${people.length === 1 ? 'lines' : 'line'} one up for you, it arrives here.`}
-          </T>
-          <Button label={`Send ${people.length === 1 ? people[0].name : 'them'} one`} kind="secondary" icon="send" onPress={() => router.push({ pathname: '/send', params: { groupId: g.group.id } })} />
+          <T v="heading">{g.dropToday ? 'Nothing today yet.' : 'No album today.'}</T>
+          <T soft>{g.dropToday ? empty : empty.replace(/^No album today\. /, '')}</T>
+          <Button
+            label={club ? 'Add a pick' : `Send ${people.length === 1 ? people[0].name : 'them'} one`}
+            kind="secondary"
+            icon="send"
+            onPress={() => router.push({ pathname: '/send', params: { groupId: g.group.id } })}
+          />
         </Card>
       )}
-      {g.today && waitingTotal > 0 ? (
+      {(g.today || g.myPick) && waitingTotal > 0 ? (
         <T v="small" soft>
-          {waitingTotal} more lined up from {names(g.waiting.map((w) => w.from))}.
+          {waitingTotal} more {club ? (waitingTotal === 1 ? 'pick' : 'picks') : ''} lined up from {from}.
         </T>
       ) : null}
     </Section>
+  );
+}
+
+/** In an album club, the day the album is yours: who has it and who has listened so far. */
+function MyPickCard({ pick, groupName }: { pick: NonNullable<TodayGroup['myPick']>; groupName: string }) {
+  return (
+    <Card onPress={() => router.push(`/rec/${pick.recId}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+      <AlbumArt uri={pick.album.artworkUrl} size={72} radius={8} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <T v="label">Today's album is your pick</T>
+        <T v="heading" numberOfLines={1}>
+          {pick.album.title}
+        </T>
+        <T v="small" soft numberOfLines={1}>
+          {pick.album.artist}
+        </T>
+        <T v="small" soft>
+          {pick.listened} of {pick.members} in {groupName} {pick.listened === 1 ? 'has' : 'have'} listened
+        </T>
+      </View>
+    </Card>
   );
 }
 
@@ -156,8 +187,7 @@ function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => vo
         <Row gap={space.sm}>
           <Avatar name={d.from.name} size={24} />
           <T v="small" soft>
-            Picked by {d.from.name}
-            {d.toEveryone ? ' for everyone' : ''}
+            {d.club ? `${d.from.name}'s pick for ${d.groupName}` : `Picked by ${d.from.name}${d.toEveryone ? ' for everyone' : ''}`}
           </T>
         </Row>
         <SenderNote note={d.note} from={d.from.name} />

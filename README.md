@@ -15,6 +15,10 @@ other, and every morning the next one arrives. It also works for a small group o
   lined up for you, they take turns. An album sent to everyone in a group reaches each person on a day
   of their own. Albums lined up for you stay a surprise: you see how many are waiting and from whom,
   never which ones.
+- **Album clubs.** A group can be an album club instead: everyone gets the same album on the same
+  day and talks about it in one thread, and the pick passes from member to member (someone with
+  nothing lined up is skipped). Good for a team or a group of friends. Whoever starts a group picks
+  which kind it is, and how often albums come: every day, weekdays, or once a week on a chosen day.
 - **Listening.** Rate it (1 to 5), write a note (it saves as you type, like the old app), heart your
   favorite tracks, and talk about it in a comment thread with whoever sent it.
 - **Notifications** on iPhone when your album arrives and when someone reviews or comments. The web

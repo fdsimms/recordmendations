@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDaysToKey, albumDayKey, dayLabel, hourLabel, listeningStreak, shortDate, wallClock } from '../../shared/day.ts';
+import { addDaysToKey, albumDayKey, dayLabel, hourLabel, isDropDay, listeningStreak, nextDropDay, shortDate, upcomingDayLabel, wallClock, weekdayOf } from '../../shared/day.ts';
 
 describe('albumDayKey', () => {
   it('is still yesterday before the drop hour, in the person’s own zone', () => {
@@ -49,9 +49,33 @@ describe('day helpers', () => {
     expect([0, 7, 12, 21].map(hourLabel)).toEqual(['12 AM', '7 AM', '12 PM', '9 PM']);
   });
 
-  it('counts a streak that today hasn’t broken yet', () => {
-    expect(listeningStreak(['2026-11-29', '2026-11-30'], '2026-12-01')).toBe(2);
-    expect(listeningStreak(['2026-11-29', '2026-11-30', '2026-12-01'], '2026-12-01')).toBe(3);
-    expect(listeningStreak(['2026-11-28'], '2026-12-01')).toBe(0);
+  it('counts a run of listened albums that today hasn’t broken yet', () => {
+    const a = (dayKey: string, listened: boolean) => ({ dayKey, listened });
+    expect(listeningStreak([a('2026-11-29', true), a('2026-11-30', true), a('2026-12-01', false)], '2026-12-01')).toBe(2);
+    expect(listeningStreak([a('2026-11-29', true), a('2026-11-30', true), a('2026-12-01', true)], '2026-12-01')).toBe(3);
+    expect(listeningStreak([a('2026-11-29', true), a('2026-11-30', false)], '2026-12-01')).toBe(0);
+    // Counted in albums, so a weekly group's quiet days don't break it.
+    expect(listeningStreak([a('2026-11-16', true), a('2026-11-23', true), a('2026-11-30', true)], '2026-12-01')).toBe(3);
+  });
+});
+
+describe('cadence', () => {
+  it('knows which album days a group gets an album on', () => {
+    // Dec 5, 2026 is a Saturday.
+    expect(weekdayOf('2026-12-05')).toBe(6);
+    expect(isDropDay('2026-12-05', 'daily', 1)).toBe(true);
+    expect(isDropDay('2026-12-05', 'weekdays', 1)).toBe(false);
+    expect(isDropDay('2026-12-07', 'weekdays', 1)).toBe(true);
+    expect(isDropDay('2026-12-07', 'weekly', 1)).toBe(true);
+    expect(isDropDay('2026-12-08', 'weekly', 1)).toBe(false);
+  });
+
+  it('finds the next album day and says it plainly', () => {
+    expect(nextDropDay('2026-12-04', 'weekdays', 1)).toBe('2026-12-07');
+    expect(nextDropDay('2026-12-01', 'weekly', 5)).toBe('2026-12-04');
+    expect(nextDropDay('2026-12-07', 'weekly', 1)).toBe('2026-12-14');
+    expect(upcomingDayLabel('2026-12-02', '2026-12-01')).toBe('tomorrow');
+    expect(upcomingDayLabel('2026-12-07', '2026-12-04')).toBe('Monday');
+    expect(upcomingDayLabel('2026-12-14', '2026-12-01')).toBe('Dec 14');
   });
 });

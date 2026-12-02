@@ -5,14 +5,14 @@
  * - A rec, its reviews and its comments are seen by its sender and by whoever it has reached.
  *   Another member it hasn't reached yet gets "isn't there" (404), so nothing is spoiled.
  */
-import type { Activity, Comment, Delivery, Group, HistoryItem, Me, Person, QueuedRec, RecDetail, Review, TodayView } from '../../shared/types.ts';
-import { albumDayKey, listeningStreak } from '../../shared/day.ts';
+import type { Activity, Comment, Delivery, Group, GroupMode, HistoryItem, Me, Person, QueuedRec, RecDetail, Review, TodayView } from '../../shared/types.ts';
+import { albumDayKey, isDropDay, listeningStreak, nextDropDay, type Cadence } from '../../shared/day.ts';
 import type { Service } from '../../shared/links.ts';
 import type { UserRow } from './auth.ts';
 import type { DB } from './db.ts';
 import { notFound } from './errors.ts';
 import { albumFromRow, getAlbum, type AlbumRow } from './albums.ts';
-import { pendingFor } from './drops.ts';
+import { clubPending, pendingFor } from './drops.ts';
 
 export const displayName = (u: { name: string | null; email?: string }) => u.name?.trim() || (u.email ? u.email.split('@')[0] : 'Someone');
 
@@ -51,8 +51,17 @@ export function isMember(db: DB, groupId: string, userId: string) {
 export function groupsFor(db: DB, userId: string): Group[] {
   const rows = db
     .prepare('SELECT g.* FROM groups g JOIN members m ON m.group_id = g.id WHERE m.user_id = ? ORDER BY m.joined_at, m.rowid')
-    .all(userId) as { id: string; name: string; invite_code: string; created_by: string }[];
-  return rows.map((g) => ({ id: g.id, name: g.name, inviteCode: g.invite_code, createdBy: g.created_by, members: members(db, g.id) }));
+    .all(userId) as { id: string; name: string; invite_code: string; created_by: string; mode: GroupMode; cadence: Cadence; weekly_day: number }[];
+  return rows.map((g) => ({
+    id: g.id,
+    name: g.name,
+    inviteCode: g.invite_code,
+    createdBy: g.created_by,
+    members: members(db, g.id),
+    mode: g.mode,
+    cadence: g.cadence,
+    weeklyDay: g.weekly_day,
+  }));
 }
 
 interface DeliveryRow {
@@ -84,7 +93,10 @@ function reviewFrom(db: DB, d: DeliveryRow): Review {
 }
 
 export function deliveryView(db: DB, d: DeliveryRow): Delivery {
-  const rec = db.prepare('SELECT r.*, g.name AS group_name FROM recs r JOIN groups g ON g.id = r.group_id WHERE r.id = ?').get(d.rec_id) as {
+  const rec = db
+    .prepare('SELECT r.*, g.name AS group_name, EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = r.id) AS club FROM recs r JOIN groups g ON g.id = r.group_id WHERE r.id = ?')
+    .get(d.rec_id) as {
+    club: number;
     sender_id: string;
     album_id: string;
     note: string;
@@ -103,6 +115,7 @@ export function deliveryView(db: DB, d: DeliveryRow): Delivery {
     from: person(db, rec.sender_id),
     note: rec.note,
     toEveryone: rec.to_user_id === null,
+    club: !!rec.club,
     album: getAlbum(db, rec.album_id),
     mine: reviewFrom(db, d),
     commentCount: counts.n,
@@ -119,12 +132,16 @@ export function todayView(db: DB, user: UserRow, now: Date): TodayView {
   const groups = groupsFor(db, user.id).map((g) => {
     const today = db.prepare('SELECT * FROM deliveries WHERE group_id = ? AND user_id = ? AND day_key = ? AND imported = 0').get(g.id, user.id, dayKey) as DeliveryRow | undefined;
     const bySender = new Map<string, number>();
-    for (const p of pendingFor(db, g.id, user.id)) bySender.set(p.senderId, (bySender.get(p.senderId) ?? 0) + 1);
+    const pending = g.mode === 'club' ? clubPending(db, g.id).filter((p) => p.senderId !== user.id) : pendingFor(db, g.id, user.id);
+    for (const p of pending) bySender.set(p.senderId, (bySender.get(p.senderId) ?? 0) + 1);
     return {
-      group: { id: g.id, name: g.name },
+      group: { id: g.id, name: g.name, mode: g.mode, cadence: g.cadence, weeklyDay: g.weeklyDay },
       members: g.members,
       today: today ? deliveryView(db, today) : null,
       waiting: [...bySender].map(([id, count]) => ({ from: person(db, id), count })),
+      dropToday: isDropDay(dayKey, g.cadence, g.weeklyDay),
+      nextDropDay: nextDropDay(dayKey, g.cadence, g.weeklyDay),
+      myPick: g.mode === 'club' ? myClubPick(db, g.id, user.id, dayKey, g.members.length) : null,
     };
   });
   const backlog = (
@@ -132,8 +149,21 @@ export function todayView(db: DB, user: UserRow, now: Date): TodayView {
       .prepare('SELECT * FROM deliveries WHERE user_id = ? AND listened_at IS NULL AND day_key < ? AND imported = 0 ORDER BY day_key DESC LIMIT 30')
       .all(user.id, dayKey) as unknown as DeliveryRow[]
   ).map((d) => deliveryView(db, d));
-  const listened = (db.prepare('SELECT DISTINCT day_key FROM deliveries WHERE user_id = ? AND listened_at IS NOT NULL').all(user.id) as { day_key: string }[]).map((r) => r.day_key);
-  return { dayKey, dropHour: user.drop_hour, streak: listeningStreak(listened, dayKey), groups, backlog, activity: activityFor(db, user, now) };
+  const albums = (db.prepare('SELECT day_key, listened_at FROM deliveries WHERE user_id = ? AND imported = 0').all(user.id) as { day_key: string; listened_at: string | null }[]).map(
+    (r) => ({ dayKey: r.day_key, listened: !!r.listened_at }),
+  );
+  return { dayKey, dropHour: user.drop_hour, streak: listeningStreak(albums, dayKey), groups, backlog, activity: activityFor(db, user, now) };
+}
+
+/** Today's club album when it's this person's pick: how far it has gone round. */
+function myClubPick(db: DB, groupId: string, userId: string, dayKey: string, memberCount: number) {
+  const row = db
+    .prepare('SELECT r.id, r.album_id FROM club_days c JOIN recs r ON r.id = c.rec_id WHERE c.group_id = ? AND c.day_key = ? AND r.sender_id = ?')
+    .get(groupId, dayKey, userId) as { id: string; album_id: string } | undefined;
+  if (!row) return null;
+  const a = getAlbum(db, row.album_id);
+  const counts = db.prepare('SELECT COUNT(*) AS n, COUNT(listened_at) AS listened FROM deliveries WHERE rec_id = ?').get(row.id) as { n: number; listened: number };
+  return { recId: row.id, album: { title: a.title, artist: a.artist, artworkUrl: a.artworkUrl }, delivered: counts.n, listened: counts.listened, members: memberCount - 1 };
 }
 
 /** Reviews and comments from other people on recs this person can see, since they last looked (or the last two weeks). */
@@ -227,7 +257,10 @@ export function queueView(db: DB, userId: string): QueuedRec[] {
     )
     .all(userId) as unknown as RecRow[];
   const out: QueuedRec[] = [];
+  const clubGroups = new Set((db.prepare("SELECT id FROM groups WHERE mode = 'club'").all() as { id: string }[]).map((g) => g.id));
   for (const r of recs) {
+    // In an album club a pick leaves the queue once its turn comes, whoever it has reached so far.
+    if (clubGroups.has(r.group_id) && db.prepare('SELECT 1 FROM club_days WHERE rec_id = ?').get(r.id)) continue;
     const waiting = waitingFor(db, r);
     // An album for everyone in a group of one is waiting for people to join, so it stays.
     const soloGroup = r.to_user_id === null && (db.prepare('SELECT COUNT(*) AS n FROM members WHERE group_id = ?').get(r.group_id) as { n: number }).n === 1;
@@ -250,7 +283,8 @@ export function queueView(db: DB, userId: string): QueuedRec[] {
 export function recDetail(db: DB, recId: string, viewer: string): RecDetail {
   const rec = recRow(db, recId);
   if (!rec || !canSeeRec(db, rec, viewer)) throw notFound('That album');
-  const group = db.prepare('SELECT name FROM groups WHERE id = ?').get(rec.group_id) as { name: string };
+  const group = db.prepare('SELECT name, mode FROM groups WHERE id = ?').get(rec.group_id) as { name: string; mode: string };
+  const picked = !!db.prepare('SELECT 1 FROM club_days WHERE rec_id = ?').get(rec.id);
   const deliveries = db.prepare('SELECT * FROM deliveries WHERE rec_id = ? ORDER BY day_key, delivered_at').all(rec.id) as unknown as DeliveryRow[];
   const mine = deliveries.find((d) => d.user_id === viewer);
   const comments: Comment[] = (
@@ -266,6 +300,7 @@ export function recDetail(db: DB, recId: string, viewer: string): RecDetail {
     album: getAlbum(db, rec.album_id),
     createdAt: rec.created_at,
     withdrawn: !!rec.withdrawn_at,
+    club: picked || (group.mode === 'club' && deliveries.length === 0),
     myDelivery: mine ? deliveryView(db, mine) : null,
     reviews: deliveries.map((d) => reviewFrom(db, d)),
     waitingFor: rec.sender_id === viewer && !rec.withdrawn_at ? waitingFor(db, rec) : [],

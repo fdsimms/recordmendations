@@ -105,9 +105,10 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
   private var group: ShareApi.Group? { groups.first { $0.id == groupId } }
   private var others: [ShareApi.Person] { group?.members.filter { $0.id != meId } ?? [] }
 
-  /// In a pair there's one person to send to; in a bigger group, everyone (as in the app).
+  /// In a pair there's one person to send to; in a bigger group, everyone (as in the app). An album
+  /// club's picks always go to everyone.
   private func pickDefaultRecipient() {
-    toId = others.count == 1 ? others[0].id : nil
+    toId = group?.isClub == false && others.count == 1 ? others[0].id : nil
   }
 
   // MARK: - Sending
@@ -118,15 +119,24 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     setBusy(true)
     let text = (note.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     let who = toId.flatMap { id in others.first { $0.id == id }?.name }
+    let club = group?.isClub == true
+    let groupName = group?.name ?? "the group"
     Task {
       do {
         let sent = try await api.send(groupId: groupId, albumId: album.id, to: toId, note: text)
-        showDone(
-          title: sent.deliveredNow ? "Sent" : "Added to your queue",
-          detail: sent.deliveredNow
-            ? (who.map { "It's \($0)'s album for today." } ?? "It's today's album for whoever didn't have one yet.")
-            : "It goes out after anything ahead of it in your queue."
-        )
+        if club {
+          showDone(
+            title: sent.deliveredNow ? "Sent" : "Added to your picks",
+            detail: sent.deliveredNow ? "It's today's album in \(groupName)." : "It goes out to everyone on your next turn."
+          )
+        } else {
+          showDone(
+            title: sent.deliveredNow ? "Sent" : "Added to your queue",
+            detail: sent.deliveredNow
+              ? (who.map { "It's \($0)'s album for today." } ?? "It's today's album for whoever didn't have one yet.")
+              : "It goes out after anything ahead of it in your queue."
+          )
+        }
       } catch let failure as ShareApi.Failure {
         setBusy(false)
         errorLabel.text = failure.message
@@ -317,7 +327,9 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
       stack.addArrangedSubview(picker("Group", current: group.name, options: options))
     }
     let people = others
-    if people.count > 1 {
+    if let group, group.isClub {
+      stack.addArrangedSubview(label("It goes to everyone in \(group.name) on your next turn.", style: .subheadline, color: .secondaryLabel))
+    } else if people.count > 1 {
       let current = toId.flatMap { id in people.first { $0.id == id }?.name } ?? "Everyone"
       var options: [(String, Bool, () -> Void)] = [("Everyone", toId == nil, { [weak self] in
         self?.toId = nil
@@ -350,7 +362,7 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     errorLabel.isHidden = true
     stack.addArrangedSubview(errorLabel)
 
-    let send = button("Add to queue", primary: true) { [weak self] in self?.send() }
+    let send = button(group?.isClub == true ? "Add to my picks" : "Add to queue", primary: true) { [weak self] in self?.send() }
     sendButton = send
     stack.addArrangedSubview(send)
   }

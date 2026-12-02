@@ -2,14 +2,15 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import type { Group } from '../../shared/types';
+import { CADENCES, hourLabel, WEEKDAY_NAMES, type Cadence } from '../../shared/day';
+import type { Group, GroupMode } from '../../shared/types';
 import { del, messageOf, patch, post } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
 import { inviteLink } from '../lib/links';
 import { shareLink } from '../lib/share';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
-import { Avatar, Button, Card, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { Avatar, Button, Card, Choice, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { space, useColors } from '../ui/theme';
 
 export function GroupScreen() {
@@ -96,6 +97,8 @@ export function GroupScreen() {
         </Card>
       </Section>
 
+      <GroupSettings g={g} maker={maker} makerName={g.members.find((m) => m.id === g.createdBy)?.name ?? 'whoever started it'} />
+
       <Section title="Name">
         <Field
           value={name ?? g.name}
@@ -164,5 +167,70 @@ export function NewGroupScreen() {
       <Field label="Name" value={name} onChangeText={setName} placeholder="e.g. Us, or Book Club" autoFocus maxLength={40} returnKeyType="done" onSubmitEditing={() => name.trim() && void create()} error={error} />
       <Button label="Start the group" onPress={() => void create()} busy={busy} disabled={!name.trim()} />
     </Screen>
+  );
+}
+
+const MODE_HINT: Record<GroupMode, string> = {
+  each: 'Each person gets their own album, from the others in turn. Good for two people.',
+  club: 'Everyone gets the same album on the same day, and talks about it in one place. Picks take turns around the group.',
+};
+const CADENCE_LABEL: Record<Cadence, string> = { daily: 'Every day', weekdays: 'Weekdays', weekly: 'Once a week' };
+const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** How the group's albums go out and how often. Only whoever started the group can change it. */
+function GroupSettings({ g, maker, makerName }: { g: Group; maker: boolean; makerName: string }) {
+  const me = useMe();
+  const save = async (changes: Partial<Pick<Group, 'mode' | 'cadence' | 'weeklyDay'>>) => {
+    try {
+      await patch(`/groups/${g.id}/settings`, changes);
+      invalidate();
+    } catch (e) {
+      notify("Couldn't change the group", messageOf(e));
+    }
+  };
+  const often = g.cadence === 'weekly' ? `Once a week, on ${WEEKDAY_NAMES[g.weeklyDay]}s` : CADENCE_LABEL[g.cadence];
+  if (!maker) {
+    return (
+      <Section title="How albums go out">
+        <Card>
+          <T>
+            {g.mode === 'club' ? 'Album club' : 'Everyone gets their own'}. {often}.
+          </T>
+          <T v="small" soft>
+            {MODE_HINT[g.mode]} Only {makerName} can change this.
+          </T>
+        </Card>
+      </Section>
+    );
+  }
+  return (
+    <Section title="How albums go out">
+      <Card style={{ gap: space.lg }}>
+        <View style={{ gap: space.sm }}>
+          <Choice<GroupMode>
+            options={[
+              { value: 'each', label: 'Everyone gets their own' },
+              { value: 'club', label: 'Album club' },
+            ]}
+            value={g.mode}
+            onChange={(mode) => void save({ mode })}
+          />
+          <T v="small" soft>
+            {MODE_HINT[g.mode]}
+          </T>
+        </View>
+        <Divider />
+        <View style={{ gap: space.sm }}>
+          <T>How often</T>
+          <Choice<Cadence> options={CADENCES.map((value) => ({ value, label: CADENCE_LABEL[value] }))} value={g.cadence} onChange={(cadence) => void save({ cadence })} />
+          {g.cadence === 'weekly' ? (
+            <Choice<number> options={SHORT_DAYS.map((label, value) => ({ value, label }))} value={g.weeklyDay} onChange={(weeklyDay) => void save({ weeklyDay })} />
+          ) : null}
+          <T v="small" soft>
+            Albums arrive at each person's own time (yours is {hourLabel(me.dropHour)}, under You).
+          </T>
+        </View>
+      </Card>
+    </Section>
   );
 }
