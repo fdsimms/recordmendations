@@ -1,10 +1,11 @@
 import UIKit
 
 // "Recordmendations" in another app's share sheet. An album, song, podcast episode, YouTube video or
-// mix shared from a service the server reads (shared/links.ts parseMusicLink lists them) is found (the server's /albums/resolve, the same call as the app's Send screen) and shown on a
-// card: its cover, who it's for, a note, and Add to queue. Sending happens right here, as whoever is
-// signed in to the app (SharedSession.swift), so there's no need to open the app. The app's own
-// version of this card is src/screens/Compose.tsx: keep the two saying the same things.
+// mix shared from a service the server reads (shared/links.ts parseMusicLink lists them) is found
+// (the server's /albums/resolve, the same call as the app's Send screen) and shown on a card: its
+// cover, who it's for, a note, and Add to queue. Sending happens right here, as whoever is signed in
+// to the app (SharedSession.swift), so there's no need to open the app. The app's own version of
+// this card is src/screens/Compose.tsx: keep the two saying the same things.
 @MainActor
 class ShareViewController: UIViewController, UITextFieldDelegate {
   private static let noteMax = 280 // REC_NOTE_MAX in shared/types.ts
