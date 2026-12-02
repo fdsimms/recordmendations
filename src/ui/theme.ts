@@ -1,4 +1,4 @@
-import { useColorScheme } from 'react-native';
+import { useScheme } from './appearance';
 
 /**
  * The design tokens. Every color, size and gap comes from here, never a literal in a screen.
@@ -54,7 +54,7 @@ const dark: typeof light = {
 export type Colors = typeof light;
 
 export function useColors(): Colors {
-  return useColorScheme() === 'dark' ? dark : light;
+  return useScheme() === 'dark' ? dark : light;
 }
 
 export const font = {

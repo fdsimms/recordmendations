@@ -171,8 +171,8 @@ export function NewGroupScreen() {
 }
 
 const MODE_HINT: Record<GroupMode, string> = {
-  each: 'Each person gets their own album, from the others in turn. Good for two people.',
-  club: "Everyone gets the same album on the same day, and talks about it in one place. Picks take turns around the group, and nobody sees the others' take until they've given their own.",
+  each: 'Each person gets their own pick, from the others in turn. Good for two people.',
+  club: "Everyone gets the same pick on the same day, and talks about it in one place. Picks take turns around the group, and nobody sees the others' take until they've given their own.",
 };
 const SHARES_LABEL: Record<ShareKind, string> = { albums: 'Albums', episodes: 'Podcast episodes', videos: 'Videos and mixes' };
 const SHARES_HINT: Record<ShareKind, string> = {
@@ -197,10 +197,10 @@ function GroupSettings({ g, maker, makerName }: { g: Group; maker: boolean; make
   const often = g.cadence === 'weekly' ? `Once a week, on ${WEEKDAY_NAMES[g.weeklyDay]}s` : CADENCE_LABEL[g.cadence];
   if (!maker) {
     return (
-      <Section title="How albums go out">
+      <Section title="How picks go out">
         <Card>
           <T>
-            {g.mode === 'club' ? 'Album club' : 'Everyone gets their own'}. {often}. Shares {g.shares.map((k) => SHARES_LABEL[k].toLowerCase()).join(', ')}.
+            {g.mode === 'club' ? 'Everyone gets the same' : 'Everyone gets their own'}. {often}. Shares {g.shares.map((k) => SHARES_LABEL[k].toLowerCase()).join(', ')}.
             {g.ratings ? '' : ' No ratings, just notes and comments.'}
           </T>
           <T v="small" soft>
@@ -211,13 +211,13 @@ function GroupSettings({ g, maker, makerName }: { g: Group; maker: boolean; make
     );
   }
   return (
-    <Section title="How albums go out">
+    <Section title="How picks go out">
       <Card style={{ gap: space.lg }}>
         <View style={{ gap: space.sm }}>
           <Choice<GroupMode>
             options={[
               { value: 'each', label: 'Everyone gets their own' },
-              { value: 'club', label: 'Album club' },
+              { value: 'club', label: 'Everyone gets the same' },
             ]}
             value={g.mode}
             onChange={(mode) => void save({ mode })}

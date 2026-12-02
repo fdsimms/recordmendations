@@ -8,10 +8,10 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { registerForPush, useNotificationTaps } from '../lib/push';
 import { SessionProvider, useSession } from '../lib/session';
+import { AppearanceProvider, useScheme } from '../ui/appearance';
 import { font, useColors } from '../ui/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -69,8 +69,17 @@ function RootStack() {
 }
 
 export default function RootLayout() {
+  return (
+    <AppearanceProvider>
+      <ThemedRoot />
+    </AppearanceProvider>
+  );
+}
+
+/** Everything under the person's light or dark choice (AppearanceProvider), which the colors read. */
+function ThemedRoot() {
   const [fontsLoaded] = useFonts({ BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold });
-  const dark = useColorScheme() === 'dark';
+  const dark = useScheme() === 'dark';
   const c = useColors();
   const base = dark ? DarkTheme : DefaultTheme;
   if (!fontsLoaded) return null;

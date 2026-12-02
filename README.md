@@ -25,18 +25,19 @@ other, and every morning the next one arrives. It also works for a small group o
 - **Videos and mixes.** A group can also share YouTube videos (a Tiny Desk concert, a live set, a
   music documentary) and mixes on SoundCloud, Mixcloud or NTS. These come by link, pasted or shared
   from the app, and play on their own site, on any device.
-- **Album clubs.** A group can be an album club instead: everyone gets the same album on the same
-  day and talks about it in one thread, and the pick passes from member to member (someone with
-  nothing lined up is skipped). Good for a team or a group of friends. Whoever starts a group picks
-  which kind it is, and how often albums come: every day, weekdays, or once a week on a chosen day.
-  In a club, nobody sees the others' ratings and notes until they've rated it themselves, so the
-  first person to love (or hate) it doesn't sway everyone else.
+- **Everyone gets the same.** A group can work the other way instead: everyone gets the same pick on
+  the same day and talks about it in one thread, and the pick passes from member to member (someone
+  with nothing lined up is skipped). Good for a team or a group of friends. Whoever starts a group
+  picks which way it works, and how often picks come: every day, weekdays, or once a week on a chosen
+  day. Nobody sees the others' ratings and notes until they've rated it themselves, so the first
+  person to love (or hate) it doesn't sway everyone else.
 - **Ratings are optional.** A group can turn star ratings off and share notes and comments only.
   Ratings already given are kept, just hidden, and come back if it's turned on again.
 - **Listening.** Rate it (1 to 5), write a note (it saves as you type, like the old app), heart your
   favorite tracks, and talk about it in a comment thread with whoever sent it.
 - **Notifications** on iPhone when your album arrives and when someone reviews or comments. The web
   app can email you each album instead.
+- **Light or dark**, or matching the device (the default), chosen under You and kept on that device.
 - **The shelf**: everything you've sent and been sent, by month, with what everyone thought.
 - **Bringing over the old app's history** from an Airtable CSV export (a group of two, "Bring over old
   albums").

@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { dayLabel, hourLabel, upcomingDayLabel } from '../../shared/day';
-import type { Activity, Delivery, Person, TodayGroup, TodayView } from '../../shared/types';
+import { kindNoun, type Activity, type Delivery, type Person, type TodayGroup, type TodayView } from '../../shared/types';
 import { messageOf, patch, post } from '../lib/api';
 import { notify } from '../lib/confirm';
 import { useMe } from '../lib/session';
@@ -127,13 +127,13 @@ function GroupToday({ g, meId, many, dropHour, todayKey, onChange }: { g: TodayG
   );
 }
 
-/** In an album club, the day the album is yours: who has it and who has listened so far. */
+/** Where everyone gets the same pick, the day it's yours: who has it and who has listened so far. */
 function MyPickCard({ pick, groupName }: { pick: NonNullable<TodayGroup['myPick']>; groupName: string }) {
   return (
     <Card onPress={() => router.push(`/rec/${pick.recId}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
       <AlbumArt uri={pick.album.artworkUrl} size={72} radius={8} />
       <View style={{ flex: 1, gap: 2 }}>
-        <T v="label">Today's album is your pick</T>
+        <T v="label">Today's {kindNoun(pick.album.kind)} is your pick</T>
         <T v="heading" numberOfLines={1}>
           {pick.album.title}
         </T>
