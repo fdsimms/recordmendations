@@ -11,6 +11,7 @@ import { pushPermission, pushSupported, registerForPush } from '../lib/push';
 import { useMe, useSession } from '../lib/session';
 import { useApi } from '../lib/useApi';
 import { Avatar, Button, Card, Choice, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
+import { useAppearance, type AppearanceChoice } from '../ui/appearance';
 import { space } from '../ui/theme';
 import { JoinWithCode } from './Join';
 import { DROP_HOURS } from './Welcome';
@@ -19,6 +20,7 @@ export function YouScreen() {
   const me = useMe();
   const { updateMe, signOut, forget } = useSession();
   const { data: groups } = useApi<Group[]>('/groups');
+  const appearance = useAppearance();
   const [name, setName] = useState(me.name);
   const [permission, setPermission] = useState<'granted' | 'denied' | 'undetermined'>('undetermined');
   useEffect(() => {
@@ -75,7 +77,7 @@ export function YouScreen() {
           </View>
           <Divider />
           <View style={{ gap: space.sm }}>
-            <T>New albums and episodes arrive at</T>
+            <T>New picks arrive at</T>
             <Choice options={hours.map((h) => ({ value: h, label: hourLabel(h) }))} value={me.dropHour} onChange={(dropHour) => void save({ dropHour })} />
             <T v="small" soft>
               {me.timeZone === deviceZone ? `Your time zone: ${me.timeZone.replace(/_/g, ' ')}.` : `Set to ${me.timeZone.replace(/_/g, ' ')}, but this device is in ${deviceZone.replace(/_/g, ' ')}.`}
@@ -104,6 +106,23 @@ export function YouScreen() {
           ) : null}
           <Toggle label="Remind me when it's my pick" hint="The evening before, if you have nothing lined up for whoever's next." value={me.nudges} onChange={(nudges) => void save({ nudges })} />
           <Toggle label="Email me when one arrives" hint={pushSupported ? undefined : "The web app can't send notifications, so this is how you'll know."} value={me.emailDrops} onChange={(emailDrops) => void save({ emailDrops })} />
+        </Card>
+      </Section>
+
+      <Section title="Appearance">
+        <Card>
+          <Choice<AppearanceChoice>
+            options={[
+              { value: 'system', label: 'Match my device' },
+              { value: 'light', label: 'Light' },
+              { value: 'dark', label: 'Dark' },
+            ]}
+            value={appearance.choice}
+            onChange={appearance.setChoice}
+          />
+          <T v="small" soft>
+            Saved on this device only.
+          </T>
         </Card>
       </Section>
 

@@ -90,7 +90,7 @@ export function RecScreen() {
             {data.ratings ? 'Rate it to see what they said.' : 'Mark it as listened to see what they said.'}
           </T>
           <T v="small" soft>
-            In an album club, everyone gives their own take before seeing the others'.
+            In this group, everyone gives their own take before seeing the others'.
           </T>
         </Card>
       ) : null}

@@ -5,8 +5,9 @@ other, and every morning the next one arrives. It also works for a small group o
 
 - **iPhone app** (Expo, built locally like Franki) and the **same app on the web** at
   [frankiesimms.com/recordmendations](https://frankiesimms.com/recordmendations/).
-- **Any streaming service.** Each person picks Spotify, Apple Music or YouTube Music, and every album
-  opens in theirs, whatever the sender uses. Find an album by searching, or paste a link from Spotify,
+- **Your own streaming service.** Each person picks Spotify, Apple Music or YouTube Music, and albums
+  open in theirs, whatever the sender uses (as a search there when the exact album can't be matched,
+  which is always the case for YouTube Music, and for Spotify without Spotify credentials). Find an album by searching, or paste a link from Spotify,
   Apple Music, YouTube Music, Bandcamp, Tidal or Deezer (a song link finds its album). On iPhone,
   share it straight from the music app: "Recordmendations" in the share sheet finds the album and
   sends it without leaving Spotify.
@@ -21,22 +22,23 @@ other, and every morning the next one arrives. It also works for a small group o
   combination of them (whoever started it chooses). Find an episode by searching for the show and
   picking from its recent episodes, or paste or share a link from Apple Podcasts, Spotify, Overcast
   or Pocket Casts. Everyone picks their own podcast app (Apple Podcasts, Spotify, Overcast, Pocket
-  Casts or YouTube), and most episodes can also play right in the browser, on any device.
+  Casts or YouTube), and most episodes can also play in any web browser.
 - **Videos and mixes.** A group can also share YouTube videos (a Tiny Desk concert, a live set, a
   music documentary) and mixes on SoundCloud, Mixcloud or NTS. These come by link, pasted or shared
-  from the app, and play on their own site, on any device.
-- **Album clubs.** A group can be an album club instead: everyone gets the same album on the same
-  day and talks about it in one thread, and the pick passes from member to member (someone with
-  nothing lined up is skipped). Good for a team or a group of friends. Whoever starts a group picks
-  which kind it is, and how often albums come: every day, weekdays, or once a week on a chosen day.
-  In a club, nobody sees the others' ratings and notes until they've rated it themselves, so the
-  first person to love (or hate) it doesn't sway everyone else.
+  from the app, and play on their own site in any web browser.
+- **Everyone gets the same.** A group can work the other way instead: everyone gets the same pick on
+  the same day and talks about it in one thread, and the pick passes from member to member (someone
+  with nothing lined up is skipped). Good for a team or a group of friends. Whoever starts a group
+  picks which way it works, and how often picks come: every day, weekdays, or once a week on a chosen
+  day. Nobody sees the others' ratings and notes until they've rated it themselves, so the first
+  person to love (or hate) it doesn't sway everyone else.
 - **Ratings are optional.** A group can turn star ratings off and share notes and comments only.
   Ratings already given are kept, just hidden, and come back if it's turned on again.
 - **Listening.** Rate it (1 to 5), write a note (it saves as you type, like the old app), heart your
   favorite tracks, and talk about it in a comment thread with whoever sent it.
 - **Notifications** on iPhone when your album arrives and when someone reviews or comments. The web
   app can email you each album instead.
+- **Light or dark**, or matching the device (the default), chosen under You and kept on that device.
 - **The shelf**: everything you've sent and been sent, by month, with what everyone thought.
 - **Bringing over the old app's history** from an Airtable CSV export (a group of two, "Bring over old
   albums").

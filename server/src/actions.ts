@@ -136,7 +136,7 @@ export function updateGroupSettings(db: DB, user: UserRow, groupId: string, body
   const g = db.prepare('SELECT created_by FROM groups WHERE id = ?').get(groupId) as { created_by: string };
   if (g.created_by !== user.id) throw new HttpError(403, 'Only the person who started the group can change how its albums go out.');
   if ('mode' in body) {
-    if (!GROUP_MODES.includes(body.mode as GroupMode)) throw new HttpError(400, 'Pick "Everyone gets their own" or "Album club".');
+    if (!GROUP_MODES.includes(body.mode as GroupMode)) throw new HttpError(400, 'Pick "Everyone gets their own" or "Everyone gets the same".');
     db.prepare('UPDATE groups SET mode = ? WHERE id = ?').run(String(body.mode), groupId);
   }
   if ('cadence' in body) {
@@ -299,7 +299,7 @@ export function editRec(db: DB, user: UserRow, recId: string, body: { note?: unk
   if ('toUserId' in body) {
     const to = body.toUserId ? String(body.toUserId) : null;
     if (to && (db.prepare('SELECT mode FROM groups WHERE id = ?').get(rec.group_id) as { mode: string }).mode === 'club') {
-      throw new HttpError(400, 'In an album club every pick goes to the whole group.');
+      throw new HttpError(400, 'In this group every pick goes to everyone.');
     }
     if (db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ?').get(recId)) throw new HttpError(409, "This album has already reached someone, so who it's for can't change.");
     if (to === user.id) throw new HttpError(400, 'Pick someone else.');

@@ -47,7 +47,7 @@ export function WelcomeScreen() {
         <T v="label">Where do you listen?</T>
         <Choice options={SERVICES.map((s) => ({ value: s, label: SERVICE_NAMES[s] }))} value={service} onChange={setService} />
         <T v="small" soft>
-          Every album opens here, whatever app the person who picked it uses.
+          Albums open here, whichever app the person who picked them uses. When the exact album can't be found here, it opens a search for it.
         </T>
       </View>
       <View style={{ gap: space.md }}>
