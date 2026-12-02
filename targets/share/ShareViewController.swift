@@ -1,8 +1,7 @@
 import UIKit
 
 // "Recordmendations" in another app's share sheet. An album, song, podcast episode, YouTube video or
-// mix shared from Spotify, Apple Music, Apple Podcasts, YouTube, SoundCloud or anywhere else with a
-// link is found (the server's /albums/resolve, the same call as the app's Send screen) and shown on a
+// mix shared from a service the server reads (shared/links.ts parseMusicLink lists them) is found (the server's /albums/resolve, the same call as the app's Send screen) and shown on a
 // card: its cover, who it's for, a note, and Add to queue. Sending happens right here, as whoever is
 // signed in to the app (SharedSession.swift), so there's no need to open the app. The app's own
 // version of this card is src/screens/Compose.tsx: keep the two saying the same things.
@@ -52,7 +51,7 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
   private func load() async {
     guard let api else { return }
     guard let link = await sharedLink() else {
-      showMessage(title: "There's no link to send", detail: "Share an album, a song or a podcast episode from the app you listen in, and Recordmendations finds it.")
+      showMessage(title: "There's no link to send", detail: "Share an album, song, podcast episode, video or mix from a supported app like Spotify, Apple Music, Apple Podcasts or YouTube, and Recordmendations finds it.")
       return
     }
     do {

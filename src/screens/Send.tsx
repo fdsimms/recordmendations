@@ -1,5 +1,5 @@
 /**
- * Send: find an album or a podcast episode (search the catalog, or paste a link from any app) and line
+ * Send: find an album or a podcast episode (search the catalog, or paste a link from a supported app) and line
  * it up, plus your queue in each group, in the order it will go out. Podcasts go show first: pick a
  * show to see its recent episodes, or pick an episode straight from the results.
  */
@@ -23,7 +23,7 @@ const MODE_SHARE: Record<Mode, ShareKind> = { albums: 'albums', podcasts: 'episo
 const MODE_TITLE: Record<Mode, string> = { albums: 'Send an album', podcasts: 'Send an episode', videos: 'Send a video or mix' };
 const MODE_WORDS: Record<Mode, string> = { albums: 'albums', podcasts: 'podcast episodes', videos: 'videos and mixes' };
 const MODE_PLACEHOLDER: Record<Mode, string> = {
-  albums: 'Search, or paste a link from any app',
+  albums: 'Search, or paste an album link',
   podcasts: 'Search podcasts, or paste an episode link',
   videos: 'Paste a YouTube, SoundCloud, Mixcloud or NTS link',
 };
@@ -151,7 +151,7 @@ export function SendScreen() {
       {searching && !albums && !podcasts ? <Loading /> : null}
       {mode === 'albums' && albums ? (
         albums.length === 0 ? (
-          <T soft>Nothing in the catalog matches “{q.trim()}”. Try the artist's name too, or paste a link from your music app.</T>
+          <T soft>Nothing in the catalog matches “{q.trim()}”. Try the artist's name too, or paste a link from Spotify, Apple Music, YouTube Music, Bandcamp, Tidal or Deezer.</T>
         ) : (
           <View style={{ gap: space.sm }}>
             {albums.map((r) => (
@@ -189,7 +189,7 @@ export function SendScreen() {
       ) : null}
       {mode === 'podcasts' && podcasts && !show ? (
         podcasts.shows.length === 0 && podcasts.episodes.length === 0 ? (
-          <T soft>No podcasts match “{q.trim()}”. Try the show's name, or paste a link to the episode from your podcast app.</T>
+          <T soft>No podcasts match “{q.trim()}”. Try the show's name, or paste a link to the episode from Apple Podcasts, Spotify, Overcast or Pocket Casts.</T>
         ) : (
           <>
             {podcasts.shows.length ? (

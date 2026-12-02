@@ -5,8 +5,9 @@ other, and every morning the next one arrives. It also works for a small group o
 
 - **iPhone app** (Expo, built locally like Franki) and the **same app on the web** at
   [frankiesimms.com/recordmendations](https://frankiesimms.com/recordmendations/).
-- **Any streaming service.** Each person picks Spotify, Apple Music or YouTube Music, and every album
-  opens in theirs, whatever the sender uses. Find an album by searching, or paste a link from Spotify,
+- **Your own streaming service.** Each person picks Spotify, Apple Music or YouTube Music, and albums
+  open in theirs, whatever the sender uses (as a search there when the exact album can't be matched,
+  which is always the case for YouTube Music, and for Spotify without Spotify credentials). Find an album by searching, or paste a link from Spotify,
   Apple Music, YouTube Music, Bandcamp, Tidal or Deezer (a song link finds its album). On iPhone,
   share it straight from the music app: "Recordmendations" in the share sheet finds the album and
   sends it without leaving Spotify.
@@ -21,10 +22,10 @@ other, and every morning the next one arrives. It also works for a small group o
   combination of them (whoever started it chooses). Find an episode by searching for the show and
   picking from its recent episodes, or paste or share a link from Apple Podcasts, Spotify, Overcast
   or Pocket Casts. Everyone picks their own podcast app (Apple Podcasts, Spotify, Overcast, Pocket
-  Casts or YouTube), and most episodes can also play right in the browser, on any device.
+  Casts or YouTube), and most episodes can also play in any web browser.
 - **Videos and mixes.** A group can also share YouTube videos (a Tiny Desk concert, a live set, a
   music documentary) and mixes on SoundCloud, Mixcloud or NTS. These come by link, pasted or shared
-  from the app, and play on their own site, on any device.
+  from the app, and play on their own site in any web browser.
 - **Everyone gets the same.** A group can work the other way instead: everyone gets the same pick on
   the same day and talks about it in one thread, and the pick passes from member to member (someone
   with nothing lined up is skipped). Good for a team or a group of friends. Whoever starts a group

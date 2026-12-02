@@ -176,8 +176,8 @@ const MODE_HINT: Record<GroupMode, string> = {
 };
 const SHARES_LABEL: Record<ShareKind, string> = { albums: 'Albums', episodes: 'Podcast episodes', videos: 'Videos and mixes' };
 const SHARES_HINT: Record<ShareKind, string> = {
-  albums: 'From any music app.',
-  episodes: 'Searched by show, or a link from any podcast app.',
+  albums: 'Searched by name, or a link from Spotify, Apple Music, YouTube Music, Bandcamp, Tidal or Deezer.',
+  episodes: 'Searched by show, or a link from Apple Podcasts, Spotify, Overcast or Pocket Casts.',
   videos: 'Links to YouTube videos, and mixes on SoundCloud, Mixcloud or NTS.',
 };
 const CADENCE_LABEL: Record<Cadence, string> = { daily: 'Every day', weekdays: 'Weekdays', weekly: 'Once a week' };
