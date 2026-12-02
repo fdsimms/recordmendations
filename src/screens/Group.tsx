@@ -3,7 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { CADENCES, hourLabel, WEEKDAY_NAMES, type Cadence } from '../../shared/day';
-import { GROUP_SHARES, type Group, type GroupMode, type GroupShares } from '../../shared/types';
+import { SHARE_KINDS, type Group, type GroupMode, type ShareKind } from '../../shared/types';
 import { del, messageOf, patch, post } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
 import { inviteLink } from '../lib/links';
@@ -174,7 +174,12 @@ const MODE_HINT: Record<GroupMode, string> = {
   each: 'Each person gets their own album, from the others in turn. Good for two people.',
   club: "Everyone gets the same album on the same day, and talks about it in one place. Picks take turns around the group, and nobody sees the others' take until they've given their own.",
 };
-const SHARES_LABEL: Record<GroupShares, string> = { albums: 'Albums', episodes: 'Podcast episodes', both: 'Both' };
+const SHARES_LABEL: Record<ShareKind, string> = { albums: 'Albums', episodes: 'Podcast episodes', videos: 'Videos and mixes' };
+const SHARES_HINT: Record<ShareKind, string> = {
+  albums: 'From any music app.',
+  episodes: 'Searched by show, or a link from any podcast app.',
+  videos: 'Links to YouTube videos, and mixes on SoundCloud, Mixcloud or NTS.',
+};
 const CADENCE_LABEL: Record<Cadence, string> = { daily: 'Every day', weekdays: 'Weekdays', weekly: 'Once a week' };
 const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -195,7 +200,7 @@ function GroupSettings({ g, maker, makerName }: { g: Group; maker: boolean; make
       <Section title="How albums go out">
         <Card>
           <T>
-            {g.mode === 'club' ? 'Album club' : 'Everyone gets their own'}. {often}. {g.shares === 'both' ? 'Albums and podcast episodes' : SHARES_LABEL[g.shares]}.
+            {g.mode === 'club' ? 'Album club' : 'Everyone gets their own'}. {often}. Shares {g.shares.map((k) => SHARES_LABEL[k].toLowerCase()).join(', ')}.
             {g.ratings ? '' : ' No ratings, just notes and comments.'}
           </T>
           <T v="small" soft>
@@ -222,9 +227,24 @@ function GroupSettings({ g, maker, makerName }: { g: Group; maker: boolean; make
           </T>
         </View>
         <Divider />
-        <View style={{ gap: space.sm }}>
+        <View style={{ gap: space.xs }}>
           <T>What it shares</T>
-          <Choice<GroupShares> options={GROUP_SHARES.map((value) => ({ value, label: SHARES_LABEL[value] }))} value={g.shares} onChange={(shares) => void save({ shares })} />
+          {SHARE_KINDS.map((k) => {
+            const on = g.shares.includes(k);
+            return (
+              <Toggle
+                key={k}
+                label={SHARES_LABEL[k]}
+                hint={on && g.shares.length === 1 ? `${SHARES_HINT[k]} A group shares at least one kind.` : SHARES_HINT[k]}
+                value={on}
+                onChange={(next) => {
+                  // The last kind left can't be turned off: a group has to share something.
+                  if (!next && g.shares.length === 1) return;
+                  void save({ shares: next ? SHARE_KINDS.filter((x) => x === k || g.shares.includes(x)) : g.shares.filter((x) => x !== k) });
+                }}
+              />
+            );
+          })}
         </View>
         <Divider />
         <Toggle

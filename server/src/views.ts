@@ -5,6 +5,7 @@
  * - A rec, its reviews and its comments are seen by its sender and by whoever it has reached.
  *   Another member it hasn't reached yet gets "isn't there" (404), so nothing is spoiled.
  */
+import { SHARE_KINDS, type ShareKind } from '../../shared/types.ts';
 import type { Activity, Comment, Delivery, Group, GroupMode, GroupShares, HistoryItem, Me, Person, QueuedRec, RecDetail, Review, TodayView } from '../../shared/types.ts';
 import { albumDayKey, isDropDay, listeningStreak, nextDropDay, type Cadence } from '../../shared/day.ts';
 import { defaultPodcastService, type PodcastService, type Service } from '../../shared/links.ts';
@@ -38,6 +39,16 @@ function person(db: DB, id: string): Person {
   return u ? { id: u.id, name: displayName(u) } : { id, name: 'Someone who left' };
 }
 
+/** A group's stored `shares` ('albums,episodes') as the set it means. Unknown words are dropped; nothing left means albums. */
+export function parseShares(stored: string): GroupShares {
+  const kinds = stored.split(',').filter((k): k is ShareKind => SHARE_KINDS.includes(k as ShareKind));
+  return kinds.length ? kinds : ['albums'];
+}
+
+export function groupShares(db: DB, groupId: string): GroupShares {
+  return parseShares((db.prepare('SELECT shares FROM groups WHERE id = ?').get(groupId) as { shares: string }).shares);
+}
+
 export function members(db: DB, groupId: string): Person[] {
   return (db.prepare('SELECT u.id, u.name, u.email FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? ORDER BY m.joined_at, m.rowid').all(groupId) as {
     id: string;
@@ -53,7 +64,7 @@ export function isMember(db: DB, groupId: string, userId: string) {
 export function groupsFor(db: DB, userId: string): Group[] {
   const rows = db
     .prepare('SELECT g.* FROM groups g JOIN members m ON m.group_id = g.id WHERE m.user_id = ? ORDER BY m.joined_at, m.rowid')
-    .all(userId) as { id: string; name: string; invite_code: string; created_by: string; mode: GroupMode; cadence: Cadence; weekly_day: number; shares: GroupShares; ratings: number }[];
+    .all(userId) as unknown as { id: string; name: string; invite_code: string; created_by: string; mode: GroupMode; cadence: Cadence; weekly_day: number; shares: string; ratings: number }[];
   return rows.map((g) => ({
     id: g.id,
     name: g.name,
@@ -63,7 +74,7 @@ export function groupsFor(db: DB, userId: string): Group[] {
     mode: g.mode,
     cadence: g.cadence,
     weeklyDay: g.weekly_day,
-    shares: g.shares,
+    shares: parseShares(g.shares),
     ratings: !!g.ratings,
   }));
 }

@@ -1,11 +1,11 @@
 import UIKit
 
-// "Recordmendations" in another app's share sheet. An album, song or podcast episode shared from
-// Spotify, Apple Music, Apple Podcasts, Overcast, Bandcamp or anywhere else with a link is found (the
-// server's /albums/resolve, the same call as the app's Send screen) and shown on a card: its cover,
-// who it's for, a note, and Add to queue. Sending happens right here, as whoever is signed in to
-// the app (SharedSession.swift), so there's no need to open the app. The app's own version of this card is src/screens/Compose.tsx:
-// keep the two saying the same things.
+// "Recordmendations" in another app's share sheet. An album, song, podcast episode, YouTube video or
+// mix shared from Spotify, Apple Music, Apple Podcasts, YouTube, SoundCloud or anywhere else with a
+// link is found (the server's /albums/resolve, the same call as the app's Send screen) and shown on a
+// card: its cover, who it's for, a note, and Add to queue. Sending happens right here, as whoever is
+// signed in to the app (SharedSession.swift), so there's no need to open the app. The app's own
+// version of this card is src/screens/Compose.tsx: keep the two saying the same things.
 @MainActor
 class ShareViewController: UIViewController, UITextFieldDelegate {
   private static let noteMax = 280 // REC_NOTE_MAX in shared/types.ts
@@ -69,7 +69,7 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
           showMessage(title: "Start a group first", detail: "Albums go to the people in a group. Open Recordmendations to start one and invite them.")
         } else {
           showMessage(
-            title: a.isEpisode ? "None of your groups take podcast episodes" : "None of your groups take albums",
+            title: "None of your groups take \(a.shareKind == "episodes" ? "podcast episodes" : a.shareKind == "videos" ? "videos and mixes" : "albums")",
             detail: "Whoever started a group can change what it shares on the group's page, under \"What it shares\"."
           )
         }
@@ -129,7 +129,7 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     let who = toId.flatMap { id in others.first { $0.id == id }?.name }
     let club = group?.isClub == true
     let groupName = group?.name ?? "the group"
-    let noun = album.isEpisode ? "episode" : "album"
+    let noun = album.noun
     Task {
       do {
         let sent = try await api.send(groupId: groupId, albumId: album.id, to: toId, note: text)
@@ -310,9 +310,13 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
         }
       }
     }
-    let facts = album.isEpisode
-      ? ["Podcast episode", album.durationMs.map { "\(max(1, $0 / 60_000)) min" }].compactMap { $0 }.joined(separator: " · ")
-      : [album.year.map(String.init), album.trackCount.map { "\($0) songs" }].compactMap { $0 }.joined(separator: " · ")
+    let facts: String
+    switch album.kind {
+    case "episode": facts = ["Podcast episode", album.durationMs.map { "\(max(1, $0 / 60_000)) min" }].compactMap { $0 }.joined(separator: " · ")
+    case "video": facts = "Video"
+    case "mix": facts = "Mix"
+    default: facts = [album.year.map(String.init), album.trackCount.map { "\($0) songs" }].compactMap { $0 }.joined(separator: " · ")
+    }
     let words = UIStackView(arrangedSubviews: [
       highlighted(album.title, style: .headline, color: Self.mint),
       highlighted(album.artist, style: .subheadline, color: Self.pink),

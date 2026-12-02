@@ -25,9 +25,10 @@ export function Record({ size, label }: { size: number; label?: string }) {
 
 /**
  * An album's cover. With `record`, the record slides halfway out of the sleeve when it first appears
- * (today's album, a pick being sent).
+ * (today's album, a pick being sent). `wide` draws a video's 16:9 thumbnail at `size` wide.
  */
-export function AlbumArt({ uri, size, record, radius = 10 }: { uri: string | null; size: number; record?: boolean; radius?: number }) {
+export function AlbumArt({ uri, size, record, radius = 10, wide }: { uri: string | null; size: number; record?: boolean; radius?: number; wide?: boolean }) {
+  const height = wide ? Math.round((size * 9) / 16) : size;
   const c = useColors();
   const slide = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -41,7 +42,7 @@ export function AlbumArt({ uri, size, record, radius = 10 }: { uri: string | nul
     <View
       style={{
         width: size,
-        height: size,
+        height,
         borderRadius: radius,
         overflow: 'hidden',
         backgroundColor: c.fill,
@@ -54,9 +55,9 @@ export function AlbumArt({ uri, size, record, radius = 10 }: { uri: string | nul
       }}
     >
       {src ? (
-        <Image source={{ uri: src }} style={{ width: size, height: size }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />
+        <Image source={{ uri: src }} style={{ width: size, height }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />
       ) : (
-        <Icon name="note" size={size * 0.35} color={c.inkFaint} />
+        <Icon name="note" size={height * 0.35} color={c.inkFaint} />
       )}
     </View>
   );

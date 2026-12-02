@@ -9,7 +9,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { shortDate } from '../../shared/day';
 import { parseMusicLink, type ParsedLink } from '../../shared/links';
-import { QUEUE_MAX, type Album, type AlbumCandidate, type EpisodeCandidate, type Group, type QueuedRec, type ShowCandidate } from '../../shared/types';
+import { QUEUE_MAX, type Album, type AlbumCandidate, type EpisodeCandidate, type Group, type QueuedRec, type ShareKind, type ShowCandidate } from '../../shared/types';
 import { get, messageOf, post, put } from '../lib/api';
 import { invalidate, useApi } from '../lib/useApi';
 import { lengthLabel } from '../ui/Album';
@@ -18,7 +18,15 @@ import { Icon } from '../ui/Icon';
 import { Button, Card, Choice, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { font, space, useColors } from '../ui/theme';
 
-type Mode = 'albums' | 'podcasts';
+type Mode = 'albums' | 'podcasts' | 'videos';
+const MODE_SHARE: Record<Mode, ShareKind> = { albums: 'albums', podcasts: 'episodes', videos: 'videos' };
+const MODE_TITLE: Record<Mode, string> = { albums: 'Send an album', podcasts: 'Send an episode', videos: 'Send a video or mix' };
+const MODE_WORDS: Record<Mode, string> = { albums: 'albums', podcasts: 'podcast episodes', videos: 'videos and mixes' };
+const MODE_PLACEHOLDER: Record<Mode, string> = {
+  albums: 'Search, or paste a link from any app',
+  podcasts: 'Search podcasts, or paste an episode link',
+  videos: 'Paste a YouTube, SoundCloud, Mixcloud or NTS link',
+};
 type PodcastResults = { shows: ShowCandidate[]; episodes: EpisodeCandidate[] };
 
 export function SendScreen() {
@@ -41,7 +49,8 @@ export function SendScreen() {
     setError(null);
     setShow(null);
     const term = q.trim();
-    if (!term || isLink) {
+    // Videos and mixes come by link only: searching YouTube needs a Google key and a daily quota.
+    if (!term || isLink || mode === 'videos') {
       setAlbums(null);
       setPodcasts(null);
       return;
@@ -90,30 +99,31 @@ export function SendScreen() {
     if (text) setQ(text.trim());
   };
 
-  const takesEpisodes = groups?.some((g) => g.shares !== 'albums');
-  const linkIsEpisode = link ? isPodcastLink(link) : false;
+  const takesMode = groups?.some((g) => g.shares.includes(MODE_SHARE[mode]));
+  const findLabel = !link ? '' : link.kind === 'video' ? 'Find this video' : link.kind === 'mix' ? 'Find this mix' : isPodcastLink(link) ? 'Find this episode' : 'Find this album';
 
   return (
     <Screen topInset keyboard>
-      <T v="display">{mode === 'albums' ? 'Send an album' : 'Send an episode'}</T>
+      <T v="display">{MODE_TITLE[mode]}</T>
       <Choice<Mode>
         options={[
           { value: 'albums', label: 'Albums' },
           { value: 'podcasts', label: 'Podcasts' },
+          { value: 'videos', label: 'Videos and mixes' },
         ]}
         value={mode}
         onChange={setMode}
       />
-      {mode === 'podcasts' && groups && !takesEpisodes ? (
+      {groups && groups.length > 0 && !takesMode ? (
         <Card>
-          <T soft>None of your groups take podcast episodes yet. Whoever started a group can turn them on in the group's page, under "What it shares".</T>
+          <T soft>None of your groups take {MODE_WORDS[mode]} yet. Whoever started a group can turn them on in the group's page, under "What it shares".</T>
         </Card>
       ) : null}
       <View style={{ gap: space.sm }}>
         <Field
           value={q}
           onChangeText={setQ}
-          placeholder={mode === 'albums' ? 'Search, or paste a link from any app' : 'Search podcasts, or paste an episode link'}
+          placeholder={MODE_PLACEHOLDER[mode]}
           autoCorrect={false}
           autoCapitalize="none"
           returnKeyType="search"
@@ -131,9 +141,12 @@ export function SendScreen() {
         <Card>
           <T>That's a link to {describeLink(link)}.</T>
           {link.kind === 'show' ? null : (
-            <Button label={linkIsEpisode ? 'Find this episode' : 'Find this album'} onPress={() => void choose({ url: q }, 'link')} busy={opening === 'link'} />
+            <Button label={findLabel} onPress={() => void choose({ url: q }, 'link')} busy={opening === 'link'} />
           )}
         </Card>
+      ) : null}
+      {mode === 'videos' && q.trim() && !link ? (
+        <T soft>Videos and mixes come by link: copy the link where you watched or heard it, and paste it here.</T>
       ) : null}
       {searching && !albums && !podcasts ? <Loading /> : null}
       {mode === 'albums' && albums ? (
@@ -224,6 +237,10 @@ const LINK_PLACES: Record<ParsedLink['service'], string> = {
   applePodcasts: 'Apple Podcasts',
   overcast: 'Overcast',
   pocketCasts: 'Pocket Casts',
+  youtube: 'YouTube',
+  soundcloud: 'SoundCloud',
+  mixcloud: 'Mixcloud',
+  nts: 'NTS',
   bandcamp: 'Bandcamp',
   tidal: 'Tidal',
   deezer: 'Deezer',
@@ -234,6 +251,10 @@ function describeLink(p: ParsedLink) {
   const where = LINK_PLACES[p.service];
   if (p.service === 'other') return 'a web page';
   if (p.kind === 'track') return `a song on ${where} (it'll find the album it's on)`;
+  if (p.kind === 'video') return `a video on ${where}`;
+  if (p.kind === 'mix') return `a mix on ${where}`;
+  if (p.kind === 'show' && (p.service === 'soundcloud' || p.service === 'mixcloud')) return `a whole profile on ${where}. Open the one you mean and paste its link`;
+  if (p.kind === 'show' && p.service === 'nts') return `a whole show on NTS. Open the episode you mean and paste its link`;
   if (p.kind === 'show') return `a whole show on ${where}. Search for the show under Podcasts and pick an episode`;
   if (p.kind === 'episode' || isPodcastLink(p)) return `an episode on ${where}`;
   return `${p.kind === 'album' ? 'an album' : 'something'} on ${where}`;

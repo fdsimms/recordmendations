@@ -17,11 +17,14 @@ other, and every morning the next one arrives. It also works for a small group o
   own time zone. When several people have albums lined up for you, they take turns. An album sent to
   everyone in a group reaches each person on a day of their own. Albums lined up for you stay a
   surprise: you see how many are waiting and from whom, never which ones.
-- **Podcast episodes too.** A group can share albums, podcast episodes, or both (whoever started it
-  chooses). Find an episode by searching for the show and picking from its recent episodes, or paste
-  or share a link from Apple Podcasts, Spotify, Overcast or Pocket Casts. Everyone picks their own
-  podcast app (Apple Podcasts, Spotify, Overcast, Pocket Casts or YouTube), and most episodes can also
-  play right in the browser, on any device.
+- **Podcast episodes too.** A group can share albums, podcast episodes, videos and mixes, or any
+  combination of them (whoever started it chooses). Find an episode by searching for the show and
+  picking from its recent episodes, or paste or share a link from Apple Podcasts, Spotify, Overcast
+  or Pocket Casts. Everyone picks their own podcast app (Apple Podcasts, Spotify, Overcast, Pocket
+  Casts or YouTube), and most episodes can also play right in the browser, on any device.
+- **Videos and mixes.** A group can also share YouTube videos (a Tiny Desk concert, a live set, a
+  music documentary) and mixes on SoundCloud, Mixcloud or NTS. These come by link, pasted or shared
+  from the app, and play on their own site, on any device.
 - **Album clubs.** A group can be an album club instead: everyone gets the same album on the same
   day and talks about it in one thread, and the pick passes from member to member (someone with
   nothing lined up is skipped). Good for a team or a group of friends. Whoever starts a group picks

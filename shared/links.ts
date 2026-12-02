@@ -31,11 +31,26 @@ export function defaultPodcastService(music: Service): PodcastService {
   return music === 'spotify' ? 'spotify' : music === 'youtubeMusic' ? 'youtube' : 'applePodcasts';
 }
 
-export type LinkService = Service | 'applePodcasts' | 'overcast' | 'pocketCasts' | 'bandcamp' | 'tidal' | 'deezer' | 'other';
+export type LinkService =
+  | Service
+  | 'applePodcasts'
+  | 'overcast'
+  | 'pocketCasts'
+  | 'youtube'
+  | 'soundcloud'
+  | 'mixcloud'
+  | 'nts'
+  | 'bandcamp'
+  | 'tidal'
+  | 'deezer'
+  | 'other';
+
+/** Where a video or mix lives, as the app names it ("Watch on YouTube", "Listen on NTS"). */
+export const WEB_SOURCE_NAMES: Partial<Record<LinkService, string>> = { youtube: 'YouTube', soundcloud: 'SoundCloud', mixcloud: 'Mixcloud', nts: 'NTS' };
 
 export interface ParsedLink {
   service: LinkService;
-  kind: 'album' | 'track' | 'episode' | 'show' | 'unknown';
+  kind: 'album' | 'track' | 'episode' | 'show' | 'video' | 'mix' | 'unknown';
   /** The service's own id for the album, track or episode, where the link carries one. */
   id: string | null;
   url: string;
@@ -97,14 +112,39 @@ export function parseMusicLink(text: string): ParsedLink | null {
     const kind = path.includes('/podcast/') && !path.includes('/episode/') ? 'show' : 'episode';
     return { service: 'pocketCasts', kind, id: null, url };
   }
-  if (host === 'music.youtube.com' || host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtu.be') {
+  if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtu.be') {
+    const list = u.searchParams.get('list');
+    if (list && list.startsWith('OLAK5uy_')) return { service: 'youtubeMusic', kind: 'album', id: list, url: `https://music.youtube.com/playlist?list=${list}` };
+    const video =
+      host === 'youtu.be'
+        ? /^\/([A-Za-z0-9_-]{11})/.exec(path)?.[1]
+        : path === '/watch'
+          ? u.searchParams.get('v')
+          : /^\/(?:live|shorts|embed)\/([A-Za-z0-9_-]{11})/.exec(path)?.[1];
+    if (video && /^[A-Za-z0-9_-]{11}$/.test(video)) return { service: 'youtube', kind: 'video', id: video, url: `https://www.youtube.com/watch?v=${video}` };
+    return { service: 'youtubeMusic', kind: 'unknown', id: null, url };
+  }
+  if (host === 'music.youtube.com') {
     const list = u.searchParams.get('list');
     if (list && list.startsWith('OLAK5uy_')) return { service: 'youtubeMusic', kind: 'album', id: list, url: `https://music.youtube.com/playlist?list=${list}` };
     const browse = /^\/browse\/(MPREb_[A-Za-z0-9_-]+)/.exec(path);
     if (browse) return { service: 'youtubeMusic', kind: 'album', id: browse[1], url };
     return { service: 'youtubeMusic', kind: 'unknown', id: null, url };
   }
-
+  if (host === 'soundcloud.com' || host === 'm.soundcloud.com' || host === 'on.soundcloud.com') {
+    const parts = path.split('/').filter(Boolean);
+    // A short on.soundcloud.com link is followed to find out what it is; a profile alone is a whole show.
+    const kind = host === 'on.soundcloud.com' || parts.length >= 2 ? 'mix' : 'show';
+    return { service: 'soundcloud', kind, id: null, url: host === 'm.soundcloud.com' ? url.replace('://m.', '://') : url };
+  }
+  if (host === 'mixcloud.com' || host === 'm.mixcloud.com') {
+    const parts = path.split('/').filter(Boolean);
+    return { service: 'mixcloud', kind: parts.length >= 2 ? 'mix' : 'show', id: null, url: `https://www.mixcloud.com/${parts.join('/')}/` };
+  }
+  if (host === 'nts.live') {
+    if (/^\/shows\/[^/]+\/episodes\/[^/]+/.test(path)) return { service: 'nts', kind: 'mix', id: null, url };
+    return { service: 'nts', kind: path.startsWith('/shows/') ? 'show' : 'unknown', id: null, url };
+  }
   if (host.endsWith('.bandcamp.com')) {
     const kind = path.startsWith('/album/') ? 'album' : path.startsWith('/track/') ? 'track' : 'unknown';
     return { service: 'bandcamp', kind, id: null, url };
@@ -118,6 +158,30 @@ export function parseMusicLink(text: string): ParsedLink | null {
     return m ? { service: 'deezer', kind: m[1] as 'album' | 'track', id: m[2], url } : { service: 'deezer', kind: 'unknown', id: null, url };
   }
   return { service: 'other', kind: 'unknown', id: null, url };
+}
+
+/** A video's or mix's key: the same however its link was written (tracking, trailing slash, case). */
+export function webItemKey(link: ParsedLink): string | null {
+  if (link.kind !== 'video' && link.kind !== 'mix') return null;
+  if (link.service === 'youtube') return link.id ? `youtube:${link.id}` : null;
+  try {
+    return `${link.service}:${new URL(link.url).pathname.replace(/\/+$/, '').toLowerCase()}`;
+  } catch {
+    return null;
+  }
+}
+
+/** "Watch on YouTube", "Listen on NTS": the button for a video or mix. */
+export function webItemAction(kind: 'video' | 'mix', url: string): string {
+  const host = (() => {
+    try {
+      return new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+      return '';
+    }
+  })();
+  const name = host.includes('youtu') ? 'YouTube' : host.includes('soundcloud') ? 'SoundCloud' : host.includes('mixcloud') ? 'Mixcloud' : host.includes('nts.live') ? 'NTS' : null;
+  return `${kind === 'video' ? 'Watch' : 'Listen'} ${name ? `on ${name}` : 'now'}`;
 }
 
 export interface AlbumLinks {

@@ -2,7 +2,7 @@
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
-import type { HistoryItem, Person } from '../../shared/types';
+import type { AlbumKind, HistoryItem, Person } from '../../shared/types';
 import { useMe } from '../lib/session';
 import { useApi } from '../lib/useApi';
 import { AlbumArt } from '../ui/AlbumArt';
@@ -103,7 +103,7 @@ export function ShelfScreen() {
                     {h.album.title}
                   </T>
                   <T v="small" soft numberOfLines={1}>
-                    {h.album.kind === 'episode' ? `Episode · ${h.album.artist}` : h.album.artist}
+                    {h.album.kind === 'album' ? h.album.artist : `${KIND_LABEL[h.album.kind]} · ${h.album.artist}`}
                   </T>
                   <T v="small" numberOfLines={1} color={h.direction === 'sent' ? c.accent : c.inkSoft}>
                     {sub}
@@ -123,14 +123,16 @@ export function ShelfScreen() {
   );
 }
 
-/** "12 albums", "1 episode", or "12 albums and 3 episodes". */
+const KIND_LABEL: Record<AlbumKind, string> = { album: 'Album', episode: 'Episode', video: 'Video', mix: 'Mix' };
+
+/** "12 albums", "1 episode", "12 albums, 3 episodes and 1 video". */
 function sharedCount(items: HistoryItem[]) {
-  const episodes = items.filter((h) => h.album.kind === 'episode').length;
-  const albums = items.length - episodes;
-  const n = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
-  if (!episodes) return n(albums, 'album');
-  if (!albums) return n(episodes, 'episode');
-  return `${n(albums, 'album')} and ${n(episodes, 'episode')}`;
+  const counts = (['album', 'episode', 'video', 'mix'] as AlbumKind[])
+    .map((k) => [k, items.filter((h) => h.album.kind === k).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([k, n]) => `${n} ${n === 1 ? k : k === 'mix' ? 'mixes' : `${k}s`}`);
+  if (counts.length === 0) return '0 albums';
+  return counts.length === 1 ? counts[0] : `${counts.slice(0, -1).join(', ')} and ${counts.at(-1)}`;
 }
 
 function SentRatings({ h }: { h: HistoryItem }) {

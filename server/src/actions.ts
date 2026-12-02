@@ -1,6 +1,6 @@
 /** Every change. Each checks that the person may make it: the app hides buttons, the server decides. */
 import { randomInt } from 'node:crypto';
-import { COMMENT_MAX, GROUP_MEMBERS_MAX, GROUP_MODES, GROUP_NAME_MAX, GROUP_SHARES, groupTakes, NAME_MAX, NOTE_MAX, QUEUE_MAX, REC_NOTE_MAX, type AlbumKind, type GroupMode, type GroupShares } from '../../shared/types.ts';
+import { COMMENT_MAX, GROUP_MEMBERS_MAX, GROUP_MODES, GROUP_NAME_MAX, groupTakes, kindNoun, NAME_MAX, NOTE_MAX, QUEUE_MAX, REC_NOTE_MAX, SHARE_KINDS, type AlbumKind, type GroupMode, type GroupShares, type ShareKind } from '../../shared/types.ts';
 import { CADENCES, isValidTimeZone, shortDate, type Cadence } from '../../shared/day.ts';
 import { PODCAST_SERVICES, SERVICES, type PodcastService } from '../../shared/links.ts';
 import type { UserRow } from './auth.ts';
@@ -9,7 +9,7 @@ import { type DB, iso, newId, tx } from './db.ts';
 import { HttpError, notFound } from './errors.ts';
 import { pushTo } from './push.ts';
 import { getAlbum } from './albums.ts';
-import { canSeeRec, deliveryRow, displayName, isMember, recRow, usesRatings } from './views.ts';
+import { canSeeRec, deliveryRow, displayName, groupShares, isMember, recRow, usesRatings } from './views.ts';
 
 const text = (v: unknown, max: number, what: string) => {
   const s = String(v ?? '').trim();
@@ -148,8 +148,11 @@ export function updateGroupSettings(db: DB, user: UserRow, groupId: string, body
     db.prepare('UPDATE groups SET ratings = ? WHERE id = ?').run(body.ratings ? 1 : 0, groupId);
   }
   if ('shares' in body) {
-    if (!GROUP_SHARES.includes(body.shares as GroupShares)) throw new HttpError(400, 'Pick albums, podcast episodes or both.');
-    db.prepare('UPDATE groups SET shares = ? WHERE id = ?').run(String(body.shares), groupId);
+    const kinds = Array.isArray(body.shares) ? [...new Set(body.shares)] : [];
+    if (!kinds.length || kinds.some((k) => !SHARE_KINDS.includes(k as ShareKind))) {
+      throw new HttpError(400, 'Pick at least one: albums, podcast episodes, or videos and mixes.');
+    }
+    db.prepare('UPDATE groups SET shares = ? WHERE id = ?').run(SHARE_KINDS.filter((k) => kinds.includes(k)).join(','), groupId);
   }
   if ('weeklyDay' in body) {
     const d = Number(body.weeklyDay);
@@ -197,6 +200,13 @@ export function removeMember(db: DB, user: UserRow, groupId: string, memberId: s
 
 // ==== Queue ====
 
+const SHARE_WORDS: Record<ShareKind, string> = { albums: 'albums', episodes: 'podcast episodes', videos: 'videos and mixes' };
+/** "albums", "albums and podcast episodes": what a group takes, in a sentence. */
+export function sharesPhrase(shares: GroupShares): string {
+  const words = shares.map((k) => SHARE_WORDS[k]);
+  return words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+}
+
 /** How many picks someone has lined up in a group that haven't gone out to anyone yet (QUEUE_MAX caps it). */
 export function linedUp(db: DB, userId: string, groupId: string): number {
   return (
@@ -215,10 +225,11 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
   requireMember(db, groupId, user.id);
   const albumId = String(body.albumId ?? '');
   if (!db.prepare('SELECT 1 FROM albums WHERE id = ?').get(albumId)) throw new HttpError(400, "That album couldn't be found. Search for it again.");
-  const g = db.prepare('SELECT name, mode, shares FROM groups WHERE id = ?').get(groupId) as { name: string; mode: string; shares: GroupShares };
+  const g = db.prepare('SELECT name, mode FROM groups WHERE id = ?').get(groupId) as { name: string; mode: string };
   const kind = (db.prepare('SELECT kind FROM albums WHERE id = ?').get(albumId) as { kind: AlbumKind }).kind;
-  if (!groupTakes(g.shares, kind)) {
-    throw new HttpError(409, `${g.name} only shares ${g.shares === 'albums' ? 'albums' : 'podcast episodes'}. Whoever started it can change that on the group's page.`);
+  const shares = groupShares(db, groupId);
+  if (!groupTakes(shares, kind)) {
+    throw new HttpError(409, `${g.name} only shares ${sharesPhrase(shares)}. Whoever started it can change that on the group's page.`);
   }
   const club = g.mode === 'club';
   const lined = linedUp(db, user.id, groupId);
@@ -239,11 +250,11 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
     const had = db
       .prepare('SELECT c.day_key FROM club_days c JOIN recs r ON r.id = c.rec_id WHERE c.group_id = ? AND r.album_id = ? ORDER BY c.day_key LIMIT 1')
       .get(groupId, albumId) as { day_key: string } | undefined;
-    if (had) throw new HttpError(409, `The group already had this ${kind === 'episode' ? 'episode' : 'album'} on ${shortDate(had.day_key)}.`);
+    if (had) throw new HttpError(409, `The group already had this ${kindNoun(kind)} on ${shortDate(had.day_key)}.`);
     const queued = db
       .prepare('SELECT 1 FROM recs r WHERE r.group_id = ? AND r.sender_id = ? AND r.album_id = ? AND r.withdrawn_at IS NULL AND NOT EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = r.id)')
       .get(groupId, user.id, albumId);
-    if (queued) throw new HttpError(409, `This ${kind === 'episode' ? 'episode' : 'album'} is already in your queue for the group.`);
+    if (queued) throw new HttpError(409, `This ${kindNoun(kind)} is already in your queue for the group.`);
   } else if (to) {
     const had = db
       .prepare(
@@ -251,14 +262,14 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
          WHERE d.user_id = ? AND d.group_id = ? AND r.album_id = ?`,
       )
       .get(to, groupId, albumId) as { day_key: string; name: string | null; email: string } | undefined;
-    if (had) throw new HttpError(409, `They already got this ${kind === 'episode' ? 'episode' : 'album'} from ${displayName(had)} on ${shortDate(had.day_key)}.`);
+    if (had) throw new HttpError(409, `They already got this ${kindNoun(kind)} from ${displayName(had)} on ${shortDate(had.day_key)}.`);
     const queued = db
       .prepare('SELECT 1 FROM recs WHERE group_id = ? AND sender_id = ? AND album_id = ? AND withdrawn_at IS NULL AND (to_user_id = ? OR to_user_id IS NULL) AND NOT EXISTS (SELECT 1 FROM deliveries WHERE rec_id = recs.id AND user_id = ?)')
       .get(groupId, user.id, albumId, to, to);
-    if (queued) throw new HttpError(409, `This ${kind === 'episode' ? 'episode' : 'album'} is already in your queue for them.`);
+    if (queued) throw new HttpError(409, `This ${kindNoun(kind)} is already in your queue for them.`);
   } else {
     const queued = db.prepare('SELECT 1 FROM recs WHERE group_id = ? AND sender_id = ? AND album_id = ? AND withdrawn_at IS NULL AND to_user_id IS NULL').get(groupId, user.id, albumId);
-    if (queued) throw new HttpError(409, `You've already sent this ${kind === 'episode' ? 'episode' : 'album'} to everyone in this group.`);
+    if (queued) throw new HttpError(409, `You've already sent this ${kindNoun(kind)} to everyone in this group.`);
   }
   const { max } = db.prepare('SELECT MAX(position) AS max FROM recs WHERE group_id = ? AND sender_id = ?').get(groupId, user.id) as { max: number | null };
   const id = newId();

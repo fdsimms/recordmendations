@@ -120,7 +120,7 @@ function GroupToday({ g, meId, many, dropHour, todayKey, onChange }: { g: TodayG
       )}
       {(g.today || g.myPick) && waitingTotal > 0 ? (
         <T v="small" soft>
-          {waitingTotal} more {club ? (waitingTotal === 1 ? 'pick' : 'picks') : ''} lined up from {from}.
+          {club ? `${waitingTotal} more ${waitingTotal === 1 ? 'pick' : 'picks'}` : `${waitingTotal} more`} lined up from {from}.
         </T>
       ) : null}
     </Section>
@@ -176,7 +176,7 @@ function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => vo
     <Card style={{ padding: space.xl, gap: space.lg }}>
       <Pressable onPress={() => router.push(`/rec/${d.recId}`)} accessibilityRole="button" accessibilityLabel={`${d.album.title} by ${d.album.artist}. Open details.`} style={{ gap: space.lg }}>
         <View style={{ alignItems: 'center' }}>
-          <AlbumArt uri={d.album.artworkUrl} size={210} record={d.album.kind === 'album'} />
+          <AlbumArt uri={d.album.artworkUrl} size={d.album.kind === 'video' ? 300 : 210} wide={d.album.kind === 'video'} record={d.album.kind === 'album'} />
         </View>
         <View style={{ gap: space.sm }}>
           <AlbumTitle album={d.album} big />
@@ -213,9 +213,9 @@ function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => vo
             ? 'Edit your note'
             : d.commentCount
               ? `Notes and ${d.commentCount} ${d.commentCount === 1 ? 'comment' : 'comments'}`
-              : d.album.kind === 'episode'
-                ? 'Write a note'
-                : 'Write a note, pick favorite tracks'
+              : d.album.kind === 'album'
+                ? 'Write a note, pick favorite tracks'
+                : 'Write a note'
         }
         kind="secondary"
         icon={d.unreadComments ? 'chat' : 'edit'}

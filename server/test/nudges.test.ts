@@ -61,7 +61,7 @@ describe('the evening-before reminder', () => {
     const t = setup();
     const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];
     const g = await t.group('Work', [ana, ben, cy]);
-    await t.call('PATCH', `/groups/${g}/settings`, ana.session, { mode: 'club', shares: 'both' });
+    await t.call('PATCH', `/groups/${g}/settings`, ana.session, { mode: 'club', shares: ['albums', 'episodes'] });
     // Ana's pick went out today, so tomorrow it's Ben's turn (he joined before Cy).
     await t.call('POST', '/recs', ana.session, { groupId: g, albumId: await t.album('1000') });
     t.clock.set('2026-12-02T00:05:00Z');

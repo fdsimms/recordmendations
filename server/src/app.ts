@@ -9,7 +9,7 @@ import { albumRow, cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
 import { announce, deliverDue, deliverForRec } from './drops.ts';
 import { importAirtable, readAirtableCsv } from './importer.ts';
 import { layout } from './mail.ts';
-import { parseMusicLink } from '../../shared/links.ts';
+import { parseMusicLink, webItemKey } from '../../shared/links.ts';
 
 type Env = { Variables: { user: UserRow; session: string } };
 
@@ -165,6 +165,7 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
       appleId: appleId ?? (parsed?.service === 'appleMusic' && parsed.kind === 'album' ? parsed.id : null),
       spotifyId: parsed?.service === 'spotify' && (parsed.kind === 'album' || parsed.kind === 'episode') ? parsed.id : null,
       appleEpisodeId: episodeId ?? (parsed?.service === 'applePodcasts' && parsed.kind === 'episode' ? parsed.id : null),
+      externalKey: parsed ? webItemKey(parsed) : null,
     });
     if (cached) return c.json(cached);
     const resolved = await ctx.music.resolve({ appleId, url, episodeId, showId });

@@ -7,7 +7,7 @@
  * Each one is sent once (nudges_sent), however often the timer runs, and can be turned off under You.
  */
 import { addDaysToKey, isDropDay, wallClock, type Cadence } from '../../shared/day.ts';
-import type { GroupShares } from '../../shared/types.ts';
+import type { GroupShares, ShareKind } from '../../shared/types.ts';
 import type { UserRow } from './auth.ts';
 import type { Ctx } from './context.ts';
 import { type DB, iso } from './db.ts';
@@ -15,7 +15,7 @@ import { linedUp } from './actions.ts';
 import { memberOrder } from './drops.ts';
 import { layout } from './mail.ts';
 import { pushTo } from './push.ts';
-import { displayName } from './views.ts';
+import { displayName, parseShares } from './views.ts';
 
 export const NUDGE_HOUR = 19;
 
@@ -29,8 +29,10 @@ export interface Nudge {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
-const noun = (shares: GroupShares) => (shares === 'albums' ? 'album' : shares === 'episodes' ? 'episode' : 'pick');
-const aNoun = (shares: GroupShares) => (shares === 'albums' ? 'an album' : shares === 'episodes' ? 'an episode' : 'a pick');
+// A group that takes one kind names it ("album"); one that takes several says "pick".
+const ONE: Record<ShareKind, [string, string]> = { albums: ['album', 'an album'], episodes: ['episode', 'an episode'], videos: ['pick', 'a pick'] };
+const noun = (shares: GroupShares) => (shares.length === 1 ? ONE[shares[0]][0] : 'pick');
+const aNoun = (shares: GroupShares) => (shares.length === 1 ? ONE[shares[0]][1] : 'a pick');
 
 /** Whose turn an album club's next pick is: whoever picked least recently, then who joined first. */
 export function nextClubTurn(db: DB, groupId: string): string | null {
@@ -53,7 +55,7 @@ export function dueNudges(db: DB, now: Date): Nudge[] {
        FROM users u JOIN members m ON m.user_id = u.id JOIN groups g ON g.id = m.group_id
        WHERE u.nudges = 1`,
     )
-    .all() as unknown as (UserRow & { g_id: string; g_name: string; mode: string; cadence: Cadence; weekly_day: number; shares: GroupShares; member_count: number })[];
+    .all() as unknown as (UserRow & { g_id: string; g_name: string; mode: string; cadence: Cadence; weekly_day: number; shares: string; member_count: number })[];
   const out: Nudge[] = [];
   for (const r of rows) {
     const w = wallClock(now, r.time_zone);
@@ -70,7 +72,7 @@ export function dueNudges(db: DB, now: Date): Nudge[] {
         groupId: r.g_id,
         dayKey: tomorrow,
         title: `Your turn in ${r.g_name} tomorrow`,
-        body: `Line up ${aNoun(r.shares)} tonight, or the turn passes to the next person.`,
+        body: `Line up ${aNoun(parseShares(r.shares))} tonight, or the turn passes to the next person.`,
       });
     } else if (r.member_count === 2) {
       const other = db.prepare('SELECT u.name, u.email FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.user_id != ?').get(r.g_id, r.id) as {
@@ -82,7 +84,7 @@ export function dueNudges(db: DB, now: Date): Nudge[] {
         userId: r.id,
         groupId: r.g_id,
         dayKey: tomorrow,
-        title: `${name}'s ${noun(r.shares)} tomorrow is up to you`,
+        title: `${name}'s ${noun(parseShares(r.shares))} tomorrow is up to you`,
         body: `You have nothing lined up for ${name} yet.`,
       });
     }

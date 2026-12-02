@@ -3,7 +3,7 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 import type { Album, Me } from '../../shared/types';
 import { shortDate } from '../../shared/day';
-import { episodeLinkFor, linkFor, PODCAST_SERVICE_NAMES, PODCAST_SERVICES, SERVICE_NAMES, SERVICES } from '../../shared/links';
+import { episodeLinkFor, linkFor, PODCAST_SERVICE_NAMES, PODCAST_SERVICES, SERVICE_NAMES, SERVICES, webItemAction } from '../../shared/links';
 import { openLink } from '../lib/open';
 import { Icon } from './Icon';
 import { Button, Highlight, Row, T, tap } from './kit';
@@ -18,6 +18,8 @@ export function lengthLabel(ms: number | null): string | null {
 
 export function albumFacts(a: Pick<Album, 'kind' | 'year' | 'genre' | 'trackCount' | 'tracks' | 'released' | 'durationMs'>): string {
   if (a.kind === 'episode') return ['Podcast episode', a.released ? shortDate(a.released) : null, lengthLabel(a.durationMs)].filter(Boolean).join(' · ');
+  if (a.kind === 'video') return 'Video';
+  if (a.kind === 'mix') return 'Mix';
   const minutes = a.tracks.reduce((n, t) => n + (t.ms ?? 0), 0);
   return [a.year, a.genre, a.trackCount ? `${a.trackCount} songs` : null, lengthLabel(minutes)].filter(Boolean).join(' · ');
 }
@@ -41,6 +43,11 @@ export function AlbumTitle({ album, big }: { album: Pick<Album, 'title' | 'artis
  */
 export function OpenButtons({ album, me }: { album: Album; me: Pick<Me, 'service' | 'podcastService'> }) {
   const c = useColors();
+  // A video or mix plays on the page it lives on, the same for everyone, on any device.
+  if ((album.kind === 'video' || album.kind === 'mix') && album.links.other) {
+    const url = album.links.other;
+    return <Button label={webItemAction(album.kind, url)} icon="play" onPress={() => void openLink(url)} />;
+  }
   const episode = album.kind === 'episode';
   const mine = episode ? episodeLinkFor(me.podcastService, album) : linkFor(me.service, album);
   const name = episode ? PODCAST_SERVICE_NAMES[me.podcastService] : SERVICE_NAMES[me.service];

@@ -10,10 +10,15 @@ export interface Track {
 }
 
 /**
- * What gets sent: an album or a podcast episode. They share one shape (and one table) because they
- * travel the same way; for an episode, `artist` is the show's name and `tracks` is empty.
+ * What gets sent: an album, a podcast episode, a video (YouTube) or a mix (SoundCloud, Mixcloud,
+ * NTS). They share one shape (and one table) because they travel the same way. For anything but an
+ * album, `artist` is the show, channel or uploader and `tracks` is empty; a video or mix opens at its
+ * own page (`links.other`).
  */
-export type AlbumKind = 'album' | 'episode';
+export type AlbumKind = 'album' | 'episode' | 'video' | 'mix';
+
+/** "album", "episode", "video", "mix": how the app names one in a sentence. */
+export const kindNoun = (kind: AlbumKind) => kind;
 
 export interface Album {
   id: string;
@@ -110,11 +115,16 @@ export interface Group {
   ratings: boolean;
 }
 
-export type GroupShares = 'albums' | 'episodes' | 'both';
-export const GROUP_SHARES: GroupShares[] = ['albums', 'episodes', 'both'];
+/** The kinds of pick a group can take: videos and mixes go together, as links to watch or hear. */
+export type ShareKind = 'albums' | 'episodes' | 'videos';
+export const SHARE_KINDS: ShareKind[] = ['albums', 'episodes', 'videos'];
+/** What a group takes: at least one kind. */
+export type GroupShares = ShareKind[];
+
+export const shareKindOf = (kind: AlbumKind): ShareKind => (kind === 'album' ? 'albums' : kind === 'episode' ? 'episodes' : 'videos');
 
 /** Whether a group takes this kind of pick. */
-export const groupTakes = (shares: GroupShares, kind: AlbumKind) => shares === 'both' || (kind === 'album' ? shares === 'albums' : shares === 'episodes');
+export const groupTakes = (shares: GroupShares, kind: AlbumKind) => shares.includes(shareKindOf(kind));
 
 export interface Review {
   userId: string;

@@ -53,7 +53,11 @@ export function getAlbum(db: DB, id: string): Album {
 }
 
 /** A stored album that's complete enough to reuse without asking the catalog again. */
-export function cachedAlbum(db: DB, by: { appleId?: string | null; spotifyId?: string | null; appleEpisodeId?: string | null }): Album | null {
+export function cachedAlbum(db: DB, by: { appleId?: string | null; spotifyId?: string | null; appleEpisodeId?: string | null; externalKey?: string | null }): Album | null {
+  if (by.externalKey) {
+    const item = db.prepare('SELECT * FROM albums WHERE external_key = ?').get(by.externalKey) as AlbumRow | undefined;
+    return item ? albumFromRow(item) : null;
+  }
   if (by.appleEpisodeId) {
     const ep = db.prepare('SELECT * FROM albums WHERE apple_episode_id = ?').get(by.appleEpisodeId) as AlbumRow | undefined;
     return ep ? albumFromRow(ep) : null;
@@ -73,6 +77,7 @@ export function cachedAlbum(db: DB, by: { appleId?: string | null; spotifyId?: s
  */
 export function saveAlbum(db: DB, a: ResolvedAlbum, now: Date): string {
   if (a.kind === 'episode') return saveEpisode(db, a, now);
+  if (a.kind === 'video' || a.kind === 'mix') return saveWebItem(db, a, now);
   const existing = (a.appleId ? db.prepare('SELECT * FROM albums WHERE apple_id = ?').get(a.appleId) : undefined) as AlbumRow | undefined;
   const bySpotify = (!existing && a.spotifyId ? db.prepare('SELECT * FROM albums WHERE spotify_id = ?').get(a.spotifyId) : undefined) as AlbumRow | undefined;
   const row = existing ?? bySpotify;
@@ -148,5 +153,17 @@ function saveEpisode(db: DB, a: ResolvedAlbum, now: Date): string {
     iso(now),
     iso(now),
   );
+  return id;
+}
+
+/** Stores a video or mix once per page it lives on (`external_key`); the same link again reuses it. */
+function saveWebItem(db: DB, a: ResolvedAlbum, now: Date): string {
+  const row = (a.externalKey ? db.prepare('SELECT id FROM albums WHERE external_key = ?').get(a.externalKey) : undefined) as { id: string } | undefined;
+  if (row) return row.id;
+  const id = newId();
+  db.prepare(
+    `INSERT INTO albums (id, kind, title, artist, artwork_url, external_key, links, tracks, enriched_at, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)`,
+  ).run(id, a.kind, a.title, a.artist, a.artworkUrl, a.externalKey ?? null, JSON.stringify(dropEmpty(a.links)), iso(now), iso(now));
   return id;
 }
