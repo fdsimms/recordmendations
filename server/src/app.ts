@@ -7,7 +7,6 @@ import * as act from './actions.ts';
 import * as views from './views.ts';
 import { albumRow, cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
 import { announce, deliverDue, deliverForRec } from './drops.ts';
-import { importAirtable, readAirtableCsv } from './importer.ts';
 import { layout } from './mail.ts';
 import { parseMusicLink, webItemKey } from '../../shared/links.ts';
 
@@ -122,6 +121,11 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     act.removeMember(db, c.get('user'), c.req.param('id'), c.req.param('userId'));
     return c.json({ ok: true });
   });
+  app.put('/groups/:id/admins/:userId', async (c) => {
+    const user = c.get('user');
+    act.setAdmin(db, user, c.req.param('id'), c.req.param('userId'), (await body(c)).admin);
+    return c.json(views.groupsFor(db, user.id).find((g) => g.id === c.req.param('id')));
+  });
   app.put('/groups/:id/queue', async (c) => {
     act.reorderQueue(db, c.get('user'), c.req.param('id'), (await body(c)).order);
     return c.json({ ok: true });
@@ -135,16 +139,6 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     if (fresh) await announce(ctx, [fresh], user.id);
     return c.json({ groupId });
   });
-  app.post('/groups/:id/import/preview', async (c) => {
-    if (!views.isMember(db, c.req.param('id'), c.get('user').id)) throw new HttpError(404, "That group isn't there anymore.");
-    const { rows, people, skipped } = readAirtableCsv(String((await body(c)).csv ?? ''));
-    return c.json({ count: rows.length, people, skipped });
-  });
-  app.post('/groups/:id/import', async (c) => {
-    const b = await body(c);
-    return c.json(importAirtable(db, c.get('user'), c.req.param('id'), String(b.csv ?? ''), (b.people ?? {}) as Record<string, string>, ctx.now()));
-  });
-
   // ==== Albums ====
 
   app.get('/albums/search', async (c) => c.json(await ctx.music.search(c.req.query('q') ?? '')));

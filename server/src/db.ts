@@ -170,6 +170,12 @@ const MIGRATIONS = [
   -- What a group shares is now a set, stored as a list ('albums,episodes'): 'both' becomes both.
   UPDATE groups SET shares = 'albums,episodes' WHERE shares = 'both';
   `,
+  `
+  -- A group's admins change how it works, rename it, make new invite links, remove people and
+  -- make others admins. Whoever started each group so far is its first.
+  ALTER TABLE members ADD COLUMN admin INTEGER NOT NULL DEFAULT 0;
+  UPDATE members SET admin = 1 WHERE user_id = (SELECT created_by FROM groups WHERE groups.id = members.group_id);
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {

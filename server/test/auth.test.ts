@@ -50,7 +50,7 @@ describe('signing in', () => {
     const g = await t.group('Us', [a, b]);
     expect((await t.call('DELETE', '/me', a.session)).status).toBe(200);
     const groups = (await t.call('GET', '/groups', b.session)).body;
-    expect(groups[0]).toMatchObject({ id: g, createdBy: b.id });
+    expect(groups[0]).toMatchObject({ id: g, admins: [b.id] });
     expect((await t.call('GET', '/me', a.session)).status).toBe(401);
   });
 });

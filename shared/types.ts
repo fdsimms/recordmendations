@@ -103,7 +103,6 @@ export interface Group {
   id: string;
   name: string;
   inviteCode: string;
-  createdBy: string;
   members: Person[];
   mode: GroupMode;
   cadence: Cadence;
@@ -113,6 +112,8 @@ export interface Group {
   shares: GroupShares;
   /** False when the group doesn't use star ratings: notes and comments only. */
   ratings: boolean;
+  /** Member ids of its admins, who change how it works, rename it, make invite links and remove people. Never empty. */
+  admins: string[];
 }
 
 /** The kinds of pick a group can take: videos and mixes go together, as links to watch or hear. */

@@ -1,5 +1,6 @@
 /**
- * Bringing over the old Recordmendations history: a CSV exported from its Airtable table ("Table 1"),
+ * Bringing over the old Recordmendations history, once, by hand (server/scripts/import-airtable.ts,
+ * README.md "Bringing over the old app"): a CSV exported from its Airtable table ("Table 1"),
  * with the columns the old app wrote: Title, Artist, Genre, Recommendee, Spotify link, Spotify ID,
  * Release Date, Recommend Date (M/D/YYYY), Listened?, Review. Each row becomes an album sent by the
  * other person to the Recommendee on its Recommend Date. Importing the same file again adds nothing.
@@ -8,7 +9,6 @@
 import type { Ctx } from './context.ts';
 import { type DB, iso, newId, tx } from './db.ts';
 import { HttpError } from './errors.ts';
-import type { UserRow } from './auth.ts';
 import { isMember } from './views.ts';
 import { matchScore, parseMusicLink } from '../../shared/links.ts';
 
@@ -116,8 +116,7 @@ export function readAirtableCsv(text: string): { rows: ImportPlanRow[]; people: 
  * Imports the file into a group of two: the Recommendee named in each row gets it, from the other
  * person. `people` maps each name in the file to a member of the group.
  */
-export function importAirtable(db: DB, user: UserRow, groupId: string, csv: string, people: Record<string, string>, now: Date) {
-  if (!isMember(db, groupId, user.id)) throw new HttpError(404, "That group isn't there anymore.");
+export function importAirtable(db: DB, groupId: string, csv: string, people: Record<string, string>, now: Date) {
   const { rows, people: names, skipped } = readAirtableCsv(csv);
   const ids = new Map<string, string>();
   for (const n of names) {

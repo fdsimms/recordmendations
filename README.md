@@ -40,8 +40,9 @@ other, and every morning the next one arrives. It also works for a small group o
   app can email you each album instead.
 - **Light or dark**, or matching the device (the default), chosen under You and kept on that device.
 - **The shelf**: everything you've sent and been sent, by month, with what everyone thought.
-- **Bringing over the old app's history** from an Airtable CSV export (a group of two, "Bring over old
-  albums").
+- **Admins.** Whoever starts a group is its admin, and can make others admins too. Admins change how
+  the group works, rename it, make new invite links and remove people; everyone can share the link and
+  leave. A group always has one: when the last admin leaves, whoever joined next takes over.
 
 ## How it's built
 
@@ -94,6 +95,17 @@ Once:
 
 ## Bringing over the old app
 
-In Airtable, open the old table, use the view menu's "Download CSV", then in the web app open the
-group of two, "Bring over old albums", and pick the file. You'll be asked which person each name in
-the file is. Importing the same file again adds nothing new. Artwork fills in over a few minutes.
+A one-off for Frankie and Brittany's history from the Airtable version, so it's a script rather than a
+feature. Both of you sign in to the new app once and put yourselves in a group (say "Us"). Then:
+
+1. In Airtable, open the old table and use the view menu's "Download CSV".
+2. Copy it onto the server: `fly ssh sftp shell`, then `put ~/Downloads/Table\ 1-Grid\ view.csv /data/old.csv`.
+3. Check it, then run it:
+
+   ```bash
+   fly ssh console -C 'node server/scripts/import-airtable.ts /data/old.csv --db /data/recordmendations.db --group "Us" --person "Frankie=you@example.com" --person "Brittany=her@example.com" --dry-run'
+   fly ssh console -C 'node server/scripts/import-airtable.ts /data/old.csv --db /data/recordmendations.db --group "Us" --person "Frankie=you@example.com" --person "Brittany=her@example.com"'
+   ```
+
+`--person` says whose email each name in the file's Recommendee column is. Running it again adds
+nothing new. Artwork fills in over the next few minutes.

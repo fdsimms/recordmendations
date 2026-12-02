@@ -106,11 +106,11 @@ describe('album club', () => {
     expect((await t.call('GET', '/queue', ben.session)).body.map((q: { album: { title: string } }) => q.album.title)).toEqual(['Kind of Blue']);
   });
 
-  it('lets only whoever started the group change how it works', async () => {
+  it("lets only the group's admins change how it works", async () => {
     const { t, g, ben } = await club();
     const res = await t.call('PATCH', `/groups/${g}/settings`, ben.session, { mode: 'each' });
     expect(res.status).toBe(403);
-    expect(res.body.error).toBe('Only the person who started the group can change how its albums go out.');
+    expect(res.body.error).toBe("Only the group's admins can change how its picks go out.");
   });
 });
 

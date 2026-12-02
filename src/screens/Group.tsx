@@ -1,10 +1,14 @@
-/** A group: its people, the invite link, its name, bringing over old albums, and leaving. */
+/**
+ * A group: its people and who its admins are, the invite link, how it works, its name, and leaving.
+ * Admins (`Group.admins`) can do everything; everyone else can share the link and leave. The server
+ * decides (actions.ts requireAdmin); this only hides what someone can't do.
+ */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { CADENCES, hourLabel, WEEKDAY_NAMES, type Cadence } from '../../shared/day';
 import { SHARE_KINDS, type Group, type GroupMode, type ShareKind } from '../../shared/types';
-import { del, messageOf, patch, post } from '../lib/api';
+import { del, messageOf, patch, post, put } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
 import { inviteLink } from '../lib/links';
 import { shareLink } from '../lib/share';
@@ -27,7 +31,16 @@ export function GroupScreen() {
   if (!g) return <Screen><T>You're not in this group anymore.</T></Screen>;
 
   const link = inviteLink(g.inviteCode);
-  const maker = g.createdBy === me.id;
+  const admin = g.admins.includes(me.id);
+  const adminNames = names(g.members.filter((m) => g.admins.includes(m.id)).map((m) => (m.id === me.id ? 'you' : m.name)));
+  const setAdmin = async (memberId: string, value: boolean) => {
+    try {
+      await put(`/groups/${g.id}/admins/${memberId}`, { admin: value });
+      invalidate();
+    } catch (e) {
+      notify("Couldn't change who's an admin", messageOf(e));
+    }
+  };
   return (
     <Screen keyboard>
       <Stack.Screen options={{ title: g.name }} />
@@ -43,20 +56,22 @@ export function GroupScreen() {
               icon="share"
               small
               onPress={async () => {
-                const r = await shareLink(link, `Join me on Recordmendations: we each pick an album a day for the other.`);
+                const r = await shareLink(link, `Join ${g.name} on Recordmendations, where we pick music for each other.`);
                 setShared(r === 'copied' ? 'Copied. Paste it into a text or email.' : null);
               }}
             />
-            <Button
-              label="New link"
-              kind="ghost"
-              small
-              onPress={async () => {
-                if (!(await confirm('Make a new link?', "The old link stops working. People already in the group stay.", 'Make a new link'))) return;
-                await post(`/groups/${g.id}/invite`);
-                invalidate();
-              }}
-            />
+            {admin ? (
+              <Button
+                label="New link"
+                kind="ghost"
+                small
+                onPress={async () => {
+                  if (!(await confirm('Make a new link?', "The old link stops working. People already in the group stay.", 'Make a new link'))) return;
+                  await post(`/groups/${g.id}/invite`);
+                  invalidate();
+                }}
+              />
+            ) : null}
           </Row>
           {shared ? <T v="small" color={c.accent}>{shared}</T> : null}
         </Card>
@@ -64,17 +79,20 @@ export function GroupScreen() {
 
       <Section title={`${g.members.length} ${g.members.length === 1 ? 'person' : 'people'}`}>
         <Card style={{ gap: space.md }}>
-          {g.members.map((m, i) => (
-            <View key={m.id} style={{ gap: space.md }}>
+          {g.members.map((m, i) => {
+            const isAdmin = g.admins.includes(m.id);
+            const onlyAdmin = isAdmin && g.admins.length === 1;
+            return (
+            <View key={m.id} style={{ gap: space.sm }}>
               {i > 0 ? <Divider /> : null}
               <Row>
                 <Avatar name={m.name} size={32} />
                 <T style={{ flex: 1 }}>
                   {m.name}
                   {m.id === me.id ? ' (you)' : ''}
-                  {m.id === g.createdBy ? ' · started it' : ''}
+                  {isAdmin ? ' · admin' : ''}
                 </T>
-                {maker && m.id !== me.id ? (
+                {admin && m.id !== me.id ? (
                   <IconButton
                     icon="close"
                     size={18}
@@ -92,13 +110,32 @@ export function GroupScreen() {
                   />
                 ) : null}
               </Row>
+              {admin && !onlyAdmin ? (
+                <Row style={{ paddingLeft: 32 + space.md }}>
+                  <Button
+                    small
+                    kind="ghost"
+                    style={{ paddingHorizontal: 0, paddingVertical: 2 }}
+                    label={isAdmin ? (m.id === me.id ? 'Stop being an admin' : 'Remove as admin') : 'Make admin'}
+                    onPress={async () => {
+                      if (!isAdmin && !(await confirm(`Make ${m.name} an admin?`, `They'll be able to change how ${g.name} works, rename it, make new invite links, remove people and choose admins.`, 'Make admin'))) return;
+                      await setAdmin(m.id, !isAdmin);
+                    }}
+                  />
+                </Row>
+              ) : null}
             </View>
-          ))}
+            );
+          })}
         </Card>
+        <T v="small" soft>
+          {admin ? (g.admins.length === 1 ? "You're the admin." : `The admins are ${adminNames}.`) : `${adminNames.charAt(0).toUpperCase()}${adminNames.slice(1)} ${g.admins.length === 1 ? 'is the admin' : 'are the admins'}: they can change how the group works, rename it and invite with a new link.`}
+        </T>
       </Section>
 
-      <GroupSettings g={g} maker={maker} makerName={g.members.find((m) => m.id === g.createdBy)?.name ?? 'whoever started it'} />
+      <GroupSettings g={g} admin={admin} adminNames={adminNames} />
 
+      {admin ? (
       <Section title="Name">
         <Field
           value={name ?? g.name}
@@ -116,14 +153,6 @@ export function GroupScreen() {
           }}
         />
       </Section>
-
-      {g.members.length === 2 ? (
-        <Section title="From the old app">
-          <Card>
-            <T soft>Bring over the albums you two shared in the old Recordmendations, from a CSV exported from Airtable.</T>
-            <Button label="Bring over old albums" kind="secondary" small onPress={() => router.push(`/import/${g.id}`)} style={{ alignSelf: 'flex-start' }} />
-          </Card>
-        </Section>
       ) : null}
 
       <Button
@@ -131,7 +160,12 @@ export function GroupScreen() {
         kind="danger"
         onPress={async () => {
           const alone = g.members.length === 1;
-          if (!(await confirm(`Leave ${g.name}?`, alone ? "You're the only one in it, so the group and its albums are deleted." : "You stop getting albums from it, and your queue there won't go out. What you already got stays.", 'Leave'))) return;
+          // The server makes whoever joined next an admin when the last one leaves (keepAnAdmin).
+          const next = admin && g.admins.length === 1 ? g.members.find((m) => m.id !== me.id) : undefined;
+          const message = alone
+            ? "You're the only one in it, so the group and its albums are deleted."
+            : `You stop getting picks from it, and your queue there won't go out. What you already got stays.${next ? ` ${next.name} becomes the admin.` : ''}`;
+          if (!(await confirm(`Leave ${g.name}?`, message, 'Leave'))) return;
           try {
             await del(`/groups/${g.id}/members/${me.id}`);
             invalidate();
@@ -183,8 +217,8 @@ const SHARES_HINT: Record<ShareKind, string> = {
 const CADENCE_LABEL: Record<Cadence, string> = { daily: 'Every day', weekdays: 'Weekdays', weekly: 'Once a week' };
 const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** How the group's albums go out and how often. Only whoever started the group can change it. */
-function GroupSettings({ g, maker, makerName }: { g: Group; maker: boolean; makerName: string }) {
+/** How the group's picks go out and how often. Only its admins can change it. */
+function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adminNames: string }) {
   const me = useMe();
   const save = async (changes: Partial<Pick<Group, 'mode' | 'cadence' | 'weeklyDay' | 'shares' | 'ratings'>>) => {
     try {
@@ -195,7 +229,7 @@ function GroupSettings({ g, maker, makerName }: { g: Group; maker: boolean; make
     }
   };
   const often = g.cadence === 'weekly' ? `Once a week, on ${WEEKDAY_NAMES[g.weeklyDay]}s` : CADENCE_LABEL[g.cadence];
-  if (!maker) {
+  if (!admin) {
     return (
       <Section title="How picks go out">
         <Card>
@@ -204,7 +238,7 @@ function GroupSettings({ g, maker, makerName }: { g: Group; maker: boolean; make
             {g.ratings ? '' : ' No ratings, just notes and comments.'}
           </T>
           <T v="small" soft>
-            {MODE_HINT[g.mode]} Only {makerName} can change this.
+            {MODE_HINT[g.mode]} Only {adminNames} can change this.
           </T>
         </Card>
       </Section>
@@ -267,4 +301,9 @@ function GroupSettings({ g, maker, makerName }: { g: Group; maker: boolean; make
       </Card>
     </Section>
   );
+}
+
+/** "Ana", "Ana and Ben", "Ana, Ben and Cy". */
+function names(list: string[]): string {
+  return list.length <= 2 ? list.join(' and ') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
 }
