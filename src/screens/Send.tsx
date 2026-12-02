@@ -9,7 +9,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { shortDate } from '../../shared/day';
 import { parseMusicLink, type ParsedLink } from '../../shared/links';
-import type { Album, AlbumCandidate, EpisodeCandidate, Group, QueuedRec, ShowCandidate } from '../../shared/types';
+import { QUEUE_MAX, type Album, type AlbumCandidate, type EpisodeCandidate, type Group, type QueuedRec, type ShowCandidate } from '../../shared/types';
 import { get, messageOf, post, put } from '../lib/api';
 import { invalidate, useApi } from '../lib/useApi';
 import { lengthLabel } from '../ui/Album';
@@ -212,6 +212,9 @@ export function SendScreen() {
   );
 }
 
+/** Picks lined up in a group that haven't gone out to anyone yet: what QUEUE_MAX limits (linedUp on the server). */
+export const linedUpIn = (queue: QueuedRec[], groupId: string) => queue.filter((r) => r.groupId === groupId && r.deliveredTo.length === 0).length;
+
 const isPodcastLink = (p: ParsedLink) => p.kind === 'episode' || p.kind === 'show' || p.service === 'applePodcasts' || p.service === 'overcast' || p.service === 'pocketCasts';
 
 const LINK_PLACES: Record<ParsedLink['service'], string> = {
@@ -294,7 +297,15 @@ function Queue() {
         .map((g) => {
           const list = queue.filter((r) => r.groupId === g.id);
           return (
-            <Section key={g.id} title={g.mode === 'club' ? `Your picks for ${g.name}` : groups.length > 1 ? `Your queue in ${g.name}` : 'Your queue'}>
+            <Section
+              key={g.id}
+              title={g.mode === 'club' ? `Your picks for ${g.name}` : groups.length > 1 ? `Your queue in ${g.name}` : 'Your queue'}
+              action={
+                <T v="small" soft>
+                  {linedUpIn(queue, g.id)} of {QUEUE_MAX} lined up
+                </T>
+              }
+            >
               <Card style={{ gap: space.md }}>
                 {list.map((r, i) => (
                   <QueueRow key={r.id} r={r} club={g.mode === 'club'} first={i === 0} last={i === list.length - 1} onMove={(by) => void move(g.id, r.id, by)} />

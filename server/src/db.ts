@@ -151,6 +151,18 @@ const MIGRATIONS = [
   -- kept, just not shown, so turning ratings back on brings them back.
   ALTER TABLE groups ADD COLUMN ratings INTEGER NOT NULL DEFAULT 1;
   `,
+  `
+  -- 0 when someone doesn't want the evening-before reminder that their pick is due (nudges.ts).
+  ALTER TABLE users ADD COLUMN nudges INTEGER NOT NULL DEFAULT 1;
+  -- One reminder per person, group and album day it's for, however often the timer runs.
+  CREATE TABLE nudges_sent (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    day_key TEXT NOT NULL,
+    sent_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, group_id, day_key)
+  );
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {

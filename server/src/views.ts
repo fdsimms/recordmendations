@@ -28,6 +28,7 @@ export function meView(u: UserRow): Me {
     pushDrops: !!u.push_drops,
     pushActivity: !!u.push_activity,
     emailDrops: !!u.email_drops,
+    nudges: !!u.nudges,
     needsSetup: !u.name,
   };
 }

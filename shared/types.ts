@@ -81,6 +81,8 @@ export interface Me extends Person {
   pushDrops: boolean;
   pushActivity: boolean;
   emailDrops: boolean;
+  /** The evening-before reminder when it's their pick and nothing's lined up. */
+  nudges: boolean;
   /** True until they've picked a name: the app shows the welcome screen first. */
   needsSetup: boolean;
 }
@@ -245,6 +247,13 @@ export interface HistoryItem {
   ratings: { who: Person; rating: number | null; listened: boolean }[];
   commentCount: number;
 }
+
+/**
+ * The most picks someone can have lined up in a group at once (not yet gone out to anyone). Two:
+ * one for tomorrow and one in reserve for a busy week, but never so many that the picking stops
+ * being a choice made for that person, that week.
+ */
+export const QUEUE_MAX = 2;
 
 export const NOTE_MAX = 1000;
 export const REC_NOTE_MAX = 280;

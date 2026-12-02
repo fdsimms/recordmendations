@@ -4,6 +4,7 @@ import type { Ctx } from './context.ts';
 import { openDb } from './db.ts';
 import { announce, deliverAllDue } from './drops.ts';
 import { enrichAlbums } from './importer.ts';
+import { sendNudges } from './nudges.ts';
 import { LogMailer, ResendMailer } from './mail.ts';
 import { CatalogMusic, SpotifyApi } from './music.ts';
 import { ExpoPusher, LogPusher } from './push.ts';
@@ -25,8 +26,8 @@ const ctx: Ctx = {
   now: () => new Date(),
 };
 
-// The minute job: today's drops for everyone whose drop hour has come, then a few imported albums'
-// artwork. Fly suspends the machine when nobody's using it, and a suspended machine runs no timers,
+// The minute job: today's drops for everyone whose drop hour has come, the evening reminders that a
+// pick is due (nudges.ts), then a few imported albums' artwork. Fly suspends the machine when nobody's using it, and a suspended machine runs no timers,
 // so every request also runs the job if it's due, and a scheduled workflow wakes it each hour.
 let lastTick = 0;
 let ticking = false;
@@ -36,6 +37,7 @@ async function tick() {
   lastTick = Date.now();
   try {
     await announce(ctx, deliverAllDue(db, ctx.now()));
+    await sendNudges(ctx, ctx.now());
     await enrichAlbums(ctx);
   } catch (e) {
     console.error('tick failed', e);

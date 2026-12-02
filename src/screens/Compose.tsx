@@ -6,7 +6,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { groupTakes, REC_NOTE_MAX, type Album, type Group } from '../../shared/types';
+import { groupTakes, QUEUE_MAX, REC_NOTE_MAX, type Album, type Group, type QueuedRec } from '../../shared/types';
+import { linedUpIn } from './Send';
 import { messageOf, post } from '../lib/api';
 import { notify } from '../lib/confirm';
 import { useMe } from '../lib/session';
@@ -20,6 +21,7 @@ export function ComposeScreen() {
   const me = useMe();
   const { albumId, groupId: preferred } = useLocalSearchParams<{ albumId: string; groupId?: string }>();
   const { data: allGroups } = useApi<Group[]>('/groups');
+  const { data: queue } = useApi<QueuedRec[]>('/queue');
   const { data: a, error: albumError } = useApi<Album>(`/albums/${albumId}`);
   const [groupId, setGroupId] = useState<string | null>(null);
   const [to, setTo] = useState<string | null>(null);
@@ -37,6 +39,8 @@ export function ComposeScreen() {
   const group = groups?.find((g) => g.id === groupId) ?? null;
   const others = group?.members.filter((m) => m.id !== me.id) ?? [];
   const club = group?.mode === 'club';
+  // Two lined up at most (QUEUE_MAX): said here, before they've written a note for nothing.
+  const full = !!group && !!queue && linedUpIn(queue, group.id) >= QUEUE_MAX;
   // In a pair there's one person to send to; in a bigger group, everyone by default.
   useEffect(() => {
     setTo(others.length === 1 ? others[0].id : null);
@@ -123,8 +127,13 @@ export function ComposeScreen() {
         maxLength={REC_NOTE_MAX}
         hint={`${note.length}/${REC_NOTE_MAX}`}
       />
+      {full ? (
+        <T soft>
+          You already have {QUEUE_MAX} lined up for {others.length === 1 && !club ? others[0].name : group?.name}. Add another once one of them goes out.
+        </T>
+      ) : null}
       {error ? <ErrorNote message={error} /> : null}
-      <Button label={club ? 'Add to my picks' : 'Add to queue'} icon="send" onPress={() => void send()} busy={busy} disabled={!a || !group} />
+      <Button label={club ? 'Add to my picks' : 'Add to queue'} icon="send" onPress={() => void send()} busy={busy} disabled={!a || !group || full} />
     </Screen>
   );
 }

@@ -1,6 +1,6 @@
 /** Every change. Each checks that the person may make it: the app hides buttons, the server decides. */
 import { randomInt } from 'node:crypto';
-import { COMMENT_MAX, GROUP_MEMBERS_MAX, GROUP_MODES, GROUP_NAME_MAX, GROUP_SHARES, groupTakes, NAME_MAX, NOTE_MAX, REC_NOTE_MAX, type AlbumKind, type GroupMode, type GroupShares } from '../../shared/types.ts';
+import { COMMENT_MAX, GROUP_MEMBERS_MAX, GROUP_MODES, GROUP_NAME_MAX, GROUP_SHARES, groupTakes, NAME_MAX, NOTE_MAX, QUEUE_MAX, REC_NOTE_MAX, type AlbumKind, type GroupMode, type GroupShares } from '../../shared/types.ts';
 import { CADENCES, isValidTimeZone, shortDate, type Cadence } from '../../shared/day.ts';
 import { PODCAST_SERVICES, SERVICES, type PodcastService } from '../../shared/links.ts';
 import type { UserRow } from './auth.ts';
@@ -57,6 +57,7 @@ export function updateMe(db: DB, user: UserRow, body: Record<string, unknown>) {
     ['pushDrops', 'push_drops'],
     ['pushActivity', 'push_activity'],
     ['emailDrops', 'email_drops'],
+    ['nudges', 'nudges'],
   ] as const) {
     if (key in body) {
       sets.push(`${col} = ?`);
@@ -196,6 +197,19 @@ export function removeMember(db: DB, user: UserRow, groupId: string, memberId: s
 
 // ==== Queue ====
 
+/** How many picks someone has lined up in a group that haven't gone out to anyone yet (QUEUE_MAX caps it). */
+export function linedUp(db: DB, userId: string, groupId: string): number {
+  return (
+    db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM recs r WHERE r.group_id = ? AND r.sender_id = ? AND r.withdrawn_at IS NULL
+           AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.rec_id = r.id)
+           AND NOT EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = r.id)`,
+      )
+      .get(groupId, userId) as { n: number }
+  ).n;
+}
+
 export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId?: unknown; toUserId?: unknown; note?: unknown }, now: Date): string {
   const groupId = String(body.groupId ?? '');
   requireMember(db, groupId, user.id);
@@ -207,6 +221,15 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
     throw new HttpError(409, `${g.name} only shares ${g.shares === 'albums' ? 'albums' : 'podcast episodes'}. Whoever started it can change that on the group's page.`);
   }
   const club = g.mode === 'club';
+  const lined = linedUp(db, user.id, groupId);
+  if (lined >= QUEUE_MAX) {
+    const others = db.prepare('SELECT u.name, u.email FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.user_id != ?').all(groupId, user.id) as {
+      name: string | null;
+      email: string;
+    }[];
+    const forWhom = others.length === 1 && !club ? displayName(others[0]) : g.name;
+    throw new HttpError(409, `You already have ${lined} lined up for ${forWhom}. Add another once one of them goes out.`);
+  }
   // In an album club every pick goes to the whole group.
   const to = body.toUserId && !club ? String(body.toUserId) : null;
   if (to === user.id) throw new HttpError(400, "Pick someone else: albums you send go to the others in the group.");
