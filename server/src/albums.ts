@@ -1,5 +1,5 @@
 /** Albums as stored: one row per album, shared by every rec of it, whoever sent it. */
-import type { Album, Track } from '../../shared/types.ts';
+import type { Album, AlbumKind, Track } from '../../shared/types.ts';
 import type { AlbumLinks } from '../../shared/links.ts';
 import { type DB, iso, newId } from './db.ts';
 import type { ResolvedAlbum } from './music.ts';
@@ -17,13 +17,24 @@ export interface AlbumRow {
   links: string;
   tracks: string;
   enriched_at: string | null;
+  kind: AlbumKind;
+  apple_episode_id: string | null;
+  show_id: string | null;
+  released: string | null;
+  duration_ms: number | null;
+  description: string | null;
 }
 
 export function albumFromRow(r: AlbumRow): Album {
   return {
     id: r.id,
+    kind: r.kind ?? 'album',
     title: r.title,
     artist: r.artist,
+    released: r.released,
+    durationMs: r.duration_ms,
+    description: r.description,
+    showId: r.show_id,
     year: r.year,
     genre: r.genre,
     artworkUrl: r.artwork_url,
@@ -42,13 +53,17 @@ export function getAlbum(db: DB, id: string): Album {
 }
 
 /** A stored album that's complete enough to reuse without asking the catalog again. */
-export function cachedAlbum(db: DB, by: { appleId?: string | null; spotifyId?: string | null }): Album | null {
+export function cachedAlbum(db: DB, by: { appleId?: string | null; spotifyId?: string | null; appleEpisodeId?: string | null }): Album | null {
+  if (by.appleEpisodeId) {
+    const ep = db.prepare('SELECT * FROM albums WHERE apple_episode_id = ?').get(by.appleEpisodeId) as AlbumRow | undefined;
+    return ep ? albumFromRow(ep) : null;
+  }
   const row = by.appleId
     ? (db.prepare('SELECT * FROM albums WHERE apple_id = ?').get(by.appleId) as AlbumRow | undefined)
     : by.spotifyId
       ? (db.prepare('SELECT * FROM albums WHERE spotify_id = ?').get(by.spotifyId) as AlbumRow | undefined)
       : undefined;
-  if (!row || row.tracks === '[]') return null;
+  if (!row || (row.kind === 'album' && row.tracks === '[]')) return null;
   return albumFromRow(row);
 }
 
@@ -57,6 +72,7 @@ export function cachedAlbum(db: DB, by: { appleId?: string | null; spotifyId?: s
  * album: links are added, missing details filled in, nothing already known is thrown away.
  */
 export function saveAlbum(db: DB, a: ResolvedAlbum, now: Date): string {
+  if (a.kind === 'episode') return saveEpisode(db, a, now);
   const existing = (a.appleId ? db.prepare('SELECT * FROM albums WHERE apple_id = ?').get(a.appleId) : undefined) as AlbumRow | undefined;
   const bySpotify = (!existing && a.spotifyId ? db.prepare('SELECT * FROM albums WHERE spotify_id = ?').get(a.spotifyId) : undefined) as AlbumRow | undefined;
   const row = existing ?? bySpotify;
@@ -94,4 +110,43 @@ export function saveAlbum(db: DB, a: ResolvedAlbum, now: Date): string {
 
 function dropEmpty(links: AlbumLinks): AlbumLinks {
   return Object.fromEntries(Object.entries(links).filter(([, v]) => !!v)) as AlbumLinks;
+}
+
+/** Stores an episode, or adds links to the one already there (same Apple episode, or same Spotify episode). */
+function saveEpisode(db: DB, a: ResolvedAlbum, now: Date): string {
+  const row = ((a.appleEpisodeId ? db.prepare('SELECT * FROM albums WHERE apple_episode_id = ?').get(a.appleEpisodeId) : undefined) ??
+    (a.spotifyId ? db.prepare('SELECT * FROM albums WHERE spotify_id = ?').get(a.spotifyId) : undefined)) as AlbumRow | undefined;
+  if (row) {
+    const links = { ...dropEmpty(JSON.parse(row.links)), ...dropEmpty(a.links) };
+    const spotifyFree = a.spotifyId && !row.spotify_id && !db.prepare('SELECT 1 FROM albums WHERE spotify_id = ?').get(a.spotifyId);
+    db.prepare('UPDATE albums SET links = ?, spotify_id = COALESCE(spotify_id, ?), artwork_url = COALESCE(artwork_url, ?) WHERE id = ?').run(
+      JSON.stringify(links),
+      spotifyFree ? a.spotifyId : null,
+      a.artworkUrl,
+      row.id,
+    );
+    return row.id;
+  }
+  const id = newId();
+  db.prepare(
+    `INSERT INTO albums (id, kind, title, artist, year, genre, artwork_url, spotify_id, apple_episode_id, show_id, released, duration_ms, description, links, tracks, enriched_at, created_at)
+     VALUES (?, 'episode', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)`,
+  ).run(
+    id,
+    a.title,
+    a.artist,
+    a.year,
+    a.genre,
+    a.artworkUrl,
+    a.spotifyId,
+    a.appleEpisodeId ?? null,
+    a.showId ?? null,
+    a.released ?? null,
+    a.durationMs ?? null,
+    a.description ?? null,
+    JSON.stringify(dropEmpty(a.links)),
+    iso(now),
+    iso(now),
+  );
+  return id;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { artworkAt, extractUrl, linkFor, matchScore, normalizeTitle, parseMusicLink } from '../../shared/links.ts';
+import { artworkAt, defaultPodcastService, episodeLinkFor, extractUrl, linkFor, matchScore, normalizeTitle, parseMusicLink } from '../../shared/links.ts';
 
 describe('parseMusicLink', () => {
   it('reads Spotify album and track links, with or without a locale or tracking', () => {
@@ -53,5 +53,38 @@ describe('matching', () => {
 
   it('resizes Apple artwork', () => {
     expect(artworkAt('https://is1-ssl.mzstatic.com/image/thumb/a/b/634904032463.png/100x100bb.jpg', 600)).toBe('https://is1-ssl.mzstatic.com/image/thumb/a/b/634904032463.png/600x600bb.jpg');
+  });
+});
+
+describe('podcast links', () => {
+  it('reads Apple Podcasts episode and show links', () => {
+    expect(parseMusicLink('https://podcasts.apple.com/us/podcast/bliss/id152249110?i=1000804397805')).toMatchObject({
+      service: 'applePodcasts', kind: 'episode', id: '1000804397805', showId: '152249110',
+    });
+    expect(parseMusicLink('https://podcasts.apple.com/us/podcast/radiolab/id152249110')).toMatchObject({ kind: 'show', showId: '152249110' });
+  });
+
+  it('reads Spotify, Overcast and Pocket Casts episode links', () => {
+    expect(parseMusicLink('https://open.spotify.com/episode/4rOoJ6Egrf8K2IrywzwOMk?si=1')).toMatchObject({ service: 'spotify', kind: 'episode', id: '4rOoJ6Egrf8K2IrywzwOMk' });
+    expect(parseMusicLink('https://open.spotify.com/show/2mTUnDkuKUkhiueKcVWoP0')).toMatchObject({ kind: 'show' });
+    expect(parseMusicLink('https://overcast.fm/+AbCdEfG')).toMatchObject({ service: 'overcast', kind: 'episode' });
+    expect(parseMusicLink('https://pca.st/episode/0a1b2c3d')).toMatchObject({ service: 'pocketCasts', kind: 'episode' });
+  });
+
+  it('opens an episode in each podcast app as well as that app allows', () => {
+    const ep = { title: 'Bliss', artist: 'Radiolab', showId: '152249110', links: { applePodcasts: 'https://podcasts.apple.com/us/podcast/bliss/id152249110?i=1000804397805', audio: 'https://audio.example/bliss.mp3' } };
+    expect(episodeLinkFor('applePodcasts', ep)).toMatchObject({ exact: true, url: ep.links.applePodcasts });
+    expect(episodeLinkFor('spotify', ep)).toMatchObject({ exact: false, url: 'https://open.spotify.com/search/Radiolab%20Bliss/episodes' });
+    expect(episodeLinkFor('overcast', ep)).toMatchObject({ showOnly: true, url: 'https://overcast.fm/itunes152249110' });
+    expect(episodeLinkFor('pocketCasts', ep)).toMatchObject({ showOnly: true, url: 'https://pca.st/itunes/152249110' });
+    expect(episodeLinkFor('youtube', ep).url).toBe('https://www.youtube.com/results?search_query=Radiolab%20Bliss');
+    // Not in the Apple catalog: Overcast falls back to the audio file.
+    expect(episodeLinkFor('overcast', { ...ep, showId: null }).url).toBe('https://audio.example/bliss.mp3');
+  });
+
+  it('picks a podcast app to match the music service', () => {
+    expect(defaultPodcastService('spotify')).toBe('spotify');
+    expect(defaultPodcastService('appleMusic')).toBe('applePodcasts');
+    expect(defaultPodcastService('youtubeMusic')).toBe('youtube');
   });
 });

@@ -1,0 +1,150 @@
+{
+ "resultCount": 4,
+ "results": [
+  {
+   "wrapperType": "track",
+   "kind": "podcast",
+   "artistId": 127981066,
+   "collectionId": 152249110,
+   "trackId": 152249110,
+   "artistName": "WNYC Studios",
+   "collectionName": "Radiolab",
+   "trackName": "Radiolab",
+   "collectionCensoredName": "Radiolab",
+   "trackCensoredName": "Radiolab",
+   "artistViewUrl": "https://podcasts.apple.com/us/artist/wnyc/127981066?uo=4",
+   "collectionViewUrl": "https://podcasts.apple.com/us/podcast/radiolab/id152249110?uo=4",
+   "feedUrl": "https://feeds.simplecast.com/EmVW7VGp",
+   "trackViewUrl": "https://podcasts.apple.com/us/podcast/radiolab/id152249110?uo=4",
+   "artworkUrl30": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/2b/b2/4d/2bb24d28-f3bb-916f-6bf3-9e125ba5219b/mza_4476298389845914795.jpg/30x30bb.jpg",
+   "artworkUrl60": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/2b/b2/4d/2bb24d28-f3bb-916f-6bf3-9e125ba5219b/mza_4476298389845914795.jpg/60x60bb.jpg",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/2b/b2/4d/2bb24d28-f3bb-916f-6bf3-9e125ba5219b/mza_4476298389845914795.jpg/100x100bb.jpg",
+   "collectionPrice": 0.0,
+   "trackPrice": 0.0,
+   "collectionHdPrice": 0,
+   "releaseDate": "2026-11-27T15:00:00Z",
+   "collectionExplicitness": "notExplicit",
+   "trackExplicitness": "cleaned",
+   "trackCount": 877,
+   "trackTimeMillis": 3071,
+   "country": "USA",
+   "currency": "USD",
+   "primaryGenreName": "Natural Sciences",
+   "contentAdvisoryRating": "Clean",
+   "artworkUrl600": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/2b/b2/4d/2bb24d28-f3bb-916f-6bf3-9e125ba5219b/mza_4476298389845914795.jpg/600x600bb.jpg",
+   "genreIds": [
+    "1534",
+    "26",
+    "1533",
+    "1324",
+    "1543"
+   ],
+   "genres": [
+    "Natural Sciences",
+    "Podcasts",
+    "Science",
+    "Society & Culture",
+    "Documentary"
+   ]
+  },
+  {
+   "episodeUrl": "https://pscrb.fm/rss/p/mgln.ai/e/14/prfx.byspotify.com/e/dts.podtrac.com/pts/redirect.mp3/waaa.wnyc.org/758af4c0-a2c3-47ec-a2d8-05f41bfbde51/episodes/8211c956-d831-4e75-9b14-0a12d27c7bf5/audio/128/default.mp3?aid=rss_feed&awCollectionId=758af4c0-a2c3-47ec-a2d8-05f41bfbde51&awEpisodeId=8211c956-d831-4e75-9b14-0a12d27c7bf5&feed=EmVW7VGp",
+   "contentAdvisoryRating": "Clean",
+   "trackViewUrl": "https://podcasts.apple.com/us/podcast/bliss/id152249110?i=1000804397805&uo=4",
+   "artworkUrl60": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/d8/0a/ac/d80aacca-ecda-e543-2124-96d0051a3925/mza_6653343281020645773.jpeg/60x60bb.jpg",
+   "closedCaptioning": "none",
+   "collectionId": 152249110,
+   "collectionName": "Radiolab",
+   "artworkUrl600": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/d8/0a/ac/d80aacca-ecda-e543-2124-96d0051a3925/mza_6653343281020645773.jpeg/600x600bb.jpg",
+   "previewUrl": "https://pscrb.fm/rss/p/mgln.ai/e/14/prfx.byspotify.com/e/dts.podtrac.com/pts/redirect.mp3/waaa.wnyc.org/758af4c0-a2c3-47ec-a2d8-05f41bfbde51/episodes/8211c956-d831-4e75-9b14-0a12d27c7bf5/audio/128/default.mp3?aid=rss_feed&awCollectionId=758af4c0-a2c3-47ec-a2d8-05f41bfbde51&awEpisodeId=8211c956-d831-4e75-9b14-0a12d27c7bf5&feed=EmVW7VGp",
+   "artistIds": [],
+   "episodeGuid": "3ae0084a-230e-445a-8f13-7318a508d21a",
+   "genres": [
+    {
+     "name": "Natural Sciences",
+     "id": "1534"
+    }
+   ],
+   "collectionViewUrl": "https://itunes.apple.com/us/podcast/radiolab/id152249110?mt=2&uo=4",
+   "trackTimeMillis": 3071000,
+   "releaseDate": "2026-11-27T15:00:00Z",
+   "shortDescription": "",
+   "feedUrl": "https://feeds.simplecast.com/EmVW7VGp",
+   "kind": "podcast-episode",
+   "wrapperType": "podcastEpisode",
+   "description": "In this deep cut from 2012, we are searching for platonic ideals longing for completion, engaged in epic quests for holy grails in science, linguistics, and world peace. And along the way, we\u2019ll meet the dreamers and measure just how impossible their dreams are.\u00a0\nFirst: a perfect moment. On day 86 o",
+   "country": "USA",
+   "episodeFileExtension": "mp3",
+   "artworkUrl160": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/d8/0a/ac/d80aacca-ecda-e543-2124-96d0051a3925/mza_6653343281020645773.jpeg/160x160bb.jpg",
+   "episodeContentType": "audio",
+   "trackId": 1000804397805,
+   "trackName": "Bliss"
+  },
+  {
+   "episodeUrl": "https://pscrb.fm/rss/p/mgln.ai/e/14/prfx.byspotify.com/e/dts.podtrac.com/pts/redirect.mp3/waaa.wnyc.org/758af4c0-a2c3-47ec-a2d8-05f41bfbde51/episodes/6d428554-0d66-49f8-89e4-014b9bf1a3e4/audio/128/default.mp3?aid=rss_feed&awCollectionId=758af4c0-a2c3-47ec-a2d8-05f41bfbde51&awEpisodeId=6d428554-0d66-49f8-89e4-014b9bf1a3e4&feed=EmVW7VGp",
+   "contentAdvisoryRating": "Explicit",
+   "trackViewUrl": "https://podcasts.apple.com/us/podcast/terminal-delirium/id152249110?i=1000803141802&uo=4",
+   "artworkUrl60": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/80/ed/64/80ed6455-a27d-6529-ef56-dfc49c9110b3/mza_11075531239162295127.jpeg/60x60bb.jpg",
+   "closedCaptioning": "none",
+   "collectionId": 152249110,
+   "collectionName": "Radiolab",
+   "artworkUrl600": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/80/ed/64/80ed6455-a27d-6529-ef56-dfc49c9110b3/mza_11075531239162295127.jpeg/600x600bb.jpg",
+   "previewUrl": "https://pscrb.fm/rss/p/mgln.ai/e/14/prfx.byspotify.com/e/dts.podtrac.com/pts/redirect.mp3/waaa.wnyc.org/758af4c0-a2c3-47ec-a2d8-05f41bfbde51/episodes/6d428554-0d66-49f8-89e4-014b9bf1a3e4/audio/128/default.mp3?aid=rss_feed&awCollectionId=758af4c0-a2c3-47ec-a2d8-05f41bfbde51&awEpisodeId=6d428554-0d66-49f8-89e4-014b9bf1a3e4&feed=EmVW7VGp",
+   "artistIds": [],
+   "episodeGuid": "8fb9af31-f60a-45fd-97cc-b2cf046d4f46",
+   "genres": [
+    {
+     "name": "Natural Sciences",
+     "id": "1534"
+    }
+   ],
+   "collectionViewUrl": "https://itunes.apple.com/us/podcast/radiolab/id152249110?mt=2&uo=4",
+   "trackTimeMillis": 2325000,
+   "releaseDate": "2026-11-20T15:00:00Z",
+   "shortDescription": "",
+   "feedUrl": "https://feeds.simplecast.com/EmVW7VGp",
+   "kind": "podcast-episode",
+   "wrapperType": "podcastEpisode",
+   "description": "When producer Alan Goffinski's dad called him and said he only had a few months left to live, Alan rushed home to spend one last Christmas with him. What happened when he got there shocked him, completely upended what he thinks about how people die, and sent him on a reporting journey into the depth",
+   "country": "USA",
+   "episodeFileExtension": "mp3",
+   "artworkUrl160": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/80/ed/64/80ed6455-a27d-6529-ef56-dfc49c9110b3/mza_11075531239162295127.jpeg/160x160bb.jpg",
+   "episodeContentType": "audio",
+   "trackId": 1000803141802,
+   "trackName": "Terminal Delirium"
+  },
+  {
+   "episodeUrl": "https://pscrb.fm/rss/p/mgln.ai/e/14/prfx.byspotify.com/e/dts.podtrac.com/pts/redirect.mp3/waaa.wnyc.org/758af4c0-a2c3-47ec-a2d8-05f41bfbde51/episodes/e7ef9075-6858-4597-9cbf-e2cce4bb4248/audio/128/default.mp3?aid=rss_feed&awCollectionId=758af4c0-a2c3-47ec-a2d8-05f41bfbde51&awEpisodeId=e7ef9075-6858-4597-9cbf-e2cce4bb4248&feed=EmVW7VGp",
+   "contentAdvisoryRating": "Clean",
+   "trackViewUrl": "https://podcasts.apple.com/us/podcast/there-and-back-again/id152249110?i=1000801741169&uo=4",
+   "artworkUrl60": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/03/e8/2b/03e82b55-89e0-589e-f855-37175f317dae/mza_9877928508764398406.jpeg/60x60bb.jpg",
+   "closedCaptioning": "none",
+   "collectionId": 152249110,
+   "collectionName": "Radiolab",
+   "artworkUrl600": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/03/e8/2b/03e82b55-89e0-589e-f855-37175f317dae/mza_9877928508764398406.jpeg/600x600bb.jpg",
+   "previewUrl": "https://pscrb.fm/rss/p/mgln.ai/e/14/prfx.byspotify.com/e/dts.podtrac.com/pts/redirect.mp3/waaa.wnyc.org/758af4c0-a2c3-47ec-a2d8-05f41bfbde51/episodes/e7ef9075-6858-4597-9cbf-e2cce4bb4248/audio/128/default.mp3?aid=rss_feed&awCollectionId=758af4c0-a2c3-47ec-a2d8-05f41bfbde51&awEpisodeId=e7ef9075-6858-4597-9cbf-e2cce4bb4248&feed=EmVW7VGp",
+   "artistIds": [],
+   "episodeGuid": "f64faeba-80b2-4af4-8ec9-ae4c468320a7",
+   "genres": [
+    {
+     "name": "Natural Sciences",
+     "id": "1534"
+    }
+   ],
+   "collectionViewUrl": "https://itunes.apple.com/us/podcast/radiolab/id152249110?mt=2&uo=4",
+   "trackTimeMillis": 2729000,
+   "releaseDate": "2026-11-13T15:00:00Z",
+   "shortDescription": "",
+   "feedUrl": "https://feeds.simplecast.com/EmVW7VGp",
+   "kind": "podcast-episode",
+   "wrapperType": "podcastEpisode",
+   "description": "Today we revisit an episode first aired in 2019. In it we ask a question: When an animal disappears in the winter, where does it go? Oddly enough, this question completely stumped European scientists for thousands of years. And even today, the more we learn about the comings and goings of the animal",
+   "country": "USA",
+   "episodeFileExtension": "mp3",
+   "artworkUrl160": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/03/e8/2b/03e82b55-89e0-589e-f855-37175f317dae/mza_9877928508764398406.jpeg/160x160bb.jpg",
+   "episodeContentType": "audio",
+   "trackId": 1000801741169,
+   "trackName": "There and Back Again"
+  }
+ ]
+}

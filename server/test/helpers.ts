@@ -11,6 +11,7 @@ export class FakeMusic implements Music {
   albums: ResolvedAlbum[] = ['In Rainbows|Radiohead', 'Blue|Joni Mitchell', 'Kind of Blue|Miles Davis', 'Discovery|Daft Punk', 'Rumours|Fleetwood Mac'].map((s, i) => {
     const [title, artist] = s.split('|');
     return {
+      kind: 'album' as const,
       title,
       artist,
       year: 1970 + i,
@@ -26,12 +27,46 @@ export class FakeMusic implements Music {
       ],
     };
   });
+  /** One show with two episodes. */
+  episodes: ResolvedAlbum[] = ['Colors', 'Bliss'].map((title, i) => ({
+    kind: 'episode' as const,
+    title,
+    artist: 'Radiolab',
+    year: 2026,
+    genre: null,
+    artworkUrl: `https://img.example/ep${i}.jpg`,
+    trackCount: null,
+    appleId: null,
+    appleEpisodeId: String(5000 + i),
+    showId: '152249110',
+    released: `2026-11-${20 + i}`,
+    durationMs: 3_000_000,
+    description: 'An episode.',
+    spotifyId: null,
+    links: { applePodcasts: `https://podcasts.apple.com/us/podcast/x/id152249110?i=${5000 + i}`, audio: `https://audio.example/${i}.mp3` },
+    tracks: [],
+  }));
+  async searchPodcasts(q: string) {
+    const eps = this.episodes.filter((e) => `${e.artist} ${e.title}`.toLowerCase().includes(q.toLowerCase()));
+    return {
+      shows: q.toLowerCase().includes('radiolab') ? [{ showId: '152249110', title: 'Radiolab', artist: 'WNYC Studios', artworkUrl: null, episodeCount: 2 }] : [],
+      episodes: eps.map((e) => ({ episodeId: e.appleEpisodeId!, showId: e.showId!, title: e.title, show: e.artist, released: e.released!, durationMs: e.durationMs!, artworkUrl: e.artworkUrl })),
+    };
+  }
+  async showEpisodes(showId: string) {
+    return (await this.searchPodcasts('radiolab')).episodes.filter((e) => e.showId === showId);
+  }
   async search(q: string): Promise<AlbumCandidate[]> {
     return this.albums
       .filter((a) => `${a.artist} ${a.title}`.toLowerCase().includes(q.toLowerCase()))
       .map((a) => ({ appleId: a.appleId, title: a.title, artist: a.artist, year: a.year, artworkUrl: a.artworkUrl, trackCount: a.trackCount, genre: a.genre }));
   }
-  async resolve(input: { appleId?: string; url?: string }) {
+  async resolve(input: { appleId?: string; url?: string; episodeId?: string }) {
+    if (input.episodeId) {
+      const ep = this.episodes.find((e) => e.appleEpisodeId === input.episodeId);
+      if (!ep) throw new Error('not found');
+      return ep;
+    }
     const a = this.albums.find((x) => x.appleId === input.appleId || (input.url && input.url.endsWith(x.appleId!)));
     if (!a) throw new Error('not found');
     return a;
@@ -83,6 +118,10 @@ export function setup() {
   async function album(appleId: string) {
     return (await call('POST', '/albums/resolve', (await anySession()), { appleId })).body.id as string;
   }
+  /** A stored episode's id, from FakeMusic's episodes (5000 is Colors, 5001 Bliss). */
+  async function episode(episodeId: string) {
+    return (await call('POST', '/albums/resolve', (await anySession()), { episodeId, showId: '152249110' })).body.id as string;
+  }
   let helperSession: string | null = null;
   async function anySession() {
     helperSession ??= (await person('Helper')).session;
@@ -96,5 +135,5 @@ export function setup() {
     return g.id as string;
   }
 
-  return { db, clock, mailer, pusher, music, ctx, app, call, person, album, group };
+  return { db, clock, mailer, pusher, music, ctx, app, call, person, album, episode, group };
 }

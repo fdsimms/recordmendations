@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { hourLabel } from '../../shared/day';
-import { SERVICE_NAMES, SERVICES } from '../../shared/links';
+import { PODCAST_SERVICE_NAMES, PODCAST_SERVICES, SERVICE_NAMES, SERVICES } from '../../shared/links';
 import type { Group, Me } from '../../shared/types';
 import { del, messageOf } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
@@ -67,7 +67,15 @@ export function YouScreen() {
           </View>
           <Divider />
           <View style={{ gap: space.sm }}>
-            <T>Your album arrives at</T>
+            <T>Open podcasts in</T>
+            <Choice options={PODCAST_SERVICES.map((s) => ({ value: s, label: PODCAST_SERVICE_NAMES[s] }))} value={me.podcastService} onChange={(podcastService) => void save({ podcastService })} />
+            <T v="small" soft>
+              Overcast and Pocket Casts open the episode's show, where it's at the top of the list. Most episodes can also play right in your browser.
+            </T>
+          </View>
+          <Divider />
+          <View style={{ gap: space.sm }}>
+            <T>New albums and episodes arrive at</T>
             <Choice options={hours.map((h) => ({ value: h, label: hourLabel(h) }))} value={me.dropHour} onChange={(dropHour) => void save({ dropHour })} />
             <T v="small" soft>
               {me.timeZone === deviceZone ? `Your time zone: ${me.timeZone.replace(/_/g, ' ')}.` : `Set to ${me.timeZone.replace(/_/g, ' ')}, but this device is in ${deviceZone.replace(/_/g, ' ')}.`}
@@ -94,7 +102,7 @@ export function YouScreen() {
               </View>
             )
           ) : null}
-          <Toggle label="Email me each album" hint={pushSupported ? undefined : "The web app can't send notifications, so this is how you'll know."} value={me.emailDrops} onChange={(emailDrops) => void save({ emailDrops })} />
+          <Toggle label="Email me when one arrives" hint={pushSupported ? undefined : "The web app can't send notifications, so this is how you'll know."} value={me.emailDrops} onChange={(emailDrops) => void save({ emailDrops })} />
         </Card>
       </Section>
 

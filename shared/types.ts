@@ -1,5 +1,5 @@
 /** The shapes the API sends and the app reads. The server builds them in server/src/views.ts. */
-import type { AlbumLinks, Service } from './links.ts';
+import type { AlbumLinks, PodcastService, Service } from './links.ts';
 import type { Cadence } from './day.ts';
 
 export interface Track {
@@ -9,16 +9,51 @@ export interface Track {
   ms: number | null;
 }
 
+/**
+ * What gets sent: an album or a podcast episode. They share one shape (and one table) because they
+ * travel the same way; for an episode, `artist` is the show's name and `tracks` is empty.
+ */
+export type AlbumKind = 'album' | 'episode';
+
 export interface Album {
   id: string;
+  kind: AlbumKind;
   title: string;
   artist: string;
+  /** An episode's release day (YYYY-MM-DD). */
+  released: string | null;
+  /** An episode's length. */
+  durationMs: number | null;
+  /** An episode's show notes, as plain text. */
+  description: string | null;
+  /** An episode's show in the Apple catalog, which Overcast and Pocket Casts can open. */
+  showId: string | null;
   year: number | null;
   genre: string | null;
   artworkUrl: string | null;
   trackCount: number | null;
   links: AlbumLinks;
   tracks: Track[];
+}
+
+/** A podcast show in search results: picking one lists its recent episodes. */
+export interface ShowCandidate {
+  showId: string;
+  title: string;
+  artist: string;
+  artworkUrl: string | null;
+  episodeCount: number | null;
+}
+
+/** A podcast episode in search results or a show's list, before anyone has sent it. */
+export interface EpisodeCandidate {
+  episodeId: string;
+  showId: string;
+  title: string;
+  show: string;
+  released: string | null;
+  durationMs: number | null;
+  artworkUrl: string | null;
 }
 
 /** A search result or a resolved link, before anyone has sent it. */
@@ -40,6 +75,7 @@ export interface Person {
 export interface Me extends Person {
   email: string;
   service: Service;
+  podcastService: PodcastService;
   timeZone: string;
   dropHour: number;
   pushDrops: boolean;
@@ -66,7 +102,15 @@ export interface Group {
   cadence: Cadence;
   /** For a weekly group: 0 for Sunday to 6 for Saturday. */
   weeklyDay: number;
+  /** What the group sends each other. */
+  shares: GroupShares;
 }
+
+export type GroupShares = 'albums' | 'episodes' | 'both';
+export const GROUP_SHARES: GroupShares[] = ['albums', 'episodes', 'both'];
+
+/** Whether a group takes this kind of pick. */
+export const groupTakes = (shares: GroupShares, kind: AlbumKind) => shares === 'both' || (kind === 'album' ? shares === 'albums' : shares === 'episodes');
 
 export interface Review {
   userId: string;
@@ -108,7 +152,7 @@ export interface Delivery {
 }
 
 export interface TodayGroup {
-  group: Pick<Group, 'id' | 'name' | 'mode' | 'cadence' | 'weeklyDay'>;
+  group: Pick<Group, 'id' | 'name' | 'mode' | 'cadence' | 'weeklyDay' | 'shares'>;
   members: Person[];
   today: Delivery | null;
   /** How many albums are lined up for them in this group, and from whom (never which ones). */
@@ -182,7 +226,7 @@ export interface HistoryItem {
   dayKey: string | null;
   groupId: string;
   groupName: string;
-  album: Pick<Album, 'id' | 'title' | 'artist' | 'artworkUrl' | 'year'>;
+  album: Pick<Album, 'id' | 'kind' | 'title' | 'artist' | 'artworkUrl' | 'year'>;
   from: Person;
   to: Person | null;
   /** For received: their own rating. For sent: the ratings it got. */

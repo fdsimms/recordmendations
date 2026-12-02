@@ -10,7 +10,7 @@
  *
  * song.link (Odesli) used to do the cross-service matching; its public API closed in 2026.
  */
-import type { AlbumCandidate, Track } from '../../shared/types.ts';
+import type { AlbumCandidate, EpisodeCandidate, ShowCandidate, Track } from '../../shared/types.ts';
 import { type AlbumLinks, artworkAt, matchScore, parseMusicLink, type ParsedLink } from '../../shared/links.ts';
 import { HttpError } from './errors.ts';
 
@@ -21,6 +21,13 @@ const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (K
 const TIMEOUT = 8_000;
 
 export interface ResolvedAlbum {
+  kind: 'album' | 'episode';
+  /** Episodes only: the Apple episode, its show, when it came out, how long it is, its show notes. */
+  appleEpisodeId?: string | null;
+  showId?: string | null;
+  released?: string | null;
+  durationMs?: number | null;
+  description?: string | null;
   title: string;
   artist: string;
   year: number | null;
@@ -35,8 +42,12 @@ export interface ResolvedAlbum {
 
 export interface Music {
   search(q: string): Promise<AlbumCandidate[]>;
-  /** Everything about one album, from a search result's Apple id or a pasted link. */
-  resolve(input: { appleId?: string; url?: string }): Promise<ResolvedAlbum>;
+  /** Podcast shows and episodes matching a search. */
+  searchPodcasts(q: string): Promise<{ shows: ShowCandidate[]; episodes: EpisodeCandidate[] }>;
+  /** A show's recent episodes, newest first. */
+  showEpisodes(showId: string): Promise<EpisodeCandidate[]>;
+  /** Everything about one album or episode, from a search result's Apple id or a pasted link. */
+  resolve(input: { appleId?: string; url?: string; episodeId?: string; showId?: string }): Promise<ResolvedAlbum>;
 }
 
 interface ItunesCollection {
@@ -62,7 +73,88 @@ interface ItunesTrack {
   discNumber?: number;
   trackTimeMillis?: number;
 }
-type ItunesResult = ItunesCollection | ItunesTrack;
+interface ItunesShow {
+  wrapperType: 'track';
+  kind: 'podcast';
+  collectionId: number;
+  collectionName: string;
+  artistName: string;
+  artworkUrl600?: string;
+  artworkUrl100?: string;
+  trackCount?: number;
+}
+interface ItunesEpisode {
+  wrapperType: 'podcastEpisode';
+  trackId: number;
+  collectionId: number;
+  collectionName: string;
+  trackName: string;
+  releaseDate?: string;
+  trackTimeMillis?: number;
+  artworkUrl600?: string;
+  artworkUrl160?: string;
+  trackViewUrl?: string;
+  episodeUrl?: string;
+  description?: string;
+  shortDescription?: string;
+}
+type ItunesResult = ItunesCollection | ItunesTrack | ItunesShow | ItunesEpisode;
+const isShow = (r: ItunesResult): r is ItunesShow => r.wrapperType === 'track' && (r as ItunesShow).kind === 'podcast';
+const isEpisode = (r: ItunesResult): r is ItunesEpisode => r.wrapperType === 'podcastEpisode';
+
+/** Show notes as plain text: tags out, the common entities decoded, kept to a few paragraphs. */
+export function plainText(html: string | undefined | null, max = 4000): string | null {
+  if (!html) return null;
+  const text = html
+    .replace(/<br\s*\/?>|<\/p>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;|&#39;|&rsquo;/g, '\u2019')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return text ? text.slice(0, max) : null;
+}
+
+function episodeCandidate(e: ItunesEpisode): EpisodeCandidate {
+  return {
+    episodeId: String(e.trackId),
+    showId: String(e.collectionId),
+    title: e.trackName,
+    show: e.collectionName,
+    // The day it was published, as the catalog states it (a UTC date: a show's own date, not "today").
+    released: e.releaseDate ? e.releaseDate.slice(0, 10) : null,
+    durationMs: e.trackTimeMillis ?? null,
+    artworkUrl: artworkAt(e.artworkUrl600 ?? e.artworkUrl160, 600),
+  };
+}
+
+function episodeFrom(e: ItunesEpisode): ResolvedAlbum {
+  const c = episodeCandidate(e);
+  return {
+    kind: 'episode',
+    title: c.title,
+    artist: c.show,
+    year: yearOf(e.releaseDate),
+    genre: null,
+    artworkUrl: c.artworkUrl,
+    trackCount: null,
+    appleId: null,
+    appleEpisodeId: c.episodeId,
+    showId: c.showId,
+    released: c.released,
+    durationMs: c.durationMs,
+    description: plainText(e.description ?? e.shortDescription),
+    spotifyId: null,
+    links: { applePodcasts: cleanAppleUrl(e.trackViewUrl), audio: e.episodeUrl ?? null },
+    tracks: [],
+  };
+}
+
+const WHOLE_SHOW = "That's a link to a whole show. Search for the show under Podcasts on the Send screen and pick an episode.";
 
 const cleanAppleUrl = (u: string | undefined) => (u ? u.replace(/[?&]uo=\d+$/, '') : null);
 const yearOf = (d: string | undefined | null) => {
@@ -133,6 +225,33 @@ export function guessFromMeta(meta: ReturnType<typeof pageMeta>): { title: strin
   return null;
 }
 
+/**
+ * The episode and show a podcast page names in its title tags: "Bliss - Radiolab | Podcast on
+ * Spotify", "Bliss — Radiolab — Overcast", "Bliss - Radiolab | Pocket Casts". Returns just a title
+ * when the show can't be told apart.
+ */
+export function guessEpisodeFromMeta(meta: ReturnType<typeof pageMeta>): { title: string; show: string | null } | null {
+  for (const raw of [meta.ogTitle, meta.title].filter((x): x is string => !!x)) {
+    const s = raw
+      .replace(/\s*[|\u2014\u2013-]\s*(Podcast on Spotify|Spotify|Overcast|Pocket Casts|Apple Podcasts|YouTube)\s*$/i, '')
+      .trim();
+    const parts = s.split(/\s+[\u2014\u2013|-]\s+/);
+    if (parts.length >= 2) return { title: parts[0], show: parts[1] };
+    if (s) return { title: s, show: null };
+  }
+  return null;
+}
+
+interface SpotifyEpisode {
+  id: string;
+  name: string;
+  release_date?: string;
+  duration_ms?: number;
+  description?: string;
+  images?: { url: string; width: number }[];
+  show?: { name: string };
+}
+
 interface SpotifyAlbum {
   id: string;
   name: string;
@@ -180,6 +299,9 @@ export class SpotifyApi {
   album(id: string) {
     return this.get<SpotifyAlbum>(`/albums/${id}?market=US`);
   }
+  episode(id: string) {
+    return this.get<SpotifyEpisode>(`/episodes/${id}?market=US`);
+  }
   async albumOfTrack(id: string): Promise<string | null> {
     const t = await this.get<{ album: { id: string } }>(`/tracks/${id}?market=US`);
     return t?.album.id ?? null;
@@ -222,11 +344,11 @@ export class CatalogMusic implements Music {
       res = await this.fetch(`https://itunes.apple.com/${path}?${qs}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(TIMEOUT) });
     } catch (e) {
       console.error('itunes unreachable', path, e);
-      throw new HttpError(503, "Couldn't reach the music catalog. Check your connection and try again.");
+      throw new HttpError(503, "Couldn't reach the catalog. Check your connection and try again.");
     }
     if (!res.ok) {
       console.error('itunes answered', res.status, path);
-      throw new HttpError(503, "The music catalog didn't answer. Try again in a minute.");
+      throw new HttpError(503, "The catalog didn't answer. Try again in a minute.");
     }
     const body = (await res.json()) as { results?: ItunesResult[] };
     const results = body.results ?? [];
@@ -242,6 +364,61 @@ export class CatalogMusic implements Music {
     return results.filter((r): r is ItunesCollection => r.wrapperType === 'collection').map(candidateFrom);
   }
 
+  async searchPodcasts(q: string) {
+    const term = q.trim();
+    if (!term) return { shows: [], episodes: [] };
+    const [shows, episodes] = await Promise.all([
+      this.itunes('search', { term, media: 'podcast', entity: 'podcast', limit: '8' }),
+      this.itunes('search', { term, media: 'podcast', entity: 'podcastEpisode', limit: '15' }),
+    ]);
+    return {
+      shows: shows.filter(isShow).map((p) => ({
+        showId: String(p.collectionId),
+        title: p.collectionName,
+        artist: p.artistName,
+        artworkUrl: artworkAt(p.artworkUrl600 ?? p.artworkUrl100, 600),
+        episodeCount: p.trackCount ?? null,
+      })),
+      episodes: episodes.filter(isEpisode).map(episodeCandidate),
+    };
+  }
+
+  async showEpisodes(showId: string) {
+    if (!/^\d+$/.test(showId)) return [];
+    const results = await this.itunes('lookup', { id: showId, entity: 'podcastEpisode', limit: '50' });
+    return results.filter(isEpisode).map(episodeCandidate);
+  }
+
+  /**
+   * One episode by its Apple id. The catalog can't look an episode up directly, so it's found in
+   * its show's latest 200, or failing that by searching for its title (from a link's words).
+   */
+  private async appleEpisode(episodeId: string, showId: string | null, words?: string): Promise<ResolvedAlbum | null> {
+    if (showId) {
+      const recent = await this.itunes('lookup', { id: showId, entity: 'podcastEpisode', limit: '200' });
+      const hit = recent.filter(isEpisode).find((e) => String(e.trackId) === episodeId);
+      if (hit) return episodeFrom(hit);
+    }
+    if (words) {
+      const found = await this.itunes('search', { term: words, media: 'podcast', entity: 'podcastEpisode', limit: '50' });
+      const hit = found.filter(isEpisode).find((e) => String(e.trackId) === episodeId);
+      if (hit) return episodeFrom(hit);
+    }
+    return null;
+  }
+
+  /** The Apple catalog's episode for a title and show, if it has one that matches well enough. */
+  private async matchAppleEpisode(title: string, show: string | null): Promise<ResolvedAlbum | null> {
+    const found = (await this.itunes('search', { term: show ? `${show} ${title}` : title, media: 'podcast', entity: 'podcastEpisode', limit: '15' })).filter(isEpisode);
+    let best: ItunesEpisode | null = null;
+    let bestScore = 0;
+    for (const e of found) {
+      const score = show ? matchScore({ title, artist: show }, { title: e.trackName, artist: e.collectionName }) : matchScore({ title, artist: e.collectionName }, { title: e.trackName, artist: e.collectionName });
+      if (score > bestScore) [best, bestScore] = [e, score];
+    }
+    return best && bestScore >= MATCH ? episodeFrom(best) : null;
+  }
+
   private async appleAlbum(appleId: string): Promise<ResolvedAlbum | null> {
     const results = await this.itunes('lookup', { id: appleId, entity: 'song' });
     const c = results.find((r): r is ItunesCollection => r.wrapperType === 'collection');
@@ -252,6 +429,7 @@ export class CatalogMusic implements Music {
       .sort((a, b) => a.disc - b.disc || a.number - b.number);
     const cand = candidateFrom(c);
     return {
+      kind: 'album',
       title: cand.title,
       artist: cand.artist,
       year: cand.year,
@@ -281,7 +459,7 @@ export class CatalogMusic implements Music {
   private async appleAlbumOfSong(title: string, artist: string): Promise<ResolvedAlbum | null> {
     const results = await this.itunes('search', { term: `${artist} ${title}`, entity: 'song', limit: '15' });
     const song = results.find(
-      (r): r is ItunesTrack => r.wrapperType === 'track' && matchScore({ title, artist }, { title: r.trackName, artist: r.artistName }) >= MATCH,
+      (r): r is ItunesTrack => r.wrapperType === 'track' && !isShow(r) && matchScore({ title, artist }, { title: r.trackName, artist: r.artistName }) >= MATCH,
     );
     return song ? this.appleAlbum(String(song.collectionId)) : null;
   }
@@ -297,8 +475,14 @@ export class CatalogMusic implements Music {
     }
   }
 
-  async resolve(input: { appleId?: string; url?: string }): Promise<ResolvedAlbum> {
+  async resolve(input: { appleId?: string; url?: string; episodeId?: string; showId?: string }): Promise<ResolvedAlbum> {
     let album: ResolvedAlbum | null;
+    if (input.episodeId) {
+      if (!/^\d+$/.test(input.episodeId)) throw new HttpError(400, "That episode couldn't be found. Search for it again.");
+      album = await this.appleEpisode(input.episodeId, input.showId && /^\d+$/.test(input.showId) ? input.showId : null);
+      if (!album) throw new HttpError(404, "That episode isn't in the catalog anymore. Search for it again.");
+      return album;
+    }
     if (input.appleId) {
       if (!/^\d+$/.test(input.appleId)) throw new HttpError(400, "That album couldn't be found. Search for it again.");
       album = await this.appleAlbum(input.appleId);
@@ -308,7 +492,7 @@ export class CatalogMusic implements Music {
       if (!parsed) throw new HttpError(400, "That doesn't look like a link. Paste a link to an album, or search by name.");
       album = await this.fromLink(parsed);
     }
-    if (this.spotify && !album.links.spotify) {
+    if (this.spotify && !album.links.spotify && album.kind === 'album') {
       try {
         const s = await this.spotify.findAlbum(album.title, album.artist);
         if (s) album = { ...album, spotifyId: s.id, links: { ...album.links, spotify: `https://open.spotify.com/album/${s.id}` } };
@@ -321,6 +505,8 @@ export class CatalogMusic implements Music {
 
   private async fromLink(link: ParsedLink, hops = 0): Promise<ResolvedAlbum> {
     const unreadable = new HttpError(422, "Couldn't find an album at that link. Search for it by name instead.");
+    if (link.kind === 'show') throw new HttpError(422, WHOLE_SHOW);
+    if (link.kind === 'episode' || link.service === 'applePodcasts' || link.service === 'overcast' || link.service === 'pocketCasts') return this.episodeFromLink(link);
 
     if (link.service === 'appleMusic' && link.id) {
       let id = link.id;
@@ -366,6 +552,7 @@ export class CatalogMusic implements Music {
     if (!guess.artist || link.kind === 'track') throw unreadable;
     // Not in the Apple catalog (plenty of Bandcamp records aren't): keep what the page said.
     return {
+      kind: 'album',
       title: guess.title,
       artist: guess.artist,
       year: null,
@@ -375,6 +562,59 @@ export class CatalogMusic implements Music {
       appleId: null,
       spotifyId: own.ids.spotifyId ?? null,
       links: own.links,
+      tracks: [],
+    };
+  }
+
+  /** A podcast episode from a pasted link: Apple Podcasts directly, Spotify by its API or page, anything else by its page. */
+  private async episodeFromLink(link: ParsedLink): Promise<ResolvedAlbum> {
+    const unreadable = new HttpError(422, "Couldn't find an episode at that link. Search for the show under Podcasts instead.");
+    if (link.service === 'applePodcasts') {
+      if (!link.id) throw new HttpError(422, WHOLE_SHOW);
+      const slug = /\/podcast\/([^/]+)\/id\d+/.exec(new URL(link.url).pathname)?.[1]?.replace(/-/g, ' ');
+      const ep = await this.appleEpisode(link.id, link.showId ?? null, slug);
+      if (!ep) throw unreadable;
+      return ep;
+    }
+    const own = link.service === 'spotify' && link.id ? { spotify: `https://open.spotify.com/episode/${link.id}` } : { other: link.url };
+    const spotifyId = link.service === 'spotify' ? link.id : null;
+    let title: string | null = null;
+    let show: string | null = null;
+    let extra: Partial<ResolvedAlbum> = {};
+    if (this.spotify && link.service === 'spotify' && link.id) {
+      const e = await this.spotify.episode(link.id);
+      if (!e) throw unreadable;
+      title = e.name;
+      show = e.show?.name ?? null;
+      const image = [...(e.images ?? [])].sort((a, b) => b.width - a.width)[0];
+      extra = { released: e.release_date ?? null, durationMs: e.duration_ms ?? null, description: plainText(e.description), artworkUrl: image?.url ?? null, year: yearOf(e.release_date) };
+    } else {
+      const p = await this.page(link.url);
+      const guess = p ? guessEpisodeFromMeta(p.meta) : null;
+      if (!guess) throw unreadable;
+      title = guess.title;
+      show = guess.show;
+      extra = { artworkUrl: p?.meta.ogImage ?? null, description: plainText(p?.meta.ogDescription) };
+    }
+    const apple = await this.matchAppleEpisode(title, show);
+    if (apple) return { ...apple, spotifyId, links: { ...apple.links, ...own } };
+    if (!show) throw unreadable;
+    return {
+      kind: 'episode',
+      title,
+      artist: show,
+      year: extra.year ?? null,
+      genre: null,
+      artworkUrl: extra.artworkUrl ?? null,
+      trackCount: null,
+      appleId: null,
+      appleEpisodeId: null,
+      showId: null,
+      released: extra.released ?? null,
+      durationMs: extra.durationMs ?? null,
+      description: extra.description ?? null,
+      spotifyId,
+      links: own,
       tracks: [],
     };
   }
@@ -400,6 +640,7 @@ export class CatalogMusic implements Music {
     if (apple) return { ...apple, spotifyId: s.id, links: { ...apple.links, ...spotifyLink } };
     const image = [...(s.images ?? [])].sort((a, b) => b.width - a.width)[0];
     return {
+      kind: 'album',
       title: s.name,
       artist,
       year: yearOf(s.release_date),

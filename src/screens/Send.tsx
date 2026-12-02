@@ -1,49 +1,77 @@
 /**
- * Send: find an album (search the catalog, or paste a link from any service) and line it up, plus
- * your queue in each group, in the order it will go out.
+ * Send: find an album or a podcast episode (search the catalog, or paste a link from any app) and line
+ * it up, plus your queue in each group, in the order it will go out. Podcasts go show first: pick a
+ * show to see its recent episodes, or pick an episode straight from the results.
  */
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { parseMusicLink } from '../../shared/links';
-import type { Album, AlbumCandidate, Group, QueuedRec } from '../../shared/types';
+import { shortDate } from '../../shared/day';
+import { parseMusicLink, type ParsedLink } from '../../shared/links';
+import type { Album, AlbumCandidate, EpisodeCandidate, Group, QueuedRec, ShowCandidate } from '../../shared/types';
 import { get, messageOf, post, put } from '../lib/api';
 import { invalidate, useApi } from '../lib/useApi';
+import { lengthLabel } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
 import { Icon } from '../ui/Icon';
-import { Button, Card, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { Button, Card, Choice, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { font, space, useColors } from '../ui/theme';
+
+type Mode = 'albums' | 'podcasts';
+type PodcastResults = { shows: ShowCandidate[]; episodes: EpisodeCandidate[] };
 
 export function SendScreen() {
   const { groupId } = useLocalSearchParams<{ groupId?: string }>();
+  const { data: groups } = useApi<Group[]>('/groups');
+  const [mode, setMode] = useState<Mode>('albums');
   const [q, setQ] = useState('');
-  const [results, setResults] = useState<AlbumCandidate[] | null>(null);
+  const [albums, setAlbums] = useState<AlbumCandidate[] | null>(null);
+  const [podcasts, setPodcasts] = useState<PodcastResults | null>(null);
+  const [show, setShow] = useState<ShowCandidate | null>(null);
+  const [showEpisodes, setShowEpisodes] = useState<EpisodeCandidate[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const isLink = !!parseMusicLink(q);
+  const link = parseMusicLink(q);
+  const isLink = !!link;
   const seq = useRef(0);
 
   useEffect(() => {
     setError(null);
+    setShow(null);
     const term = q.trim();
     if (!term || isLink) {
-      setResults(null);
+      setAlbums(null);
+      setPodcasts(null);
       return;
     }
     const mine = ++seq.current;
     setSearching(true);
     const t = setTimeout(() => {
-      get<AlbumCandidate[]>(`/albums/search?q=${encodeURIComponent(term)}`)
-        .then((r) => mine === seq.current && setResults(r))
-        .catch((e) => mine === seq.current && setError(messageOf(e)))
-        .finally(() => mine === seq.current && setSearching(false));
+      const request =
+        mode === 'albums'
+          ? get<AlbumCandidate[]>(`/albums/search?q=${encodeURIComponent(term)}`).then((r) => mine === seq.current && setAlbums(r))
+          : get<PodcastResults>(`/podcasts/search?q=${encodeURIComponent(term)}`).then((r) => mine === seq.current && setPodcasts(r));
+      request.catch((e) => mine === seq.current && setError(messageOf(e))).finally(() => mine === seq.current && setSearching(false));
     }, 350);
     return () => clearTimeout(t);
-  }, [q, isLink]);
+  }, [q, isLink, mode]);
 
-  const choose = async (body: { appleId?: string; url?: string }, key: string) => {
+  // A show picked from the results lists its recent episodes.
+  useEffect(() => {
+    setShowEpisodes(null);
+    if (!show) return;
+    let current = true;
+    get<EpisodeCandidate[]>(`/podcasts/${show.showId}/episodes`)
+      .then((r) => current && setShowEpisodes(r))
+      .catch((e) => current && setError(messageOf(e)));
+    return () => {
+      current = false;
+    };
+  }, [show]);
+
+  const choose = async (body: { appleId?: string; url?: string; episodeId?: string; showId?: string }, key: string) => {
     setOpening(key);
     setError(null);
     try {
@@ -62,14 +90,30 @@ export function SendScreen() {
     if (text) setQ(text.trim());
   };
 
+  const takesEpisodes = groups?.some((g) => g.shares !== 'albums');
+  const linkIsEpisode = link ? isPodcastLink(link) : false;
+
   return (
     <Screen topInset keyboard>
-      <T v="display">Send an album</T>
+      <T v="display">{mode === 'albums' ? 'Send an album' : 'Send an episode'}</T>
+      <Choice<Mode>
+        options={[
+          { value: 'albums', label: 'Albums' },
+          { value: 'podcasts', label: 'Podcasts' },
+        ]}
+        value={mode}
+        onChange={setMode}
+      />
+      {mode === 'podcasts' && groups && !takesEpisodes ? (
+        <Card>
+          <T soft>None of your groups take podcast episodes yet. Whoever started a group can turn them on in the group's page, under "What it shares".</T>
+        </Card>
+      ) : null}
       <View style={{ gap: space.sm }}>
         <Field
           value={q}
           onChangeText={setQ}
-          placeholder="Search, or paste a link from any app"
+          placeholder={mode === 'albums' ? 'Search, or paste a link from any app' : 'Search podcasts, or paste an episode link'}
           autoCorrect={false}
           autoCapitalize="none"
           returnKeyType="search"
@@ -83,22 +127,84 @@ export function SendScreen() {
         ) : null}
       </View>
       {error ? <ErrorNote message={error} /> : null}
-      {isLink ? (
+      {link ? (
         <Card>
-          <T>That's a link to {describeLink(q)}.</T>
-          <Button label="Find this album" onPress={() => void choose({ url: q }, 'link')} busy={opening === 'link'} />
+          <T>That's a link to {describeLink(link)}.</T>
+          {link.kind === 'show' ? null : (
+            <Button label={linkIsEpisode ? 'Find this episode' : 'Find this album'} onPress={() => void choose({ url: q }, 'link')} busy={opening === 'link'} />
+          )}
         </Card>
       ) : null}
-      {searching && !results ? <Loading /> : null}
-      {results ? (
-        results.length === 0 ? (
+      {searching && !albums && !podcasts ? <Loading /> : null}
+      {mode === 'albums' && albums ? (
+        albums.length === 0 ? (
           <T soft>Nothing in the catalog matches “{q.trim()}”. Try the artist's name too, or paste a link from your music app.</T>
         ) : (
           <View style={{ gap: space.sm }}>
-            {results.map((r) => (
-              <ResultRow key={r.appleId} r={r} busy={opening === r.appleId} onPress={() => void choose({ appleId: r.appleId! }, r.appleId!)} />
+            {albums.map((r) => (
+              <ResultRow
+                key={r.appleId}
+                art={r.artworkUrl}
+                title={r.title}
+                detail={[r.artist, r.year, r.trackCount ? `${r.trackCount} songs` : null].filter(Boolean).join(' · ')}
+                busy={opening === r.appleId}
+                onPress={() => void choose({ appleId: r.appleId! }, r.appleId!)}
+              />
             ))}
           </View>
+        )
+      ) : null}
+      {mode === 'podcasts' && podcasts && show ? (
+        <View style={{ gap: space.md }}>
+          <Row>
+            <Button label="All results" kind="ghost" small icon="chevronUp" onPress={() => setShow(null)} />
+          </Row>
+          <Row gap={space.md}>
+            <AlbumArt uri={show.artworkUrl} size={64} radius={8} />
+            <View style={{ flex: 1 }}>
+              <T v="heading" numberOfLines={2}>
+                {show.title}
+              </T>
+              <T v="small" soft>
+                {show.artist}
+              </T>
+            </View>
+          </Row>
+          {!showEpisodes ? <Loading /> : showEpisodes.length === 0 ? <T soft>No episodes listed for this show.</T> : null}
+          {showEpisodes?.map((e) => <EpisodeRow key={e.episodeId} e={e} withShow={false} busy={opening === e.episodeId} onPress={() => void choose({ episodeId: e.episodeId, showId: e.showId }, e.episodeId)} />)}
+        </View>
+      ) : null}
+      {mode === 'podcasts' && podcasts && !show ? (
+        podcasts.shows.length === 0 && podcasts.episodes.length === 0 ? (
+          <T soft>No podcasts match “{q.trim()}”. Try the show's name, or paste a link to the episode from your podcast app.</T>
+        ) : (
+          <>
+            {podcasts.shows.length ? (
+              <Section title="Shows">
+                <View style={{ gap: space.sm }}>
+                  {podcasts.shows.map((p) => (
+                    <ResultRow
+                      key={p.showId}
+                      art={p.artworkUrl}
+                      title={p.title}
+                      detail={[p.artist, p.episodeCount ? `${p.episodeCount} episodes` : null].filter(Boolean).join(' · ')}
+                      busy={false}
+                      onPress={() => setShow(p)}
+                    />
+                  ))}
+                </View>
+              </Section>
+            ) : null}
+            {podcasts.episodes.length ? (
+              <Section title="Episodes">
+                <View style={{ gap: space.sm }}>
+                  {podcasts.episodes.map((e) => (
+                    <EpisodeRow key={e.episodeId} e={e} withShow busy={opening === e.episodeId} onPress={() => void choose({ episodeId: e.episodeId, showId: e.showId }, e.episodeId)} />
+                  ))}
+                </View>
+              </Section>
+            ) : null}
+          </>
         )
       ) : null}
       {!q ? <Queue /> : null}
@@ -106,30 +212,51 @@ export function SendScreen() {
   );
 }
 
-function describeLink(text: string) {
-  const p = parseMusicLink(text)!;
-  const where = { spotify: 'Spotify', appleMusic: 'Apple Music', youtubeMusic: 'YouTube Music', bandcamp: 'Bandcamp', tidal: 'Tidal', deezer: 'Deezer', other: 'a web page' }[p.service];
-  return p.kind === 'track' ? `a song on ${where} (it'll find the album it's on)` : p.service === 'other' ? 'a web page' : `${p.kind === 'album' ? 'an album' : 'something'} on ${where}`;
+const isPodcastLink = (p: ParsedLink) => p.kind === 'episode' || p.kind === 'show' || p.service === 'applePodcasts' || p.service === 'overcast' || p.service === 'pocketCasts';
+
+const LINK_PLACES: Record<ParsedLink['service'], string> = {
+  spotify: 'Spotify',
+  appleMusic: 'Apple Music',
+  youtubeMusic: 'YouTube Music',
+  applePodcasts: 'Apple Podcasts',
+  overcast: 'Overcast',
+  pocketCasts: 'Pocket Casts',
+  bandcamp: 'Bandcamp',
+  tidal: 'Tidal',
+  deezer: 'Deezer',
+  other: 'a web page',
+};
+
+function describeLink(p: ParsedLink) {
+  const where = LINK_PLACES[p.service];
+  if (p.service === 'other') return 'a web page';
+  if (p.kind === 'track') return `a song on ${where} (it'll find the album it's on)`;
+  if (p.kind === 'show') return `a whole show on ${where}. Search for the show under Podcasts and pick an episode`;
+  if (p.kind === 'episode' || isPodcastLink(p)) return `an episode on ${where}`;
+  return `${p.kind === 'album' ? 'an album' : 'something'} on ${where}`;
 }
 
-function ResultRow({ r, onPress, busy }: { r: AlbumCandidate; onPress: () => void; busy: boolean }) {
+function ResultRow({ art, title, detail, onPress, busy }: { art: string | null; title: string; detail: string; onPress: () => void; busy: boolean }) {
   const c = useColors();
   return (
     <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', gap: space.md, alignItems: 'center', paddingVertical: 4, opacity: pressed || busy ? 0.6 : 1 })}>
-      <AlbumArt uri={r.artworkUrl} size={56} radius={6} />
+      <AlbumArt uri={art} size={56} radius={6} />
       <View style={{ flex: 1 }}>
         <T numberOfLines={1} style={{ fontFamily: font.semi }}>
-          {r.title}
+          {title}
         </T>
         <T v="small" soft numberOfLines={1}>
-          {r.artist}
-          {r.year ? ` · ${r.year}` : ''}
-          {r.trackCount ? ` · ${r.trackCount} songs` : ''}
+          {detail}
         </T>
       </View>
       <Icon name="chevronRight" size={18} color={c.inkFaint} />
     </Pressable>
   );
+}
+
+function EpisodeRow({ e, withShow, onPress, busy }: { e: EpisodeCandidate; withShow: boolean; onPress: () => void; busy: boolean }) {
+  const detail = [withShow ? e.show : null, e.released ? shortDate(e.released) : null, lengthLabel(e.durationMs)].filter(Boolean).join(' · ');
+  return <ResultRow art={e.artworkUrl} title={e.title} detail={detail} onPress={onPress} busy={busy} />;
 }
 
 /** What you've lined up in each group, in order. The arrows move one up or down. */

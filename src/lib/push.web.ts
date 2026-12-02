@@ -1,4 +1,4 @@
-/** The web app has no notifications: email ("Email me each album") stands in for them. */
+/** The web app has no notifications: email ("Email me when one arrives") stands in for them. */
 export const pushSupported = false;
 export async function pushPermission(): Promise<'granted' | 'denied' | 'undetermined'> {
   return 'denied';

@@ -176,7 +176,7 @@ function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => vo
     <Card style={{ padding: space.xl, gap: space.lg }}>
       <Pressable onPress={() => router.push(`/rec/${d.recId}`)} accessibilityRole="button" accessibilityLabel={`${d.album.title} by ${d.album.artist}. Open details.`} style={{ gap: space.lg }}>
         <View style={{ alignItems: 'center' }}>
-          <AlbumArt uri={d.album.artworkUrl} size={210} record />
+          <AlbumArt uri={d.album.artworkUrl} size={210} record={d.album.kind === 'album'} />
         </View>
         <View style={{ gap: space.sm }}>
           <AlbumTitle album={d.album} big />
@@ -192,7 +192,7 @@ function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => vo
         </Row>
         <SenderNote note={d.note} from={d.from.name} />
       </Pressable>
-      <OpenButtons album={d.album} service={me.service} />
+      <OpenButtons album={d.album} me={me} />
       <View style={{ height: 1, backgroundColor: c.border }} />
       <Row style={{ justifyContent: 'space-between' }}>
         <Stars value={d.mine.rating} onChange={(n) => void rate(n)} size={28} />
@@ -208,7 +208,15 @@ function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => vo
         )}
       </Row>
       <Button
-        label={d.mine.note ? 'Edit your note' : d.commentCount ? `Notes and ${d.commentCount} ${d.commentCount === 1 ? 'comment' : 'comments'}` : 'Write a note, pick favorite tracks'}
+        label={
+          d.mine.note
+            ? 'Edit your note'
+            : d.commentCount
+              ? `Notes and ${d.commentCount} ${d.commentCount === 1 ? 'comment' : 'comments'}`
+              : d.album.kind === 'episode'
+                ? 'Write a note'
+                : 'Write a note, pick favorite tracks'
+        }
         kind="secondary"
         icon={d.unreadComments ? 'chat' : 'edit'}
         onPress={() => router.push(`/rec/${d.recId}`)}

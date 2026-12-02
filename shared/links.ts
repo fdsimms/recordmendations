@@ -14,20 +14,39 @@ export const SERVICE_NAMES: Record<Service, string> = {
   youtubeMusic: 'YouTube Music',
 };
 
-export type LinkService = Service | 'bandcamp' | 'tidal' | 'deezer' | 'other';
+/** Where people listen to podcasts: often not where they listen to music, so it's its own setting. */
+export const PODCAST_SERVICES = ['applePodcasts', 'spotify', 'overcast', 'pocketCasts', 'youtube'] as const;
+export type PodcastService = (typeof PODCAST_SERVICES)[number];
+
+export const PODCAST_SERVICE_NAMES: Record<PodcastService, string> = {
+  applePodcasts: 'Apple Podcasts',
+  spotify: 'Spotify',
+  overcast: 'Overcast',
+  pocketCasts: 'Pocket Casts',
+  youtube: 'YouTube',
+};
+
+/** Someone who hasn't picked a podcast app gets the one that goes with their music service. */
+export function defaultPodcastService(music: Service): PodcastService {
+  return music === 'spotify' ? 'spotify' : music === 'youtubeMusic' ? 'youtube' : 'applePodcasts';
+}
+
+export type LinkService = Service | 'applePodcasts' | 'overcast' | 'pocketCasts' | 'bandcamp' | 'tidal' | 'deezer' | 'other';
 
 export interface ParsedLink {
   service: LinkService;
-  kind: 'album' | 'track' | 'unknown';
-  /** The service's own id for the album or track, where the link carries one. */
+  kind: 'album' | 'track' | 'episode' | 'show' | 'unknown';
+  /** The service's own id for the album, track or episode, where the link carries one. */
   id: string | null;
   url: string;
+  /** For an Apple Podcasts link: the show's id. */
+  showId?: string | null;
 }
 
 /** Pulls the first http(s) link out of whatever was pasted (a share sheet often adds words around it). */
 export function extractUrl(text: string): string | null {
   const t = text.trim();
-  const spotifyUri = /spotify:(album|track):([A-Za-z0-9]{22})/.exec(t);
+  const spotifyUri = /spotify:(album|track|episode|show):([A-Za-z0-9]{22})/.exec(t);
   if (spotifyUri) return `https://open.spotify.com/${spotifyUri[1]}/${spotifyUri[2]}`;
   const m = /https?:\/\/[^\s<>"']+/i.exec(t);
   return m ? m[0].replace(/[).,!?]+$/, '') : null;
@@ -47,8 +66,8 @@ export function parseMusicLink(text: string): ParsedLink | null {
   const url = u.toString();
 
   if (host === 'open.spotify.com' || host === 'play.spotify.com') {
-    const m = /^\/(?:intl-[a-z-]+\/)?(album|track)\/([A-Za-z0-9]{22})/.exec(path);
-    if (m) return { service: 'spotify', kind: m[1] as 'album' | 'track', id: m[2], url: `https://open.spotify.com/${m[1]}/${m[2]}` };
+    const m = /^\/(?:intl-[a-z-]+\/)?(album|track|episode|show)\/([A-Za-z0-9]{22})/.exec(path);
+    if (m) return { service: 'spotify', kind: m[1] as ParsedLink['kind'], id: m[2], url: `https://open.spotify.com/${m[1]}/${m[2]}` };
     return { service: 'spotify', kind: 'unknown', id: null, url };
   }
   if (host === 'spotify.link' || host === 'spotify.app.link') return { service: 'spotify', kind: 'unknown', id: null, url };
@@ -63,6 +82,21 @@ export function parseMusicLink(text: string): ParsedLink | null {
     return { service: 'appleMusic', kind: 'unknown', id: null, url };
   }
 
+  if (host === 'podcasts.apple.com' || (host === 'itunes.apple.com' && path.includes('/podcast/'))) {
+    const show = /\/podcast\/(?:[^/]+\/)?id(\d+)/.exec(path)?.[1] ?? null;
+    const episode = u.searchParams.get('i');
+    if (episode && /^\d+$/.test(episode)) return { service: 'applePodcasts', kind: 'episode', id: episode, showId: show, url };
+    return { service: 'applePodcasts', kind: show ? 'show' : 'unknown', id: null, showId: show, url };
+  }
+  if (host === 'overcast.fm') {
+    if (path.startsWith('/+')) return { service: 'overcast', kind: 'episode', id: null, url };
+    const show = /^\/itunes(\d+)/.exec(path)?.[1] ?? null;
+    return { service: 'overcast', kind: show ? 'show' : 'unknown', id: null, showId: show, url };
+  }
+  if (host === 'pca.st' || host === 'pocketcasts.com' || host === 'play.pocketcasts.com') {
+    const kind = path.includes('/podcast/') && !path.includes('/episode/') ? 'show' : 'episode';
+    return { service: 'pocketCasts', kind, id: null, url };
+  }
   if (host === 'music.youtube.com' || host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtu.be') {
     const list = u.searchParams.get('list');
     if (list && list.startsWith('OLAK5uy_')) return { service: 'youtubeMusic', kind: 'album', id: list, url: `https://music.youtube.com/playlist?list=${list}` };
@@ -90,15 +124,21 @@ export interface AlbumLinks {
   spotify?: string | null;
   appleMusic?: string | null;
   youtubeMusic?: string | null;
+  /** An episode's page in Apple Podcasts. */
+  applePodcasts?: string | null;
+  /** An episode's audio file, which any browser plays. */
+  audio?: string | null;
   /** The link someone pasted from a service the app doesn't open directly (Bandcamp, Tidal...). */
   other?: string | null;
 }
 
 export interface OpenLink {
-  service: Service;
+  service: Service | PodcastService;
   url: string;
   /** False for a search link: the service opens on its results for the album, not the album. */
   exact: boolean;
+  /** True when it opens the episode's show rather than the episode (Overcast, Pocket Casts). */
+  showOnly?: boolean;
 }
 
 /** Where "Open in <service>" goes for an album, in each supported service. */
@@ -113,6 +153,35 @@ export function linkFor(service: Service, album: { title: string; artist: string
         ? `https://music.apple.com/us/search?term=${q}`
         : `https://music.youtube.com/search?q=${q}`;
   return { service, url, exact: false };
+}
+
+/**
+ * Where "Open in <podcast app>" goes for an episode. Apple Podcasts and Spotify open the episode when
+ * its exact link is known; Overcast and Pocket Casts can only open its show (from the Apple id, which
+ * both understand); otherwise it's a search, or failing everything, the episode's audio file.
+ */
+export function episodeLinkFor(
+  service: PodcastService,
+  ep: { title: string; artist: string; links: AlbumLinks; showId?: string | null },
+): OpenLink {
+  const q = encodeURIComponent(`${ep.artist} ${ep.title}`.trim());
+  const fallback = ep.links.audio ?? ep.links.other ?? null;
+  switch (service) {
+    case 'applePodcasts':
+      if (ep.links.applePodcasts) return { service, url: ep.links.applePodcasts, exact: true };
+      return { service, url: `https://podcasts.apple.com/us/search?term=${q}`, exact: false };
+    case 'spotify':
+      if (ep.links.spotify) return { service, url: ep.links.spotify, exact: true };
+      return { service, url: `https://open.spotify.com/search/${q}/episodes`, exact: false };
+    case 'overcast':
+      if (ep.showId) return { service, url: `https://overcast.fm/itunes${ep.showId}`, exact: false, showOnly: true };
+      return { service, url: fallback ?? `https://overcast.fm/`, exact: false };
+    case 'pocketCasts':
+      if (ep.showId) return { service, url: `https://pca.st/itunes/${ep.showId}`, exact: false, showOnly: true };
+      return { service, url: fallback ?? `https://pocketcasts.com/`, exact: false };
+    case 'youtube':
+      return { service, url: `https://www.youtube.com/results?search_query=${q}`, exact: false };
+  }
 }
 
 /** An Apple artwork URL at a given size (the catalog serves any square size from the same path). */
