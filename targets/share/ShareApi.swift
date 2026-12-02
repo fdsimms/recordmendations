@@ -8,7 +8,8 @@ struct ShareApi {
 
   struct Album: Decodable {
     let id: String
-    /// "album" or "episode" (shared/types.ts AlbumKind). For an episode, `artist` is the show.
+    /// "album", "episode", "video" or "mix" (shared/types.ts AlbumKind). For anything but an album,
+    /// `artist` is the show, channel or uploader.
     let kind: String?
     let title: String
     let artist: String
@@ -17,6 +18,10 @@ struct ShareApi {
     let trackCount: Int?
     let durationMs: Int?
     var isEpisode: Bool { kind == "episode" }
+    /// "album", "episode", "video", "mix": how the card names it.
+    var noun: String { kind ?? "album" }
+    /// The group setting that takes it (shared/types.ts shareKindOf).
+    var shareKind: String { kind == "episode" ? "episodes" : kind == "video" || kind == "mix" ? "videos" : "albums" }
   }
   struct Person: Decodable {
     let id: String
@@ -29,12 +34,11 @@ struct ShareApi {
     /// "each" or "club" (shared/types.ts GroupMode). Optional so an older server still decodes.
     let mode: String?
     var isClub: Bool { mode == "club" }
-    /// "albums", "episodes" or "both" (GroupShares). Missing (an older server) means albums.
-    let shares: String?
+    /// What the group takes: "albums", "episodes", "videos" (GroupShares). Missing means albums.
+    let shares: [String]?
     /// groupTakes in shared/types.ts.
     func takes(_ album: Album) -> Bool {
-      let s = shares ?? "albums"
-      return s == "both" || (album.isEpisode ? s == "episodes" : s == "albums")
+      (shares ?? ["albums"]).contains(album.shareKind)
     }
   }
   struct Me: Decodable {

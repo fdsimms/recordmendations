@@ -11,7 +11,7 @@
  * song.link (Odesli) used to do the cross-service matching; its public API closed in 2026.
  */
 import type { AlbumCandidate, EpisodeCandidate, ShowCandidate, Track } from '../../shared/types.ts';
-import { type AlbumLinks, artworkAt, matchScore, parseMusicLink, type ParsedLink } from '../../shared/links.ts';
+import { type AlbumLinks, artworkAt, matchScore, parseMusicLink, type ParsedLink, WEB_SOURCE_NAMES, webItemKey } from '../../shared/links.ts';
 import { HttpError } from './errors.ts';
 
 type Fetch = typeof fetch;
@@ -21,7 +21,9 @@ const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (K
 const TIMEOUT = 8_000;
 
 export interface ResolvedAlbum {
-  kind: 'album' | 'episode';
+  kind: 'album' | 'episode' | 'video' | 'mix';
+  /** Videos and mixes: the page they live on, as a key that's the same however the link was written. */
+  externalKey?: string | null;
   /** Episodes only: the Apple episode, its show, when it came out, how long it is, its show notes. */
   appleEpisodeId?: string | null;
   showId?: string | null;
@@ -505,7 +507,11 @@ export class CatalogMusic implements Music {
 
   private async fromLink(link: ParsedLink, hops = 0): Promise<ResolvedAlbum> {
     const unreadable = new HttpError(422, "Couldn't find an album at that link. Search for it by name instead.");
-    if (link.kind === 'show') throw new HttpError(422, WHOLE_SHOW);
+    if (link.kind === 'video' || link.kind === 'mix') return this.webItemFromLink(link);
+    if (link.kind === 'show') {
+      const where = WEB_SOURCE_NAMES[link.service];
+      throw new HttpError(422, where ? `That's a link to a whole ${link.service === 'nts' ? 'show' : 'profile'} on ${where}. Open the one you mean and share its link.` : WHOLE_SHOW);
+    }
     if (link.kind === 'episode' || link.service === 'applePodcasts' || link.service === 'overcast' || link.service === 'pocketCasts') return this.episodeFromLink(link);
 
     if (link.service === 'appleMusic' && link.id) {
@@ -562,6 +568,72 @@ export class CatalogMusic implements Music {
       appleId: null,
       spotifyId: own.ids.spotifyId ?? null,
       links: own.links,
+      tracks: [],
+    };
+  }
+
+  /**
+   * A YouTube video or a SoundCloud, Mixcloud or NTS mix: its title, who made it and its picture,
+   * from the site's own oEmbed answer (YouTube, SoundCloud, Mixcloud) or its page's title tags (NTS).
+   * None of them say how long it is without an API key, so a video or mix has no length.
+   */
+  private async webItemFromLink(link: ParsedLink, hops = 0): Promise<ResolvedAlbum> {
+    const where = WEB_SOURCE_NAMES[link.service] ?? 'that site';
+    const unreadable = new HttpError(422, `Couldn't read that link from ${where}. Check it opens, then try again.`);
+    // on.soundcloud.com short links: follow to the real address first.
+    if (link.service === 'soundcloud' && new URL(link.url).hostname === 'on.soundcloud.com' && hops === 0) {
+      const p = await this.page(link.url);
+      const next = p ? parseMusicLink(p.finalUrl) : null;
+      if (!next || next.kind !== 'mix' || new URL(next.url).hostname === 'on.soundcloud.com') throw unreadable;
+      return this.webItemFromLink(next, 1);
+    }
+    const oembed =
+      link.service === 'youtube'
+        ? `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(link.url)}`
+        : link.service === 'soundcloud'
+          ? `https://soundcloud.com/oembed?format=json&url=${encodeURIComponent(link.url)}`
+          : link.service === 'mixcloud'
+            ? `https://app.mixcloud.com/oembed/?format=json&url=${encodeURIComponent(link.url)}`
+            : null;
+    let title: string | null = null;
+    let artist: string | null = null;
+    let image: string | null = null;
+    if (oembed) {
+      try {
+        const res = await this.fetch(oembed, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(TIMEOUT) });
+        if (res.status === 404 || res.status === 401 || res.status === 403) throw new HttpError(422, `${where} says that link isn't there, or isn't public.`);
+        if (!res.ok) throw unreadable;
+        const o = (await res.json()) as { title?: string; author_name?: string; thumbnail_url?: string; image?: string };
+        title = o.title?.trim() || null;
+        artist = o.author_name?.trim() || null;
+        image = o.thumbnail_url ?? o.image ?? null;
+      } catch (e) {
+        if (e instanceof HttpError) throw e;
+        throw new HttpError(503, `Couldn't reach ${where}. Try again in a minute.`);
+      }
+    } else {
+      const p = await this.page(link.url);
+      if (!p) throw unreadable;
+      title = (p.meta.ogTitle ?? p.meta.title)?.replace(/\s*\|\s*Listen on NTS\s*$/i, '').replace(/\s+/g, ' ').trim() || null;
+      artist = 'NTS Radio';
+      image = p.meta.ogImage;
+    }
+    if (!title) throw unreadable;
+    // SoundCloud titles read "Flickermood by Forss": keep the title, the uploader is the artist.
+    if (link.service === 'soundcloud' && artist && title.endsWith(` by ${artist}`)) title = title.slice(0, -` by ${artist}`.length);
+    const key = webItemKey(link);
+    return {
+      kind: link.service === 'youtube' ? 'video' : 'mix',
+      externalKey: key,
+      title,
+      artist: artist ?? where,
+      year: null,
+      genre: null,
+      artworkUrl: link.service === 'youtube' && link.id ? `https://i.ytimg.com/vi/${link.id}/hqdefault.jpg` : image,
+      trackCount: null,
+      appleId: null,
+      spotifyId: null,
+      links: { other: link.url },
       tracks: [],
     };
   }

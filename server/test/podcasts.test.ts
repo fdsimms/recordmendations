@@ -111,7 +111,7 @@ describe('sending episodes', () => {
 
   it('sends an episode once the group takes them, worded as an episode', async () => {
     const { t, a, b, g } = await pair();
-    await t.call('PATCH', `/groups/${g}/settings`, a.session, { shares: 'both' });
+    await t.call('PATCH', `/groups/${g}/settings`, a.session, { shares: ['albums', 'episodes'] });
     await t.call('PATCH', '/me', b.session, { emailDrops: true, podcastService: 'overcast' });
     const res = await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.episode('5000'), toUserId: b.id });
     expect(res.body.deliveredNow).toBe(true);
@@ -125,7 +125,7 @@ describe('sending episodes', () => {
 
   it("keeps a group's setting to the person who started it", async () => {
     const { t, b, g } = await pair();
-    expect((await t.call('PATCH', `/groups/${g}/settings`, b.session, { shares: 'episodes' })).status).toBe(403);
+    expect((await t.call('PATCH', `/groups/${g}/settings`, b.session, { shares: ['episodes'] })).status).toBe(403);
   });
 
   it('remembers a podcast app, and picks one to match the music service until then', async () => {

@@ -7,7 +7,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { albumDayKey, dayLabel } from '../../shared/day';
-import { COMMENT_MAX, NOTE_MAX, REC_NOTE_MAX, type Delivery, type RecDetail, type Review, type Track } from '../../shared/types';
+import { COMMENT_MAX, kindNoun, NOTE_MAX, REC_NOTE_MAX, type Delivery, type RecDetail, type Review, type Track } from '../../shared/types';
 import { del, messageOf, patch, post } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
 import { useMe } from '../lib/session';
@@ -57,7 +57,12 @@ export function RecScreen() {
     <Screen keyboard>
       <Stack.Screen options={{ title: data.album.title }} />
       <View style={{ alignItems: 'center' }}>
-        <AlbumArt uri={data.album.artworkUrl} size={240} record={data.album.kind === 'album' && !!mine && mine.dayKey === todayKey} />
+        <AlbumArt
+          uri={data.album.artworkUrl}
+          size={data.album.kind === 'video' ? 320 : 240}
+          wide={data.album.kind === 'video'}
+          record={data.album.kind === 'album' && !!mine && mine.dayKey === todayKey}
+        />
       </View>
       <View style={{ gap: space.sm }}>
         <AlbumTitle album={data.album} big />
@@ -340,7 +345,7 @@ function SenderTools({ rec, onChanged }: { rec: RecDetail; onChanged: () => void
             icon="trash"
             onPress={async () => {
               const ok = await confirm(
-                delivered ? `Stop sending this ${rec.album.kind === 'episode' ? 'episode' : 'album'}?` : 'Remove from your queue?',
+                delivered ? `Stop sending this ${kindNoun(rec.album.kind)}?` : 'Remove from your queue?',
                 delivered ? `${rec.waitingFor.map((p) => p.name).join(', ')} won't get it. Whoever already has it keeps it.` : "It won't go to anyone.",
                 delivered ? 'Stop sending' : 'Remove',
               );

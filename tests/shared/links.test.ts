@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { artworkAt, defaultPodcastService, episodeLinkFor, extractUrl, linkFor, matchScore, normalizeTitle, parseMusicLink } from '../../shared/links.ts';
+import { artworkAt, defaultPodcastService, episodeLinkFor, extractUrl, linkFor, matchScore, normalizeTitle, parseMusicLink, webItemAction, webItemKey } from '../../shared/links.ts';
 
 describe('parseMusicLink', () => {
   it('reads Spotify album and track links, with or without a locale or tracking', () => {
@@ -86,5 +86,34 @@ describe('podcast links', () => {
     expect(defaultPodcastService('spotify')).toBe('spotify');
     expect(defaultPodcastService('appleMusic')).toBe('applePodcasts');
     expect(defaultPodcastService('youtubeMusic')).toBe('youtube');
+  });
+});
+
+describe('video and mix links', () => {
+  it('reads YouTube videos however they are written, and keeps YouTube Music albums as albums', () => {
+    for (const u of ['https://www.youtube.com/watch?v=QrR_gm6RqCo&t=30s', 'https://youtu.be/QrR_gm6RqCo?si=x', 'https://m.youtube.com/watch?v=QrR_gm6RqCo', 'https://www.youtube.com/live/QrR_gm6RqCo']) {
+      expect(parseMusicLink(u)).toEqual({ service: 'youtube', kind: 'video', id: 'QrR_gm6RqCo', url: 'https://www.youtube.com/watch?v=QrR_gm6RqCo' });
+    }
+    expect(parseMusicLink('https://www.youtube.com/playlist?list=OLAK5uy_abc')).toMatchObject({ service: 'youtubeMusic', kind: 'album' });
+  });
+
+  it('reads SoundCloud, Mixcloud and NTS mixes, and tells a whole profile or show apart', () => {
+    expect(parseMusicLink('https://soundcloud.com/forss/flickermood')).toMatchObject({ service: 'soundcloud', kind: 'mix' });
+    expect(parseMusicLink('https://soundcloud.com/forss')).toMatchObject({ kind: 'show' });
+    expect(parseMusicLink('https://on.soundcloud.com/AbC123')).toMatchObject({ service: 'soundcloud', kind: 'mix' });
+    expect(parseMusicLink('https://www.mixcloud.com/spartacus/party-time')).toMatchObject({ service: 'mixcloud', kind: 'mix', url: 'https://www.mixcloud.com/spartacus/party-time/' });
+    expect(parseMusicLink('https://www.nts.live/shows/floating-points/episodes/floating-points-21st-september-2026')).toMatchObject({ service: 'nts', kind: 'mix' });
+    expect(parseMusicLink('https://www.nts.live/shows/floating-points')).toMatchObject({ service: 'nts', kind: 'show' });
+  });
+
+  it('keys a video or mix the same however its link was written', () => {
+    expect(webItemKey(parseMusicLink('https://youtu.be/QrR_gm6RqCo')!)).toBe('youtube:QrR_gm6RqCo');
+    expect(webItemKey(parseMusicLink('https://soundcloud.com/Forss/Flickermood/')!)).toBe(webItemKey(parseMusicLink('https://soundcloud.com/forss/flickermood?utm_source=x')!));
+    expect(webItemKey(parseMusicLink('https://open.spotify.com/album/5vkqYmiPBYLaalcmjujWxK')!)).toBeNull();
+  });
+
+  it('names the button for where it plays', () => {
+    expect(webItemAction('video', 'https://www.youtube.com/watch?v=QrR_gm6RqCo')).toBe('Watch on YouTube');
+    expect(webItemAction('mix', 'https://www.nts.live/shows/x/episodes/y')).toBe('Listen on NTS');
   });
 });

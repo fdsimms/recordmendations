@@ -6,7 +6,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { groupTakes, QUEUE_MAX, REC_NOTE_MAX, type Album, type Group, type QueuedRec } from '../../shared/types';
+import { groupTakes, kindNoun, QUEUE_MAX, REC_NOTE_MAX, type Album, type Group, type QueuedRec } from '../../shared/types';
 import { linedUpIn } from './Send';
 import { messageOf, post } from '../lib/api';
 import { notify } from '../lib/confirm';
@@ -51,7 +51,7 @@ export function ComposeScreen() {
   if (groups.length === 0 && allGroups!.length > 0) {
     return (
       <Screen>
-        <T v="heading">None of your groups take {a.kind === 'episode' ? 'podcast episodes' : 'albums'}</T>
+        <T v="heading">None of your groups take {a.kind === 'episode' ? 'podcast episodes' : a.kind === 'album' ? 'albums' : 'videos and mixes'}</T>
         <T soft>Whoever started a group can change what it shares on the group's page, under "What it shares".</T>
         <Button label="Back" kind="secondary" onPress={() => router.back()} />
       </Screen>
@@ -75,7 +75,7 @@ export function ComposeScreen() {
       const r = await post<{ id: string; deliveredNow: boolean }>('/recs', { groupId: group.id, albumId: a.id, toUserId: to, note });
       invalidate();
       const who = to ? others.find((o) => o.id === to)?.name : 'everyone';
-      const noun = a.kind === 'episode' ? 'episode' : 'album';
+      const noun = kindNoun(a.kind);
       router.back();
       if (club) notify(r.deliveredNow ? 'Sent' : 'Added to your picks', r.deliveredNow ? `It's today's ${noun} in ${group.name}.` : 'It goes out to everyone on your next turn.');
       else notify(r.deliveredNow ? 'Sent' : 'Added to your queue', r.deliveredNow ? `It's ${who === 'everyone' ? `today's ${noun} for whoever didn't have one yet` : `${who}'s ${noun} for today`}.` : `It goes out after anything ahead of it in your queue.`);
@@ -87,9 +87,9 @@ export function ComposeScreen() {
 
   return (
     <Screen keyboard>
-      <Stack.Screen options={{ title: a.kind === 'episode' ? 'Send this episode' : 'Send this album' }} />
+      <Stack.Screen options={{ title: `Send this ${kindNoun(a.kind)}` }} />
       <View style={{ gap: space.lg, alignItems: 'center' }}>
-        <AlbumArt uri={a.artworkUrl} size={180} record={a.kind === 'album'} />
+        <AlbumArt uri={a.artworkUrl} size={a.kind === 'video' ? 280 : 180} wide={a.kind === 'video'} record={a.kind === 'album'} />
         <View style={{ alignSelf: 'stretch', gap: space.sm }}>
           <AlbumTitle album={a} big />
           <T v="small" soft>

@@ -163,6 +163,13 @@ const MIGRATIONS = [
     PRIMARY KEY (user_id, group_id, day_key)
   );
   `,
+  `
+  -- Videos and mixes (albums of kind 'video' and 'mix'): the page they live on, once.
+  ALTER TABLE albums ADD COLUMN external_key TEXT;
+  CREATE UNIQUE INDEX albums_external_key ON albums(external_key) WHERE external_key IS NOT NULL;
+  -- What a group shares is now a set, stored as a list ('albums,episodes'): 'both' becomes both.
+  UPDATE groups SET shares = 'albums,episodes' WHERE shares = 'both';
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {
