@@ -8,19 +8,20 @@ import { font, size, space, useColors, useIsWide, WIDE } from './theme';
 type TabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 
 /**
- * The web's navigation: a row of text links across the top, lined up with the page's column of
- * content. (The phone's tab bar, along the bottom with icons, is the system's; see _layout.ios.tsx.
+ * The web's navigation: the name, then a row of text links across the top, lined up with the
+ * page's column of content. On a wide window the name sits at the start of the row; on a narrow
+ * one (a phone's browser) it gets a row of its own above the links, where a site's name goes.
+ * (The phone app's tab bar, along the bottom with icons, is the system's; see _layout.ios.tsx.
  * On a wide window that bar read as a phone app, with its tabs miles apart.)
  */
 export function WebTabs({ state, descriptors, emitter, navigateToTab }: TabBarProps) {
   const c = useColors();
   const wide = useIsWide();
+  const column = { width: '100%', maxWidth: WIDE, alignSelf: 'center', paddingHorizontal: space.xl - 4 } as const;
   return (
     <View style={{ backgroundColor: c.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border }}>
-      <View
-        accessibilityRole="tablist"
-        style={{ flexDirection: 'row', alignItems: 'stretch', gap: space.xl, width: '100%', maxWidth: WIDE, alignSelf: 'center', paddingHorizontal: space.xl - 4 }}
-      >
+      {wide ? null : <View style={[column, { paddingTop: space.lg }]}><Wordmark size={22} /></View>}
+      <View accessibilityRole="tablist" style={[column, { flexDirection: 'row', alignItems: 'stretch', gap: space.xl }]}>
         {wide ? <View style={{ marginRight: space.lg, paddingVertical: space.sm, alignSelf: 'center' }}><Wordmark size={18} /></View> : null}
         {state.routes.map((route, index) => {
           const focused = state.index === index;
