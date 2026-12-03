@@ -536,10 +536,16 @@ export class CatalogMusic implements Music {
         throw unreadable;
       }
       if (this.spotify && link.id) {
-        const albumId = link.kind === 'track' ? await this.spotify.albumOfTrack(link.id) : link.id;
-        const s = albumId ? await this.spotify.album(albumId) : null;
-        if (!s) throw unreadable;
-        return this.fromSpotifyAlbum(s);
+        // A Spotify API that errors (a revoked key, an outage) falls through to reading the page.
+        try {
+          const albumId = link.kind === 'track' ? await this.spotify.albumOfTrack(link.id) : link.id;
+          const s = albumId ? await this.spotify.album(albumId) : null;
+          if (!s) throw unreadable;
+          return await this.fromSpotifyAlbum(s);
+        } catch (e) {
+          if (e instanceof HttpError) throw e;
+          console.error('spotify lookup failed', e);
+        }
       }
     }
 
@@ -654,13 +660,20 @@ export class CatalogMusic implements Music {
     let show: string | null = null;
     let extra: Partial<ResolvedAlbum> = {};
     if (this.spotify && link.service === 'spotify' && link.id) {
-      const e = await this.spotify.episode(link.id);
-      if (!e) throw unreadable;
-      title = e.name;
-      show = e.show?.name ?? null;
-      const image = [...(e.images ?? [])].sort((a, b) => b.width - a.width)[0];
-      extra = { released: e.release_date ?? null, durationMs: e.duration_ms ?? null, description: plainText(e.description), artworkUrl: image?.url ?? null, year: yearOf(e.release_date) };
-    } else {
+      // A Spotify API that errors (a revoked key, an outage) falls through to reading the page.
+      try {
+        const e = await this.spotify.episode(link.id);
+        if (!e) throw unreadable;
+        title = e.name;
+        show = e.show?.name ?? null;
+        const image = [...(e.images ?? [])].sort((a, b) => b.width - a.width)[0];
+        extra = { released: e.release_date ?? null, durationMs: e.duration_ms ?? null, description: plainText(e.description), artworkUrl: image?.url ?? null, year: yearOf(e.release_date) };
+      } catch (err) {
+        if (err instanceof HttpError) throw err;
+        console.error('spotify lookup failed', err);
+      }
+    }
+    if (title === null) {
       const p = await this.page(link.url);
       const guess = p ? guessEpisodeFromMeta(p.meta) : null;
       if (!guess) throw unreadable;
