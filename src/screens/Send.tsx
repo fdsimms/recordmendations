@@ -116,7 +116,7 @@ export function SendScreen() {
       />
       {groups && groups.length > 0 && !takesMode ? (
         <Card>
-          <T soft>None of your groups take {MODE_WORDS[mode]} yet. Whoever started a group can turn them on in the group's page, under "What it shares".</T>
+          <T soft>None of your groups take {MODE_WORDS[mode]} yet. Whoever started a group can turn them on in the group's page, under "Shareables".</T>
         </Card>
       ) : null}
       <View style={{ gap: space.md }}>
