@@ -6,13 +6,15 @@ import { artworkAt } from '../../shared/links';
 import { Icon } from './Icon';
 import { useColors } from './theme';
 
-/** A vinyl record: black, a few grooves, and a label in the app's two colors. */
+/** A vinyl record: dark, with a visible edge, a few grooves, and a label in the app's two colors. */
 export function Record({ size, label }: { size: number; label?: string }) {
   const c = useColors();
   const r = size / 2;
+  // A thin lighter edge: on a dark background the black disc alone disappears.
+  const rim = Math.max(1, size / 60);
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-      <Circle cx={r} cy={r} r={r} fill={c.record} />
+      <Circle cx={r} cy={r} r={r - rim / 2} fill={c.record} stroke={c.recordRim} strokeWidth={rim} />
       {[0.92, 0.82, 0.72, 0.62, 0.52].map((k) => (
         <Circle key={k} cx={r} cy={r} r={r * k} fill="none" stroke={c.recordGroove} strokeWidth={Math.max(0.6, size / 220)} />
       ))}
