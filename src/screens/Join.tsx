@@ -18,7 +18,7 @@ interface Preview {
 export function JoinWithCode() {
   const [code, setCode] = useState('');
   return (
-    <View style={{ gap: space.md }}>
+    <View style={{ gap: space.lg }}>
       <Field label="Have an invite?" value={code} onChangeText={setCode} placeholder="Paste the link or type the code" autoCapitalize="characters" autoCorrect={false} />
       <Button
         label="Look it up"
@@ -84,7 +84,7 @@ export function JoinScreen() {
       {preview ? (
         <Card style={{ gap: space.lg }}>
           <T v="title">Join {preview.name}?</T>
-          <View style={{ gap: space.sm }}>
+          <View style={{ gap: space.md }}>
             {preview.members.map((m, i) => (
               <Row key={`${m}-${i}`} gap={space.sm}>
                 <Avatar name={m} size={28} />

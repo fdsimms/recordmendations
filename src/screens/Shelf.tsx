@@ -52,7 +52,7 @@ export function ShelfScreen() {
 
   return (
     <Screen topInset onRefresh={reload} refreshing={loading && !!data}>
-      <View style={{ gap: space.sm }}>
+      <View style={{ gap: space.md }}>
         <T v="display">Shelf</T>
         {data && data.length > 0 ? (
           <T soft>
@@ -64,7 +64,7 @@ export function ShelfScreen() {
       {error && !data ? <ErrorNote message={error} onRetry={reload} /> : null}
       {!data && !error ? <Loading /> : null}
       {data && data.length > 0 ? (
-        <View style={{ gap: space.md }}>
+        <View style={{ gap: space.lg }}>
           <Choice<Filter>
             options={[
               { value: 'all', label: 'All' },
@@ -84,7 +84,7 @@ export function ShelfScreen() {
       ) : null}
       {data && data.length > 0 && shown.length === 0 ? <T soft>Nothing here with those filters.</T> : null}
       {months.map(([month, items]) => (
-        <View key={month} style={{ gap: space.md }}>
+        <View key={month} style={{ gap: space.lg }}>
           <T v="label">{month}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
             {items.map((h) => {

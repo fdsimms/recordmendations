@@ -6,6 +6,13 @@ struct ShareApi {
   let base: URL
   let token: String
 
+  /// One track of an album (shared/types.ts Track); `key` is trackKey there.
+  struct Track: Decodable {
+    let disc: Int
+    let number: Int
+    let title: String
+    var key: String { "\(disc)-\(number)" }
+  }
   struct Album: Decodable {
     let id: String
     /// "album", "episode", "video" or "mix" (shared/types.ts AlbumKind). For anything but an album,
@@ -17,6 +24,8 @@ struct ShareApi {
     let artworkUrl: String?
     let trackCount: Int?
     let durationMs: Int?
+    /// Empty for anything but an album. Optional so an older server still decodes.
+    let tracks: [Track]?
     var isEpisode: Bool { kind == "episode" }
     /// "album", "episode", "video", "mix": how the card names it.
     var noun: String { kind ?? "album" }
@@ -61,8 +70,8 @@ struct ShareApi {
   func resolve(link: String) async throws -> Album { try await call("POST", "/albums/resolve", ["url": link]) }
   func groups() async throws -> [Group] { try await call("GET", "/groups") }
   func me() async throws -> Me { try await call("GET", "/me") }
-  func send(groupId: String, albumId: String, to: String?, note: String) async throws -> Sent {
-    try await call("POST", "/recs", ["groupId": groupId, "albumId": albumId, "toUserId": to ?? NSNull(), "note": note])
+  func send(groupId: String, albumId: String, to: String?, note: String, meaning: String, favoriteTracks: [String]) async throws -> Sent {
+    try await call("POST", "/recs", ["groupId": groupId, "albumId": albumId, "toUserId": to ?? NSNull(), "note": note, "meaning": meaning, "favoriteTracks": favoriteTracks])
   }
 
   private func call<T: Decodable>(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> T {

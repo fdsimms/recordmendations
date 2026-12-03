@@ -2,7 +2,6 @@
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { hourLabel } from '../../shared/day';
 import { PODCAST_SERVICE_NAMES, PODCAST_SERVICES, SERVICE_NAMES, SERVICES } from '../../shared/links';
 import type { Group, Me } from '../../shared/types';
 import { del, messageOf } from '../lib/api';
@@ -14,7 +13,7 @@ import { Avatar, Button, Card, Choice, Divider, Field, ListRow, Screen, Section,
 import { useAppearance, type AppearanceChoice } from '../ui/appearance';
 import { space } from '../ui/theme';
 import { JoinWithCode } from './Join';
-import { DROP_HOURS } from './Welcome';
+import { HourChoice } from '../ui/HourChoice';
 
 export function YouScreen() {
   const me = useMe();
@@ -34,7 +33,6 @@ export function YouScreen() {
       notify("Couldn't save that", messageOf(e));
     }
   };
-  const hours = DROP_HOURS.includes(me.dropHour) ? DROP_HOURS : [...DROP_HOURS, me.dropHour].sort((a, b) => a - b);
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   return (
@@ -63,12 +61,12 @@ export function YouScreen() {
 
       <Section title="Listening">
         <Card style={{ gap: space.lg }}>
-          <View style={{ gap: space.sm }}>
+          <View style={{ gap: space.md }}>
             <T>Open albums in</T>
             <Choice options={SERVICES.map((s) => ({ value: s, label: SERVICE_NAMES[s] }))} value={me.service} onChange={(service) => void save({ service })} />
           </View>
           <Divider />
-          <View style={{ gap: space.sm }}>
+          <View style={{ gap: space.md }}>
             <T>Open podcasts in</T>
             <Choice options={PODCAST_SERVICES.map((s) => ({ value: s, label: PODCAST_SERVICE_NAMES[s] }))} value={me.podcastService} onChange={(podcastService) => void save({ podcastService })} />
             <T v="small" soft>
@@ -76,9 +74,9 @@ export function YouScreen() {
             </T>
           </View>
           <Divider />
-          <View style={{ gap: space.sm }}>
+          <View style={{ gap: space.md }}>
             <T>New picks arrive at</T>
-            <Choice options={hours.map((h) => ({ value: h, label: hourLabel(h) }))} value={me.dropHour} onChange={(dropHour) => void save({ dropHour })} />
+            <HourChoice value={me.dropHour} onChange={(dropHour) => void save({ dropHour })} />
             <T v="small" soft>
               {me.timeZone === deviceZone ? `Your time zone: ${me.timeZone.replace(/_/g, ' ')}.` : `Set to ${me.timeZone.replace(/_/g, ' ')}, but this device is in ${deviceZone.replace(/_/g, ' ')}.`}
             </T>
@@ -88,7 +86,7 @@ export function YouScreen() {
       </Section>
 
       <Section title="Notifications">
-        <Card style={{ gap: space.md }}>
+        <Card style={{ gap: space.lg }}>
           {pushSupported ? (
             permission === 'granted' ? (
               <>
@@ -96,7 +94,7 @@ export function YouScreen() {
                 <Toggle label="Reviews and comments" hint="On albums you sent or got." value={me.pushActivity} onChange={(pushActivity) => void save({ pushActivity })} />
               </>
             ) : (
-              <View style={{ gap: space.sm }}>
+              <View style={{ gap: space.md }}>
                 <T soft>{permission === 'denied' ? pushCopy.denied : 'Get a notification when your album arrives.'}</T>
                 {permission === 'undetermined' ? (
                   <Button label="Turn on notifications" kind="secondary" icon="bell" onPress={async () => setPermission((await registerForPush(true)) ? 'granted' : await pushPermission())} />
@@ -129,7 +127,7 @@ export function YouScreen() {
       </Section>
 
       <Section title="Groups">
-        <Card style={{ gap: space.xs }}>
+        <Card style={{ gap: space.sm }}>
           {groups?.map((g) => (
             <ListRow key={g.id} title={g.name} subtitle={g.members.map((m) => m.name).join(', ')} onPress={() => router.push(`/group/${g.id}`)} />
           ))}
@@ -142,7 +140,7 @@ export function YouScreen() {
       </Section>
 
       <Section title="Account">
-        <View style={{ gap: space.md }}>
+        <View style={{ gap: space.lg }}>
           <Button label="Sign out" kind="secondary" onPress={() => void signOut()} />
           <Button
             label="Delete my account"

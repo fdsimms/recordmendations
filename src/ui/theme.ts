@@ -26,6 +26,10 @@ const light = {
   star: '#D94FD9',
   record: '#18141F',
   recordGroove: '#2E2838',
+  recordRim: '#18141F',
+  artEdge: 'rgba(34, 28, 46, 0.1)',
+  artGlow: '#000000',
+  artGlowOpacity: 0.25,
   scrim: 'rgba(20, 14, 28, 0.45)',
 };
 
@@ -46,8 +50,13 @@ const dark: typeof light = {
   pink: '#D978EA',
   highlightInk: '#15111C',
   star: '#EE8BFF',
-  record: '#0B080F',
-  recordGroove: '#2B2535',
+  record: '#352C44',
+  recordGroove: '#54496A',
+  recordRim: '#9A8FB0',
+  // The cover gets a light hairline and a soft accent glow instead of a shadow nobody can see.
+  artEdge: 'rgba(255, 255, 255, 0.18)',
+  artGlow: '#EE8BFF',
+  artGlowOpacity: 0.35,
   scrim: 'rgba(0, 0, 0, 0.6)',
 };
 

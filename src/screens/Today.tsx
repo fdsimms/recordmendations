@@ -38,7 +38,7 @@ export function TodayScreen() {
 
   return (
     <Screen topInset onRefresh={reload} refreshing={loading && !!data}>
-      <View style={{ gap: space.sm }}>
+      <View style={{ gap: space.md }}>
         <Wordmark size={26} />
         {data ? (
           <Row style={{ justifyContent: 'space-between' }}>
@@ -132,7 +132,7 @@ function MyPickCard({ pick, groupName }: { pick: NonNullable<TodayGroup['myPick'
   return (
     <Card onPress={() => router.push(`/rec/${pick.recId}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
       <AlbumArt uri={pick.album.artworkUrl} size={72} radius={8} />
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, gap: 4 }}>
         <T v="label">Today's {kindNoun(pick.album.kind)} is your pick</T>
         <T v="heading" numberOfLines={1}>
           {pick.album.title}
@@ -178,7 +178,7 @@ function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => vo
         <View style={{ alignItems: 'center' }}>
           <AlbumArt uri={d.album.artworkUrl} size={d.album.kind === 'video' ? 300 : 210} wide={d.album.kind === 'video'} record={d.album.kind === 'album'} />
         </View>
-        <View style={{ gap: space.sm }}>
+        <View style={{ gap: space.md }}>
           <AlbumTitle album={d.album} big />
           <T v="small" soft>
             {albumFacts(d.album)}
@@ -190,7 +190,7 @@ function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => vo
             {d.club ? `${d.from.name}'s pick for ${d.groupName}` : `Picked by ${d.from.name}${d.toEveryone ? ' for everyone' : ''}`}
           </T>
         </Row>
-        <SenderNote note={d.note} from={d.from.name} />
+        <SenderNote note={d.note} from={d.from.name} meaning={d.meaning} favoriteTracks={d.favoriteTracks} tracks={d.album.tracks} />
       </Pressable>
       <OpenButtons album={d.album} me={me} />
       <View style={{ height: 1, backgroundColor: c.border }} />
@@ -248,7 +248,7 @@ function ActivityList({ items }: { items: Activity[] }) {
         {items.map((a, i) => (
           <Pressable key={`${a.recId}-${a.at}-${i}`} onPress={() => router.push(`/rec/${a.recId}`)} style={({ pressed }) => ({ flexDirection: 'row', gap: space.md, opacity: pressed ? 0.7 : 1 })}>
             <AlbumArt uri={a.album.artworkUrl} size={48} radius={6} />
-            <View style={{ flex: 1, gap: 2 }}>
+            <View style={{ flex: 1, gap: 4 }}>
               <T v="small">
                 <T v="small" style={{ fontFamily: font.semi }}>
                   {a.who.name}
