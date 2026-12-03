@@ -350,13 +350,8 @@ function SenderTools({ rec, onChanged }: { rec: RecDetail; onChanged: () => void
     );
   }
   return (
-<<<<<<< HEAD
     <View style={{ gap: space.lg }}>
-      {rec.note ? <SenderNote note={rec.note} from="Your note" /> : null}
-=======
-    <View style={{ gap: space.md }}>
       <SenderNote note={rec.note} from={rec.from.name} own meaning={rec.meaning} favoriteTracks={rec.favoriteTracks} tracks={rec.album.tracks} />
->>>>>>> origin/master
       <Row wrap gap={space.sm}>
         <Button label={said ? 'Edit what you said' : 'Add a note'} kind="secondary" small icon="edit" onPress={() => setEditing(true)} />
         {stillGoing ? (
