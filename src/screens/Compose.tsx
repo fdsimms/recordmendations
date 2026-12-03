@@ -55,7 +55,7 @@ export function ComposeScreen() {
     return (
       <Screen>
         <T v="heading">None of your groups take {a.kind === 'episode' ? 'podcast episodes' : a.kind === 'album' ? 'albums' : 'videos and mixes'}</T>
-        <T soft>Whoever started a group can change what it shares on the group's page, under "What it shares".</T>
+        <T soft>Whoever started a group can change what it shares on the group's page, under "Shareables".</T>
         <Button label="Back" kind="secondary" onPress={() => router.back()} />
       </Screen>
     );

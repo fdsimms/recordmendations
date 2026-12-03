@@ -44,6 +44,26 @@ export function GroupScreen() {
   return (
     <Screen keyboard>
       <Stack.Screen options={{ title: g.name }} />
+      {admin ? (
+      <Section title="Club name">
+        <Field
+          value={name ?? g.name}
+          onChangeText={setName}
+          maxLength={40}
+          returnKeyType="done"
+          onBlur={async () => {
+            if (name === null || !name.trim() || name.trim() === g.name) return;
+            try {
+              await patch(`/groups/${g.id}`, { name });
+              invalidate();
+            } catch (e) {
+              notify("Couldn't rename the group", messageOf(e));
+            }
+          }}
+        />
+      </Section>
+      ) : null}
+
       <Section title="Invite">
         <Card>
           <T soft>Send this link to anyone you want in {g.name}. They sign in with their email and they're in.</T>
@@ -136,26 +156,6 @@ export function GroupScreen() {
 
       <GroupSettings g={g} admin={admin} adminNames={adminNames} />
 
-      {admin ? (
-      <Section title="Name">
-        <Field
-          value={name ?? g.name}
-          onChangeText={setName}
-          maxLength={40}
-          returnKeyType="done"
-          onBlur={async () => {
-            if (name === null || !name.trim() || name.trim() === g.name) return;
-            try {
-              await patch(`/groups/${g.id}`, { name });
-              invalidate();
-            } catch (e) {
-              notify("Couldn't rename the group", messageOf(e));
-            }
-          }}
-        />
-      </Section>
-      ) : null}
-
       <Button
         label={`Leave ${g.name}`}
         kind="danger"
@@ -199,7 +199,7 @@ export function NewGroupScreen() {
   return (
     <Screen keyboard>
       <T soft>A group is the people who send each other albums: the two of you, or a few friends. You'll get a link to invite them next.</T>
-      <Field label="Name" value={name} onChangeText={setName} placeholder="e.g. Us, or Book Club" autoFocus maxLength={40} returnKeyType="done" onSubmitEditing={() => name.trim() && void create()} error={error} />
+      <Field label="Club name" value={name} onChangeText={setName} placeholder="e.g. Us, or Book Club" autoFocus maxLength={40} returnKeyType="done" onSubmitEditing={() => name.trim() && void create()} error={error} />
       <Button label="Start the group" onPress={() => void create()} busy={busy} disabled={!name.trim()} />
     </Screen>
   );
@@ -263,7 +263,7 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
         </View>
         <Divider />
         <View style={{ gap: space.xs }}>
-          <T>What it shares</T>
+          <T v="label">Shareables</T>
           {SHARE_KINDS.map((k) => {
             const on = g.shares.includes(k);
             return (
