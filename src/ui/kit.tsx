@@ -101,8 +101,11 @@ export function Screen({
   contentStyle,
   keyboard,
   wide,
+  backdrop,
 }: {
   children: React.ReactNode;
+  /** Drawn behind the page and staying put while it scrolls (`ArtGlow`). */
+  backdrop?: React.ReactNode;
   /** A page that uses the room on a desktop window (Today, Shelf); the rest stay a column. */
   wide?: boolean;
   topInset?: boolean;
@@ -113,9 +116,9 @@ export function Screen({
 }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  return (
+  const page = (
     <ScrollView
-      style={{ flex: 1, backgroundColor: c.bg }}
+      style={{ flex: 1, backgroundColor: backdrop ? 'transparent' : c.bg }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode={keyboard ? 'interactive' : 'on-drag'}
@@ -136,6 +139,13 @@ export function Screen({
     >
       {children}
     </ScrollView>
+  );
+  if (!backdrop) return page;
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {backdrop}
+      {page}
+    </View>
   );
 }
 

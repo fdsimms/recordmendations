@@ -13,6 +13,7 @@ import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
 import { AlbumTitle, OpenButtons, SenderNote, albumFacts } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
+import { ArtGlow } from '../ui/ArtGlow';
 import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Columns, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { Stars } from '../ui/Stars';
@@ -39,8 +40,11 @@ export function TodayScreen() {
   const updateDelivery = (d: Delivery) =>
     setData((v) => v && { ...v, groups: v.groups.map((g) => (g.today?.id === d.id ? { ...g, today: d } : g)) });
 
+  // The first of today's albums lights the top of the page.
+  const glowArt = data?.groups.find((g) => g.today?.album.artworkUrl)?.today?.album.artworkUrl;
+
   return (
-    <Screen wide topInset onRefresh={reload} refreshing={loading && !!data}>
+    <Screen wide topInset onRefresh={reload} refreshing={loading && !!data} backdrop={glowArt ? <ArtGlow uri={glowArt} /> : undefined}>
       <View style={{ gap: space.md }}>
         {nameInNav ? null : <Wordmark size={26} />}
         {data ? (
@@ -185,7 +189,7 @@ function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => vo
     }
   };
   return (
-    <Card style={{ padding: space.xl, gap: space.lg }}>
+    <Card style={{ padding: space.xl, gap: space.lg, backgroundColor: c.surfaceOverArt }}>
       <Pressable onPress={() => router.push(`/rec/${d.recId}`)} accessibilityRole="button" accessibilityLabel={`${d.album.title} by ${d.album.artist}. Open details.`} style={{ gap: space.lg }}>
         <View style={{ alignItems: 'center' }}>
           <AlbumArt uri={d.album.artworkUrl} size={d.album.kind === 'video' ? 300 : 210} wide={d.album.kind === 'video'} record={d.album.kind === 'album'} />
