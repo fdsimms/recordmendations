@@ -127,6 +127,8 @@ export function deliveryView(db: DB, d: DeliveryRow): Delivery {
     sender_id: string;
     album_id: string;
     note: string;
+    meaning: string;
+    favorite_tracks: string;
     to_user_id: string | null;
     group_name: string;
   };
@@ -141,6 +143,8 @@ export function deliveryView(db: DB, d: DeliveryRow): Delivery {
     dayKey: d.day_key,
     from: person(db, rec.sender_id),
     note: rec.note,
+    meaning: rec.meaning,
+    favoriteTracks: JSON.parse(rec.favorite_tracks) as string[],
     toEveryone: rec.to_user_id === null,
     club: !!rec.club,
     ratings: usesRatings(db, d.group_id),
@@ -251,6 +255,8 @@ interface RecRow {
   to_user_id: string | null;
   album_id: string;
   note: string;
+  meaning: string;
+  favorite_tracks: string;
   position: number;
   withdrawn_at: string | null;
   created_at: string;
@@ -306,6 +312,8 @@ export function queueView(db: DB, userId: string): QueuedRec[] {
       groupId: r.group_id,
       album: getAlbum(db, r.album_id),
       note: r.note,
+      meaning: r.meaning,
+      favoriteTracks: JSON.parse(r.favorite_tracks) as string[],
       to: r.to_user_id ? person(db, r.to_user_id) : null,
       position: r.position,
       createdAt: r.created_at,
@@ -350,6 +358,8 @@ export function recDetail(db: DB, recId: string, viewer: string): RecDetail {
     from: person(db, rec.sender_id),
     to: rec.to_user_id ? person(db, rec.to_user_id) : null,
     note: rec.note,
+    meaning: rec.meaning,
+    favoriteTracks: JSON.parse(rec.favorite_tracks) as string[],
     album: getAlbum(db, rec.album_id),
     createdAt: rec.created_at,
     withdrawn: !!rec.withdrawn_at,

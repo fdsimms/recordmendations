@@ -23,6 +23,9 @@ other, and every morning the next one arrives. It also works for a small group o
   picking from its recent episodes, or paste or share a link from Apple Podcasts, Spotify, Overcast
   or Pocket Casts. Everyone picks their own podcast app (Apple Podcasts, Spotify, Overcast, Pocket
   Casts or YouTube), and most episodes can also play in any web browser.
+- **Say more than a note.** Along with why they'll like it, a pick can carry what it means to you and the
+  tracks you love most, checked off from the album's own list. They show to the people it reaches, and
+  you can change them any time.
 - **Videos and mixes.** A group can also share YouTube videos (a Tiny Desk concert, a live set, a
   music documentary) and mixes on SoundCloud, Mixcloud or NTS. These come by link, pasted or shared
   from the app, and play on their own site in any web browser.

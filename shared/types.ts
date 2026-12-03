@@ -9,6 +9,9 @@ export interface Track {
   ms: number | null;
 }
 
+/** How a track is named in a favorites list (a review's, or a sender's): its disc and number. */
+export const trackKey = (t: Pick<Track, 'disc' | 'number'>) => `${t.disc}-${t.number}`;
+
 /**
  * What gets sent: an album, a podcast episode, a video (YouTube) or a mix (SoundCloud, Mixcloud,
  * NTS). They share one shape (and one table) because they travel the same way. For anything but an
@@ -156,6 +159,10 @@ export interface Delivery {
   from: Person;
   /** Why the sender picked it ("Put this on for your run"). */
   note: string;
+  /** What it means to the sender, in their words. Empty when they left it out. */
+  meaning: string;
+  /** The sender's own favorite tracks (`trackKey`s), not the reader's: those are in `mine`. */
+  favoriteTracks: string[];
   /** True when it was sent to the whole group rather than only to them. */
   toEveryone: boolean;
   /** True when it's an album club's pick: everyone in the group got it the same day. */
@@ -209,6 +216,8 @@ export interface QueuedRec {
   groupId: string;
   album: Album;
   note: string;
+  meaning: string;
+  favoriteTracks: string[];
   to: Person | null;
   position: number;
   createdAt: string;
@@ -224,6 +233,9 @@ export interface RecDetail {
   from: Person;
   to: Person | null;
   note: string;
+  meaning: string;
+  /** The sender's favorite tracks (`trackKey`s). */
+  favoriteTracks: string[];
   album: Album;
   createdAt: string;
   withdrawn: boolean;
@@ -268,6 +280,7 @@ export const QUEUE_MAX = 2;
 
 export const NOTE_MAX = 1000;
 export const REC_NOTE_MAX = 280;
+export const REC_MEANING_MAX = 500;
 export const COMMENT_MAX = 1000;
 export const NAME_MAX = 40;
 export const GROUP_NAME_MAX = 40;

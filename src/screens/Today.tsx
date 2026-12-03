@@ -190,7 +190,7 @@ function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => vo
             {d.club ? `${d.from.name}'s pick for ${d.groupName}` : `Picked by ${d.from.name}${d.toEveryone ? ' for everyone' : ''}`}
           </T>
         </Row>
-        <SenderNote note={d.note} from={d.from.name} />
+        <SenderNote note={d.note} from={d.from.name} meaning={d.meaning} favoriteTracks={d.favoriteTracks} tracks={d.album.tracks} />
       </Pressable>
       <OpenButtons album={d.album} me={me} />
       <View style={{ height: 1, backgroundColor: c.border }} />
