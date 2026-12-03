@@ -90,7 +90,7 @@ export function ComposeScreen() {
 
   return (
     <Screen keyboard>
-      <Stack.Screen options={{ title: `Send this ${kindNoun(a.kind)}` }} />
+      <Stack.Screen options={{ title: 'New recordmendation' }} />
       <View style={{ gap: space.lg, alignItems: 'center' }}>
         <AlbumArt uri={a.artworkUrl} size={a.kind === 'video' ? 280 : 180} wide={a.kind === 'video'} record={a.kind === 'album'} />
         <View style={{ alignSelf: 'stretch', gap: space.md }}>
