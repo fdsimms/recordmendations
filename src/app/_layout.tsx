@@ -43,6 +43,8 @@ function RootStack() {
         headerTitleStyle: { fontFamily: font.heading, color: c.ink },
         headerStyle: { backgroundColor: c.bg },
         headerShadowVisible: false,
+        // On the web a title sits right after the back arrow and reads as its label; iOS centers already.
+        headerTitleAlign: 'center',
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: c.bg },
       }}

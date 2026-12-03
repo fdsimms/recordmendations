@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { artworkAt } from '../../shared/links';
 import { Icon } from './Icon';
@@ -40,27 +40,39 @@ export function AlbumArt({ uri, size, record, radius = 10, wide }: { uri: string
   const peek = size * 0.34;
   const px = Math.round(size * 2);
   const src = artworkAt(uri, px > 600 ? 600 : px) ?? uri;
+  // The outer view carries the shadow (an overflow-hidden view clips its own on iOS); the inner one
+  // clips the picture and draws the hairline edge that keeps a dark cover visible on a dark page.
   const cover = (
     <View
       style={{
         width: size,
         height,
         borderRadius: radius,
-        overflow: 'hidden',
         backgroundColor: c.fill,
-        alignItems: 'center',
-        justifyContent: 'center',
-        shadowColor: '#000',
-        shadowOpacity: record ? 0.25 : 0,
-        shadowRadius: 12,
+        shadowColor: c.artGlow,
+        shadowOpacity: record ? c.artGlowOpacity : 0,
+        shadowRadius: 16,
         shadowOffset: { width: 0, height: 6 },
       }}
     >
-      {src ? (
-        <Image source={{ uri: src }} style={{ width: size, height }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />
-      ) : (
-        <Icon name="note" size={height * 0.35} color={c.inkFaint} />
-      )}
+      <View
+        style={{
+          width: size,
+          height,
+          borderRadius: radius,
+          overflow: 'hidden',
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: c.artEdge,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {src ? (
+          <Image source={{ uri: src }} style={{ width: size, height }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />
+        ) : (
+          <Icon name="note" size={height * 0.35} color={c.inkFaint} />
+        )}
+      </View>
     </View>
   );
   if (!record) return cover;
