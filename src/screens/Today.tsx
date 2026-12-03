@@ -17,7 +17,7 @@ import { ArtGlow } from '../ui/ArtGlow';
 import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Columns, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { Stars } from '../ui/Stars';
-import { font, radius, space, useColors, useIsWide } from '../ui/theme';
+import { font, radius, space, useColors } from '../ui/theme';
 import { Wordmark } from '../ui/Wordmark';
 import { JoinWithCode } from './Join';
 
@@ -33,9 +33,8 @@ const names = (people: Person[]) => (people.length <= 2 ? people.map((p) => p.na
 export function TodayScreen() {
   const me = useMe();
   const { data, error, loading, reload, setData } = useApi<TodayView>('/today');
-  // On a wide web window the name sits in the navigation bar already.
-  const wide = useIsWide();
-  const nameInNav = Platform.OS === 'web' && wide;
+  // On the web the name sits in the navigation bar already (WebTabs).
+  const nameInNav = Platform.OS === 'web';
 
   const updateDelivery = (d: Delivery) =>
     setData((v) => v && { ...v, groups: v.groups.map((g) => (g.today?.id === d.id ? { ...g, today: d } : g)) });
