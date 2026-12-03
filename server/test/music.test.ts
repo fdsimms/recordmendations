@@ -76,6 +76,19 @@ describe('pasted links from other services', () => {
     expect(asked.some((u) => u.includes('upc=634904032463'))).toBe(true);
   });
 
+  it('reads a pasted Spotify album from its page when the Spotify key no longer works', async () => {
+    const { f } = fakeFetch([
+      ['https://accounts.spotify.com/api/token', () => new Response('{"error":"invalid_client"}', { status: 400 })],
+      ['https://open.spotify.com/album/', html('<html><head><title>In Rainbows - Album by Radiohead | Spotify</title><meta property="og:title" content="In Rainbows"></head></html>')],
+      [/lookup\?country=US&id=/, json(lookup)],
+      ['https://itunes.apple.com/search', json(search)],
+      ['https://itunes.apple.com/lookup', json(lookup)],
+    ]);
+    const music = new CatalogMusic({ fetch: f, spotify: new SpotifyApi('id', 'secret', f) });
+    const a = await music.resolve({ url: 'https://open.spotify.com/album/5vkqYmiPBYLaalcmjujWxK' });
+    expect(a).toMatchObject({ title: 'In Rainbows', appleId: '1109714933', spotifyId: '5vkqYmiPBYLaalcmjujWxK' });
+  });
+
   it('keeps a Bandcamp album that the catalog doesn’t have, with its own link and art', async () => {
     const { f } = fakeFetch([
       ['https://someband.bandcamp.com/', html('<meta property="og:title" content="Basement Tapes, by Some Band"><meta property="og:image" content="https://f4.bcbits.com/img/a1.jpg">')],

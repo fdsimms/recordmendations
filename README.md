@@ -87,7 +87,8 @@ Once:
 1. **API on Fly.io.** `fly apps create recordmendations-api`, `fly volumes create recordmendations_data --size 1 --region ewr`,
    then the secrets: `fly secrets set RESEND_API_KEY=...` (the same Resend account as Wishy; the
    frankiesimms.com domain is already verified there). Optional: `SPOTIFY_CLIENT_ID` and
-   `SPOTIFY_CLIENT_SECRET` from a Spotify developer app, for exact Spotify links. Sign-ups are
+   `SPOTIFY_CLIENT_SECRET` from a Spotify developer app, for exact Spotify links. Spotify blocks the
+   Web API for an app whose owner has no Premium subscription, so skip these without one. Sign-ups are
    invite-only (`SIGNUPS = "invite"` in `fly.toml`), so the first account needs to be allowed in:
    `fly secrets set SIGNUP_EMAILS=you@example.com` (a comma-separated list). Deploy with
    `fly deploy --ha=false`, or add a `FLY_API_TOKEN` repo secret (`fly tokens create deploy`) and every
