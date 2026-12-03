@@ -119,7 +119,7 @@ export function SendScreen() {
           <T soft>None of your groups take {MODE_WORDS[mode]} yet. Whoever started a group can turn them on in the group's page, under "Shareables".</T>
         </Card>
       ) : null}
-      <View style={{ gap: space.sm }}>
+      <View style={{ gap: space.md }}>
         <Field
           value={q}
           onChangeText={setQ}
@@ -153,7 +153,7 @@ export function SendScreen() {
         albums.length === 0 ? (
           <T soft>Nothing in the catalog matches “{q.trim()}”. Try the artist's name too, or paste a link from Spotify, Apple Music, YouTube Music, Bandcamp, Tidal or Deezer.</T>
         ) : (
-          <View style={{ gap: space.sm }}>
+          <View style={{ gap: space.md }}>
             {albums.map((r) => (
               <ResultRow
                 key={r.appleId}
@@ -168,7 +168,7 @@ export function SendScreen() {
         )
       ) : null}
       {mode === 'podcasts' && podcasts && show ? (
-        <View style={{ gap: space.md }}>
+        <View style={{ gap: space.lg }}>
           <Row>
             <Button label="All results" kind="ghost" small icon="chevronUp" onPress={() => setShow(null)} />
           </Row>
@@ -194,7 +194,7 @@ export function SendScreen() {
           <>
             {podcasts.shows.length ? (
               <Section title="Shows">
-                <View style={{ gap: space.sm }}>
+                <View style={{ gap: space.md }}>
                   {podcasts.shows.map((p) => (
                     <ResultRow
                       key={p.showId}
@@ -210,7 +210,7 @@ export function SendScreen() {
             ) : null}
             {podcasts.episodes.length ? (
               <Section title="Episodes">
-                <View style={{ gap: space.sm }}>
+                <View style={{ gap: space.md }}>
                   {podcasts.episodes.map((e) => (
                     <EpisodeRow key={e.episodeId} e={e} withShow busy={opening === e.episodeId} onPress={() => void choose({ episodeId: e.episodeId, showId: e.showId }, e.episodeId)} />
                   ))}
@@ -327,7 +327,7 @@ function Queue() {
                 </T>
               }
             >
-              <Card style={{ gap: space.md }}>
+              <Card style={{ gap: space.lg }}>
                 {list.map((r, i) => (
                   <QueueRow key={r.id} r={r} club={g.mode === 'club'} first={i === 0} last={i === list.length - 1} onMove={(by) => void move(g.id, r.id, by)} />
                 ))}

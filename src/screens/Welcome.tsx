@@ -36,19 +36,19 @@ export function WelcomeScreen() {
 
   return (
     <Screen topInset keyboard contentStyle={{ paddingTop: 56, gap: space.xxl }}>
-      <View style={{ gap: space.md }}>
+      <View style={{ gap: space.lg }}>
         <Wordmark size={30} />
         <T v="title">Welcome! A few things first.</T>
       </View>
       <Field label="What do your friends call you?" value={name} onChangeText={setName} placeholder="e.g. Frankie" autoFocus autoComplete="given-name" textContentType="givenName" maxLength={40} />
-      <View style={{ gap: space.md }}>
+      <View style={{ gap: space.lg }}>
         <T v="label">Where do you listen?</T>
         <Choice options={SERVICES.map((s) => ({ value: s, label: SERVICE_NAMES[s] }))} value={service} onChange={setService} />
         <T v="small" soft>
           Albums open here, whichever app the person who picked them uses. When the exact album can't be found here, it opens a search for it.
         </T>
       </View>
-      <View style={{ gap: space.md }}>
+      <View style={{ gap: space.lg }}>
         <T v="label">When should your album arrive?</T>
         <HourChoice value={dropHour} onChange={setDropHour} />
         <T v="small" soft>

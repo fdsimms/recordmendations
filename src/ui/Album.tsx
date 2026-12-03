@@ -26,7 +26,7 @@ export function albumFacts(a: Pick<Album, 'kind' | 'year' | 'genre' | 'trackCoun
 
 export function AlbumTitle({ album, big }: { album: Pick<Album, 'title' | 'artist'>; big?: boolean }) {
   return (
-    <View style={{ gap: 6, alignItems: 'flex-start' }}>
+    <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
       <Highlight kind="title" v={big ? 'title' : 'heading'}>
         {album.title}
       </Highlight>
@@ -59,7 +59,7 @@ export function OpenButtons({ album, me }: { album: Album; me: Pick<Me, 'service
     ...(album.links.other ? [{ label: 'Original link', url: album.links.other }] : []),
   ];
   return (
-    <View style={{ gap: space.md }}>
+    <View style={{ gap: space.lg }}>
       <Button label={`${mine.exact ? 'Open' : mine.showOnly ? 'Open the show' : 'Find it'} in ${name}`} icon="play" onPress={() => void openLink(mine.url)} />
       <Row gap={space.lg} wrap style={{ justifyContent: 'center' }}>
         {[...others, ...extra].map((o) => (
