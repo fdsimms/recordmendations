@@ -100,7 +100,7 @@ Once:
    and enforce HTTPS once its certificate is ready.
    DNS (Namecheap, Advanced DNS): four `A` records for `@` pointing at GitHub Pages
    (185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153), a `CNAME` for `www` to
-   `fdsimms.github.io`, and a `CNAME` for `api` to `recordmendations-api.fly.dev`. Remove any old
+   `fdsimms.github.io`, and the `A` and `AAAA` records for `api` that `fly certs add` prints. Remove any old
    records for `@` and `www` (a Netlify one, or Namecheap's parking page) first.
 3. **iPhone app.** `npx eas-cli init` once (it creates the Expo project and writes its id into
    app.json; notifications need it), then `npm run build:ios` on the Mac builds it locally, and
