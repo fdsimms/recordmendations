@@ -1,3 +1,4 @@
+import { useWindowDimensions } from 'react-native';
 import { useScheme } from './appearance';
 
 /**
@@ -69,6 +70,15 @@ export const size = { display: 34, title: 26, heading: 19, body: 16, small: 14, 
 
 /** The widest a column of content gets on a big screen (the web app on a laptop). */
 export const READABLE = 620;
+
+/** The widest the pages that use two columns get (Today, Shelf), and the window width from which they do. */
+export const WIDE = 1040;
+export const WIDE_FROM = 800;
+
+/** Whether the window is wide enough for the desktop layout (a laptop, not a phone's browser). */
+export function useIsWide(): boolean {
+  return useWindowDimensions().width >= WIDE_FROM;
+}
 
 /** A color for a person's initial, steady for the same name. */
 export function personColor(name: string, c: Colors): string {

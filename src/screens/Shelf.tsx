@@ -8,7 +8,7 @@ import { useApi } from '../lib/useApi';
 import { AlbumArt } from '../ui/AlbumArt';
 import { Choice, ErrorNote, Loading, Screen, T } from '../ui/kit';
 import { Stars } from '../ui/Stars';
-import { font, READABLE, space, useColors } from '../ui/theme';
+import { font, space, useColors, WIDE, WIDE_FROM } from '../ui/theme';
 
 type Filter = 'all' | 'received' | 'sent';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -21,8 +21,8 @@ export function ShelfScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   const [person, setPerson] = useState<string | null>(null);
   const { width } = useWindowDimensions();
-  const cols = width > 500 ? 4 : 3;
-  const inner = Math.min(width, READABLE) - (space.xl - 4) * 2;
+  const cols = width >= WIDE_FROM ? 6 : width > 500 ? 4 : 3;
+  const inner = Math.min(width, WIDE) - (space.xl - 4) * 2;
   const tile = (inner - space.md * (cols - 1)) / cols;
 
   const people = useMemo(() => {
@@ -51,7 +51,7 @@ export function ShelfScreen() {
   const first = data?.length ? data[data.length - 1].dayKey : null;
 
   return (
-    <Screen topInset onRefresh={reload} refreshing={loading && !!data}>
+    <Screen wide topInset onRefresh={reload} refreshing={loading && !!data}>
       <View style={{ gap: space.sm }}>
         <T v="display">Shelf</T>
         {data && data.length > 0 ? (

@@ -15,9 +15,9 @@ import { invalidate, useApi } from '../lib/useApi';
 import { AlbumTitle, OpenButtons, SenderNote, albumFacts } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
 import { Icon } from '../ui/Icon';
-import { Avatar, Button, Card, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, tap } from '../ui/kit';
+import { Avatar, Button, Card, Columns, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, tap } from '../ui/kit';
 import { Stars, ratingWord } from '../ui/Stars';
-import { font, space, useColors } from '../ui/theme';
+import { font, space, useColors, useIsWide } from '../ui/theme';
 
 const trackKey = (t: Track) => `${t.disc}-${t.number}`;
 const duration = (ms: number | null) => (ms ? `${Math.floor(ms / 60000)}:${String(Math.round((ms % 60000) / 1000)).padStart(2, '0')}` : '');
@@ -26,6 +26,7 @@ export function RecScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const me = useMe();
   const { data, error, reload, setData } = useApi<RecDetail>(`/recs/${id}`);
+  const wide = useIsWide();
 
   useEffect(() => {
     void post(`/recs/${id}/read`).catch(() => undefined);
@@ -53,9 +54,9 @@ export function RecScreen() {
   const club = data.club;
   const ratings = data.reviews.map((r) => r.rating).filter((n): n is number => !!n);
 
-  return (
-    <Screen keyboard>
-      <Stack.Screen options={{ title: data.album.title }} />
+  // On a wide window the album and its tracks sit beside your review and the conversation.
+  const intro = (
+    <>
       <View style={{ alignItems: 'center' }}>
         <AlbumArt
           uri={data.album.artworkUrl}
@@ -82,6 +83,10 @@ export function RecScreen() {
       </View>
       {isSender ? <SenderTools rec={data} onChanged={reload} /> : <SenderNote note={data.note} from={data.from.name} />}
       <OpenButtons album={data.album} me={me} />
+    </>
+  );
+  const review = (
+    <>
       {mine ? <MyReview d={mine} ratings={data.ratings} onChange={setMine} onOpened={data.hiddenReviews > 0 ? reload : undefined} /> : null}
       {data.hiddenReviews > 0 ? (
         <Card>
@@ -94,6 +99,10 @@ export function RecScreen() {
           </T>
         </Card>
       ) : null}
+    </>
+  );
+  const about = (
+    <>
       {data.album.kind === 'episode' && data.album.description ? (
         <Section title="About this episode">
           <Card>
@@ -102,6 +111,10 @@ export function RecScreen() {
         </Section>
       ) : null}
       {data.album.tracks.length > 0 ? <Tracklist tracks={data.album.tracks} mine={mine} reviews={others} onChange={setMine} /> : null}
+    </>
+  );
+  const rest = (
+    <>
       {others.length > 0 ? (
         <Section title={isSender ? 'What they thought' : 'What the others thought'}>
           {ratings.length > 1 ? (
@@ -120,6 +133,35 @@ export function RecScreen() {
         </T>
       ) : null}
       <Comments rec={data} onChange={(rec) => setData(rec)} />
+    </>
+  );
+
+  return (
+    <Screen keyboard wide>
+      <Stack.Screen options={{ title: data.album.title }} />
+      {wide ? (
+        <Columns
+          main={
+            <>
+              {intro}
+              {about}
+            </>
+          }
+          side={
+            <>
+              {review}
+              {rest}
+            </>
+          }
+        />
+      ) : (
+        <>
+          {intro}
+          {review}
+          {about}
+          {rest}
+        </>
+      )}
     </Screen>
   );
 }

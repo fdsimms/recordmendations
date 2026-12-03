@@ -6,8 +6,6 @@ const PATHS = {
   disc: null,
   send: 'M21 3 10.5 13.5 M21 3l-6.5 18-4-8.5L2 8.5 21 3z',
   queue: 'M4 6h16 M4 12h16 M4 18h10',
-  shelf: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
-  person: null,
   plus: 'M12 5v14 M5 12h14',
   chevronRight: 'M9 6l6 6-6 6',
   chevronUp: 'M6 15l6-6 6 6',
@@ -43,14 +41,6 @@ export function Icon({ name, size = 24, color, strokeWidth = 2, fill }: { name: 
           <Circle cx={12} cy={12} r={9} {...common} />
           <Circle cx={12} cy={12} r={2.5} {...common} fill={fill ?? 'none'} />
           <Path d="M12 6.5a5.5 5.5 0 0 1 5.5 5.5" {...common} />
-        </>
-      );
-      break;
-    case 'person':
-      body = (
-        <>
-          <Circle cx={12} cy={8} r={4} {...common} fill={fill ?? 'none'} />
-          <Path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" {...common} />
         </>
       );
       break;

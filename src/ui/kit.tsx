@@ -20,7 +20,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { font, personColor, radius, READABLE, size, space, useColors } from './theme';
+import { font, personColor, radius, READABLE, size, space, useColors, useIsWide, WIDE } from './theme';
 import { Icon, type IconName } from './Icon';
 
 // ==== Type ====
@@ -100,8 +100,11 @@ export function Screen({
   refreshing = false,
   contentStyle,
   keyboard,
+  wide,
 }: {
   children: React.ReactNode;
+  /** A page that uses the room on a desktop window (Today, Shelf); the rest stay a column. */
+  wide?: boolean;
   topInset?: boolean;
   onRefresh?: () => void;
   refreshing?: boolean;
@@ -124,7 +127,7 @@ export function Screen({
           paddingTop: (topInset ? insets.top : 0) + space.lg,
           paddingBottom: insets.bottom + 96,
           width: '100%',
-          maxWidth: READABLE,
+          maxWidth: wide ? WIDE : READABLE,
           alignSelf: 'center',
           gap: space.xl,
         },
@@ -133,6 +136,28 @@ export function Screen({
     >
       {children}
     </ScrollView>
+  );
+}
+
+/**
+ * Two columns side by side on a desktop window, one after the other everywhere else. With nothing
+ * in `side` the main column keeps a readable width instead of stretching across the page.
+ */
+export function Columns({ main, side }: { main: React.ReactNode; side?: React.ReactNode }) {
+  const wide = useIsWide();
+  if (!wide) {
+    return (
+      <>
+        {main}
+        {side}
+      </>
+    );
+  }
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl }}>
+      <View style={{ flex: side ? 3 : undefined, width: side ? undefined : '100%', maxWidth: side ? undefined : READABLE, gap: space.xl }}>{main}</View>
+      {side ? <View style={{ flex: 2, gap: space.xl }}>{side}</View> : null}
+    </View>
   );
 }
 
