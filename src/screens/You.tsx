@@ -2,7 +2,6 @@
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { hourLabel } from '../../shared/day';
 import { PODCAST_SERVICE_NAMES, PODCAST_SERVICES, SERVICE_NAMES, SERVICES } from '../../shared/links';
 import type { Group, Me } from '../../shared/types';
 import { del, messageOf } from '../lib/api';
@@ -14,7 +13,7 @@ import { Avatar, Button, Card, Choice, Divider, Field, ListRow, Screen, Section,
 import { useAppearance, type AppearanceChoice } from '../ui/appearance';
 import { space } from '../ui/theme';
 import { JoinWithCode } from './Join';
-import { DROP_HOURS } from './Welcome';
+import { HourChoice } from '../ui/HourChoice';
 
 export function YouScreen() {
   const me = useMe();
@@ -34,7 +33,6 @@ export function YouScreen() {
       notify("Couldn't save that", messageOf(e));
     }
   };
-  const hours = DROP_HOURS.includes(me.dropHour) ? DROP_HOURS : [...DROP_HOURS, me.dropHour].sort((a, b) => a - b);
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   return (
@@ -78,7 +76,7 @@ export function YouScreen() {
           <Divider />
           <View style={{ gap: space.md }}>
             <T>New picks arrive at</T>
-            <Choice options={hours.map((h) => ({ value: h, label: hourLabel(h) }))} value={me.dropHour} onChange={(dropHour) => void save({ dropHour })} />
+            <HourChoice value={me.dropHour} onChange={(dropHour) => void save({ dropHour })} />
             <T v="small" soft>
               {me.timeZone === deviceZone ? `Your time zone: ${me.timeZone.replace(/_/g, ' ')}.` : `Set to ${me.timeZone.replace(/_/g, ' ')}, but this device is in ${deviceZone.replace(/_/g, ' ')}.`}
             </T>

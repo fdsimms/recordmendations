@@ -15,7 +15,7 @@ import { shareLink } from '../lib/share';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
 import { Avatar, Button, Card, Choice, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, Toggle } from '../ui/kit';
-import { space, useColors } from '../ui/theme';
+import { radius, space, useColors } from '../ui/theme';
 
 export function GroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -108,11 +108,19 @@ export function GroupScreen() {
               {i > 0 ? <Divider /> : null}
               <Row>
                 <Avatar name={m.name} size={32} />
-                <T style={{ flex: 1 }}>
-                  {m.name}
-                  {m.id === me.id ? ' (you)' : ''}
-                  {isAdmin ? ' · admin' : ''}
-                </T>
+                <Row gap={space.sm} style={{ flex: 1 }}>
+                  <T style={{ flexShrink: 1 }} numberOfLines={1}>
+                    {m.name}
+                    {m.id === me.id ? ' (you)' : ''}
+                  </T>
+                  {isAdmin ? (
+                    <View style={{ backgroundColor: c.fill, borderRadius: radius.pill, paddingVertical: 2, paddingHorizontal: space.sm }}>
+                      <T v="label" color={c.accent} style={{ letterSpacing: 0.8 }}>
+                        Admin
+                      </T>
+                    </View>
+                  ) : null}
+                </Row>
                 {admin && m.id !== me.id ? (
                   <IconButton
                     icon="close"
@@ -149,9 +157,11 @@ export function GroupScreen() {
             );
           })}
         </Card>
-        <T v="small" soft>
-          {admin ? (g.admins.length === 1 ? "You're the admin." : `The admins are ${adminNames}.`) : `${adminNames.charAt(0).toUpperCase()}${adminNames.slice(1)} ${g.admins.length === 1 ? 'is the admin' : 'are the admins'}: they can change how the group works, rename it and invite with a new link.`}
-        </T>
+        {admin && g.admins.length === 1 ? null : (
+          <T v="small" soft>
+            {admin ? `The admins are ${adminNames}.` : `${adminNames.charAt(0).toUpperCase()}${adminNames.slice(1)} ${g.admins.length === 1 ? 'is the admin' : 'are the admins'}: they can change how the group works, rename it and invite with a new link.`}
+          </T>
+        )}
       </Section>
 
       <GroupSettings g={g} admin={admin} adminNames={adminNames} />

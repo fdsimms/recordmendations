@@ -271,7 +271,7 @@ export function Field({ label, hint, error, style, ...props }: TextInputProps & 
           style,
         ]}
       />
-      {error ? <T v="small" color={c.danger}>{error}</T> : hint ? <T v="small" soft>{hint}</T> : null}
+      {error ? <T v="small" color={c.danger}>{error}</T> : hint ? <T v="small" soft style={{ textAlign: 'right' }}>{hint}</T> : null}
     </View>
   );
 }

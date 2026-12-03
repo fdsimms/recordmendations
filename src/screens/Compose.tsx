@@ -6,7 +6,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { groupTakes, kindNoun, QUEUE_MAX, REC_NOTE_MAX, type Album, type Group, type QueuedRec } from '../../shared/types';
+import { groupTakes, kindNoun, QUEUE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, type Album, type Group, type QueuedRec } from '../../shared/types';
 import { linedUpIn } from './Send';
 import { messageOf, post } from '../lib/api';
 import { notify } from '../lib/confirm';
@@ -15,6 +15,7 @@ import { invalidate, useApi } from '../lib/useApi';
 import { AlbumTitle, albumFacts } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
 import { Button, Choice, ErrorNote, Field, Loading, Screen, T } from '../ui/kit';
+import { TrackPicker } from '../ui/TrackPicker';
 import { space } from '../ui/theme';
 
 export function ComposeScreen() {
@@ -26,6 +27,8 @@ export function ComposeScreen() {
   const [groupId, setGroupId] = useState<string | null>(null);
   const [to, setTo] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [meaning, setMeaning] = useState('');
+  const [favorites, setFavorites] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Only the groups that take this kind of pick (an albums-only group can't get an episode).
@@ -72,7 +75,7 @@ export function ComposeScreen() {
     setBusy(true);
     setError(null);
     try {
-      const r = await post<{ id: string; deliveredNow: boolean }>('/recs', { groupId: group.id, albumId: a.id, toUserId: to, note });
+      const r = await post<{ id: string; deliveredNow: boolean }>('/recs', { groupId: group.id, albumId: a.id, toUserId: to, note, meaning, favoriteTracks: favorites });
       invalidate();
       const who = to ? others.find((o) => o.id === to)?.name : 'everyone';
       const noun = kindNoun(a.kind);
@@ -119,14 +122,32 @@ export function ComposeScreen() {
         <T soft>Nobody else is in {group?.name} yet. It'll wait in your queue until someone joins.</T>
       )}
       <Field
-        label="Why they'll like it"
+        label="Why they'll like it (optional)"
         value={note}
         onChangeText={setNote}
-        placeholder="Optional. e.g. Put this on for your run."
+        placeholder="e.g. Put this on for your run."
         multiline
         maxLength={REC_NOTE_MAX}
         hint={`${note.length}/${REC_NOTE_MAX}`}
       />
+      <Field
+        label="What it means to me"
+        value={meaning}
+        onChangeText={setMeaning}
+        placeholder="Optional. e.g. I played this on repeat the summer I moved."
+        multiline
+        maxLength={REC_MEANING_MAX}
+        hint={`${meaning.length}/${REC_MEANING_MAX}`}
+      />
+      {a.tracks.length > 0 ? (
+        <View style={{ gap: space.md }}>
+          <T v="label">My favorite tracks</T>
+          <TrackPicker tracks={a.tracks} value={favorites} onChange={setFavorites} />
+          <T v="small" soft>
+            Optional. Check the ones you love most.
+          </T>
+        </View>
+      ) : null}
       {full ? (
         <T soft>
           You already have {QUEUE_MAX} lined up for {others.length === 1 && !club ? others[0].name : group?.name}. Add another once one of them goes out.
