@@ -1,15 +1,13 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { hourLabel } from '../../shared/day';
 import { SERVICE_NAMES, SERVICES, type Service } from '../../shared/links';
 import { messageOf } from '../lib/api';
 import { pushSupported, registerForPush } from '../lib/push';
 import { useMe, useSession } from '../lib/session';
 import { Button, Choice, ErrorNote, Field, Screen, T, Toggle } from '../ui/kit';
+import { HourChoice } from '../ui/HourChoice';
 import { space } from '../ui/theme';
 import { Wordmark } from '../ui/Wordmark';
-
-export const DROP_HOURS = [5, 6, 7, 8, 9, 10, 12, 17];
 
 /** The first screen after signing up: a name, where they listen, and when their album arrives. */
 export function WelcomeScreen() {
@@ -52,7 +50,7 @@ export function WelcomeScreen() {
       </View>
       <View style={{ gap: space.md }}>
         <T v="label">When should your album arrive?</T>
-        <Choice options={DROP_HOURS.map((h) => ({ value: h, label: hourLabel(h) }))} value={dropHour} onChange={setDropHour} />
+        <HourChoice value={dropHour} onChange={setDropHour} />
         <T v="small" soft>
           Each morning (or whenever you pick), the next album someone lined up for you shows up.
         </T>

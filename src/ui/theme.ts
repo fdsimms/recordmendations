@@ -26,6 +26,7 @@ const light = {
   star: '#D94FD9',
   record: '#18141F',
   recordGroove: '#2E2838',
+  recordRim: '#18141F',
   artEdge: 'rgba(34, 28, 46, 0.1)',
   artGlow: '#000000',
   artGlowOpacity: 0.25,
@@ -49,10 +50,10 @@ const dark: typeof light = {
   pink: '#D978EA',
   highlightInk: '#15111C',
   star: '#EE8BFF',
-  // Near-black vanishes on the dark page, so the record is a lifted gray-plum, the cover gets a
-  // light hairline and a soft glow in the accent color instead of a shadow nobody can see.
-  record: '#2A2336',
-  recordGroove: '#4A4059',
+  record: '#352C44',
+  recordGroove: '#54496A',
+  recordRim: '#9A8FB0',
+  // The cover gets a light hairline and a soft accent glow instead of a shadow nobody can see.
   artEdge: 'rgba(255, 255, 255, 0.18)',
   artGlow: '#EE8BFF',
   artGlowOpacity: 0.35,

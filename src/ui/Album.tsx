@@ -1,7 +1,7 @@
 /** How an album is shown: its title and artist highlighted, the small facts, and where to play it. */
 import React from 'react';
 import { Pressable, View } from 'react-native';
-import type { Album, Me } from '../../shared/types';
+import { trackKey, type Album, type Me, type Track } from '../../shared/types';
 import { shortDate } from '../../shared/day';
 import { episodeLinkFor, linkFor, PODCAST_SERVICE_NAMES, PODCAST_SERVICES, SERVICE_NAMES, SERVICES, webItemAction } from '../../shared/links';
 import { openLink } from '../lib/open';
@@ -82,16 +82,36 @@ export function OpenButtons({ album, me }: { album: Album; me: Pick<Me, 'service
   );
 }
 
-/** What the sender said about it, as a quote with their name. */
-export function SenderNote({ note, from }: { note: string; from: string }) {
+/**
+ * What the sender said about it, as a quote with their name, then what it means to them and the
+ * tracks they love most (`tracks` are the album's, so a key can be shown as a title).
+ */
+export function SenderNote({ note, from, own, meaning = '', favoriteTracks = [], tracks = [] }: { note: string; from: string; own?: boolean; meaning?: string; favoriteTracks?: string[]; tracks?: Track[] }) {
   const c = useColors();
-  if (!note) return null;
+  const favorites = tracks.filter((t) => favoriteTracks.includes(trackKey(t))).map((t) => t.title);
+  if (!note && !meaning && favorites.length === 0) return null;
   return (
-    <View style={{ borderLeftWidth: 3, borderLeftColor: c.pink, paddingLeft: space.md, gap: 2 }}>
-      <T style={{ fontStyle: 'italic' }}>“{note}”</T>
-      <T v="small" soft>
-        {from}
-      </T>
+    <View style={{ gap: space.md }}>
+      {note ? (
+        <View style={{ borderLeftWidth: 3, borderLeftColor: c.pink, paddingLeft: space.md, gap: 2 }}>
+          <T style={{ fontStyle: 'italic' }}>“{note}”</T>
+          <T v="small" soft>
+            {own ? 'Your note' : from}
+          </T>
+        </View>
+      ) : null}
+      {meaning ? (
+        <View style={{ gap: 2 }}>
+          <T v="label">What it means to {own ? 'you' : from}</T>
+          <T selectable>{meaning}</T>
+        </View>
+      ) : null}
+      {favorites.length ? (
+        <View style={{ gap: 2 }}>
+          <T v="label">{own ? 'Your' : `${from}'s`} favorite tracks</T>
+          <T>{favorites.join(', ')}</T>
+        </View>
+      ) : null}
     </View>
   );
 }
