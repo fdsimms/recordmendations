@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { hourLabel } from '../../shared/day';
 import { SERVICE_NAMES, SERVICES, type Service } from '../../shared/links';
 import { messageOf } from '../lib/api';
-import { pushSupported, registerForPush } from '../lib/push';
+import { pushCopy, pushSupported, registerForPush } from '../lib/push';
 import { useMe, useSession } from '../lib/session';
 import { Button, Choice, ErrorNote, Field, Screen, T, Toggle } from '../ui/kit';
 import { space } from '../ui/theme';
@@ -60,7 +60,14 @@ export function WelcomeScreen() {
       {pushSupported ? (
         <Toggle label="Notify me when it arrives" hint="Plus when someone reviews an album you sent." value={notify} onChange={setNotify} />
       ) : (
-        <Toggle label="Email me when one arrives" hint="The web app can't send notifications, so this is how you'll know." value={emailDrops} onChange={setEmailDrops} />
+        <View style={{ gap: space.md }}>
+          <Toggle label="Email me when one arrives" hint={pushCopy.emailHint} value={emailDrops} onChange={setEmailDrops} />
+          {pushCopy.installHint ? (
+            <T v="small" soft>
+              {pushCopy.installHint}
+            </T>
+          ) : null}
+        </View>
       )}
       {error ? <ErrorNote message={error} /> : null}
       <Button label="Let's go" onPress={() => void done()} busy={busy} disabled={!name.trim()} />

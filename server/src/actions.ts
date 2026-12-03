@@ -7,7 +7,7 @@ import type { UserRow } from './auth.ts';
 import type { Ctx } from './context.ts';
 import { type DB, iso, newId, tx } from './db.ts';
 import { HttpError, notFound } from './errors.ts';
-import { pushTo } from './push.ts';
+import { isWebToken, parseWebToken, pushTo } from './push.ts';
 import { getAlbum } from './albums.ts';
 import { canSeeRec, deliveryRow, displayName, groupShares, isAdmin, isMember, recRow, usesRatings } from './views.ts';
 
@@ -96,7 +96,8 @@ export function deleteAccount(db: DB, user: UserRow) {
 
 export function addPushToken(db: DB, user: UserRow, token: unknown, now: Date) {
   const t = String(token ?? '');
-  if (!/^(Expo|Exponent)PushToken\[[^\]]+\]$/.test(t)) throw new HttpError(400, "That isn't a notification token.");
+  const ok = /^(Expo|Exponent)PushToken\[[^\]]+\]$/.test(t) || (isWebToken(t) && parseWebToken(t));
+  if (!ok) throw new HttpError(400, "That isn't a notification token.");
   db.prepare('INSERT INTO push_tokens (token, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT(token) DO UPDATE SET user_id = excluded.user_id').run(t, user.id, iso(now));
 }
 

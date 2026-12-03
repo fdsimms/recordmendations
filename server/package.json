@@ -2,16 +2,20 @@
   "name": "recordmendations-server",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "dev": "node --watch src/index.ts",
     "start": "node src/index.ts"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.7",
-    "hono": "^4.6.14"
+    "hono": "^4.6.14",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
-    "@types/node": "^22.18.0"
+    "@types/node": "^22.18.0",
+    "@types/web-push": "^3.6.4"
   }
 }

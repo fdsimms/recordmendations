@@ -94,6 +94,7 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     act.deleteAccount(db, c.get('user'));
     return c.json({ ok: true });
   });
+  app.get('/push/web-key', (c) => c.json({ key: ctx.vapidPublicKey }));
   app.post('/push-tokens', async (c) => {
     act.addPushToken(db, c.get('user'), (await body(c)).token, ctx.now());
     return c.json({ ok: true });

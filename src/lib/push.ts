@@ -13,6 +13,13 @@ import { post } from './api';
 
 export const pushSupported = true;
 
+/** The words that differ from the web app's (src/lib/push.web.ts). */
+export const pushCopy: { denied: string; installHint: string | null; emailHint: string | undefined } = {
+  denied: 'Notifications are off for Recordmendations. Turn them on in the Settings app, under Notifications.',
+  installHint: null,
+  emailHint: undefined,
+};
+
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
 });
