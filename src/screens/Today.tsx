@@ -4,7 +4,7 @@
  */
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { dayLabel, hourLabel, upcomingDayLabel } from '../../shared/day';
 import { kindNoun, type Activity, type Delivery, type Person, type TodayGroup, type TodayView } from '../../shared/types';
 import { messageOf, patch, post } from '../lib/api';
@@ -14,9 +14,9 @@ import { invalidate, useApi } from '../lib/useApi';
 import { AlbumTitle, OpenButtons, SenderNote, albumFacts } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
 import { Icon } from '../ui/Icon';
-import { Avatar, Button, Card, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { Avatar, Button, Card, Columns, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { Stars } from '../ui/Stars';
-import { font, radius, space, useColors } from '../ui/theme';
+import { font, radius, space, useColors, useIsWide } from '../ui/theme';
 import { Wordmark } from '../ui/Wordmark';
 import { JoinWithCode } from './Join';
 
@@ -32,14 +32,17 @@ const names = (people: Person[]) => (people.length <= 2 ? people.map((p) => p.na
 export function TodayScreen() {
   const me = useMe();
   const { data, error, loading, reload, setData } = useApi<TodayView>('/today');
+  // On a wide web window the name sits in the navigation bar already.
+  const wide = useIsWide();
+  const nameInNav = Platform.OS === 'web' && wide;
 
   const updateDelivery = (d: Delivery) =>
     setData((v) => v && { ...v, groups: v.groups.map((g) => (g.today?.id === d.id ? { ...g, today: d } : g)) });
 
   return (
-    <Screen topInset onRefresh={reload} refreshing={loading && !!data}>
+    <Screen wide topInset onRefresh={reload} refreshing={loading && !!data}>
       <View style={{ gap: space.md }}>
-        <Wordmark size={26} />
+        {nameInNav ? null : <Wordmark size={26} />}
         {data ? (
           <Row style={{ justifyContent: 'space-between' }}>
             <T v="small" soft>
@@ -51,12 +54,21 @@ export function TodayScreen() {
       </View>
       {error && !data ? <ErrorNote message={error} onRetry={reload} /> : null}
       {!data && !error ? <Loading /> : null}
-      {data && data.groups.length === 0 ? <NoGroups /> : null}
-      {data?.groups.map((g) => (
-        <GroupToday key={g.group.id} g={g} meId={me.id} many={data.groups.length > 1} dropHour={data.dropHour} todayKey={data.dayKey} onChange={updateDelivery} />
-      ))}
-      {data && data.activity.length > 0 ? <ActivityList items={data.activity} /> : null}
-      {data && data.backlog.length > 0 ? <Backlog items={data.backlog} todayKey={data.dayKey} /> : null}
+      {data ? (
+        <Columns
+          main={data.groups.length === 0 ? <NoGroups /> : data.groups.map((g) => (
+            <GroupToday key={g.group.id} g={g} meId={me.id} many={data.groups.length > 1} dropHour={data.dropHour} todayKey={data.dayKey} onChange={updateDelivery} />
+          ))}
+          side={
+            data.activity.length > 0 || data.backlog.length > 0 ? (
+              <>
+                {data.activity.length > 0 ? <ActivityList items={data.activity} /> : null}
+                {data.backlog.length > 0 ? <Backlog items={data.backlog} todayKey={data.dayKey} /> : null}
+              </>
+            ) : undefined
+          }
+        />
+      ) : null}
     </Screen>
   );
 }
