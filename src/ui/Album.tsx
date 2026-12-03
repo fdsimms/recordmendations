@@ -26,7 +26,7 @@ export function albumFacts(a: Pick<Album, 'kind' | 'year' | 'genre' | 'trackCoun
 
 export function AlbumTitle({ album, big }: { album: Pick<Album, 'title' | 'artist'>; big?: boolean }) {
   return (
-    <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
+    <View style={{ alignItems: 'flex-start' }}>
       <Highlight kind="title" v={big ? 'title' : 'heading'}>
         {album.title}
       </Highlight>

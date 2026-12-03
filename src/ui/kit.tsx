@@ -79,7 +79,7 @@ export function Highlight({ kind, children, v = 'heading', numberOfLines }: { ki
         v={v}
         color={c.highlightInk}
         numberOfLines={numberOfLines}
-        style={{ backgroundColor: kind === 'title' ? c.mint : c.pink, paddingHorizontal: 6, borderRadius: 4, overflow: 'hidden', flexShrink: 1 }}
+        style={{ backgroundColor: kind === 'title' ? c.mint : c.pink, paddingHorizontal: 6, flexShrink: 1 }}
       >
         {children}
       </T>
