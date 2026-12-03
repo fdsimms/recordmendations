@@ -26,6 +26,9 @@ const light = {
   star: '#D94FD9',
   record: '#18141F',
   recordGroove: '#2E2838',
+  artEdge: 'rgba(34, 28, 46, 0.1)',
+  artGlow: '#000000',
+  artGlowOpacity: 0.25,
   scrim: 'rgba(20, 14, 28, 0.45)',
 };
 
@@ -46,8 +49,13 @@ const dark: typeof light = {
   pink: '#D978EA',
   highlightInk: '#15111C',
   star: '#EE8BFF',
-  record: '#0B080F',
-  recordGroove: '#2B2535',
+  // Near-black vanishes on the dark page, so the record is a lifted gray-plum, the cover gets a
+  // light hairline and a soft glow in the accent color instead of a shadow nobody can see.
+  record: '#2A2336',
+  recordGroove: '#4A4059',
+  artEdge: 'rgba(255, 255, 255, 0.18)',
+  artGlow: '#EE8BFF',
+  artGlowOpacity: 0.35,
   scrim: 'rgba(0, 0, 0, 0.6)',
 };
 
