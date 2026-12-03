@@ -4,11 +4,11 @@ app = "recordmendations-api"
 primary_region = "ewr"
 
 [env]
-  WEB_URL = "https://frankiesimms.com/recordmendations/"
-  WEB_ORIGINS = "https://frankiesimms.com,https://www.frankiesimms.com"
+  WEB_URL = "https://recordmendations.com/"
+  WEB_ORIGINS = "https://recordmendations.com,https://www.recordmendations.com"
   DATABASE_PATH = "/data/recordmendations.db"
   PORT = "8080"
-  MAIL_FROM = "Recordmendations <albums@frankiesimms.com>"
+  MAIL_FROM = "Recordmendations <hello@recordmendations.com>"
   # New accounts only through a group's invite link, or for the emails in the SIGNUP_EMAILS secret.
   SIGNUPS = "invite"
 

@@ -4,7 +4,7 @@ One album a day, picked by someone who knows you. Frankie and Brittany each line
 other, and every morning the next one arrives. It also works for a small group of friends.
 
 - **iPhone app** (Expo, built locally like Franki) and the **same app on the web** at
-  [frankiesimms.com/recordmendations](https://frankiesimms.com/recordmendations/).
+  [recordmendations.com](https://recordmendations.com/).
 - **Your own streaming service.** Each person picks Spotify, Apple Music or YouTube Music, and albums
   open in theirs, whatever the sender uses (as a search there when the exact album can't be matched,
   which is always the case for YouTube Music, and for Spotify without Spotify credentials). Find an album by searching, or paste a link from Spotify,
@@ -85,17 +85,23 @@ To point a phone at the API on your computer: `EXPO_PUBLIC_API_URL=http://<your-
 Once:
 
 1. **API on Fly.io.** `fly apps create recordmendations-api`, `fly volumes create recordmendations_data --size 1 --region ewr`,
-   then the secrets: `fly secrets set RESEND_API_KEY=...` (the same Resend account as Wishy; the
-   frankiesimms.com domain is already verified there). Optional: `SPOTIFY_CLIENT_ID` and
+   then the secrets: `fly secrets set RESEND_API_KEY=...` (the same Resend account as Wishy; add
+   recordmendations.com there and put the DNS records it shows in Namecheap, so mail can go out from
+   hello@recordmendations.com). Optional: `SPOTIFY_CLIENT_ID` and
    `SPOTIFY_CLIENT_SECRET` from a Spotify developer app, for exact Spotify links. Spotify blocks the
    Web API for an app whose owner has no Premium subscription, so skip these without one. Sign-ups are
    invite-only (`SIGNUPS = "invite"` in `fly.toml`), so the first account needs to be allowed in:
    `fly secrets set SIGNUP_EMAILS=you@example.com` (a comma-separated list). Deploy with
-   `fly deploy --ha=false`, or add a `FLY_API_TOKEN` repo secret (`fly tokens create deploy`) and every
+   `fly deploy --ha=false`, then `fly certs add api.recordmendations.com` for the API's own address, or add a `FLY_API_TOKEN` repo secret (`fly tokens create deploy`) and every
    push to master that touches the server deploys it. The machine stays on (about $2 a month) so
    albums and notifications arrive on the hour; see the comment in `fly.toml`.
 2. **Web app on GitHub Pages.** Settings, Pages, Source: GitHub Actions. Each push to master that
-   touches the app publishes it at frankiesimms.com/recordmendations/.
+   touches the app publishes it at recordmendations.com: set the custom domain under Settings, Pages,
+   and enforce HTTPS once its certificate is ready.
+   DNS (Namecheap, Advanced DNS): four `A` records for `@` pointing at GitHub Pages
+   (185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153), a `CNAME` for `www` to
+   `fdsimms.github.io`, and a `CNAME` for `api` to `recordmendations-api.fly.dev`. Remove any old
+   records for `@` and `www` (a Netlify one, or Namecheap's parking page) first.
 3. **iPhone app.** `npx eas-cli init` once (it creates the Expo project and writes its id into
    app.json; notifications need it), then `npm run build:ios` on the Mac builds it locally, and
    `npx eas-cli submit -p ios` sends it to TestFlight for both phones.

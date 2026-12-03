@@ -1,5 +1,5 @@
-# Builds the web app and publishes it with GitHub Pages at frankiesimms.com/recordmendations/
-# (a project site under the user site's custom domain). Needs Settings, Pages, Source: GitHub Actions.
+# Builds the web app and publishes it with GitHub Pages at recordmendations.com
+# (custom domain set in Settings, Pages). Needs Settings, Pages, Source: GitHub Actions.
 name: Web
 on:
   push:
@@ -25,7 +25,7 @@ jobs:
       - run: npm ci
       - run: npm run build:web
         env:
-          EXPO_PUBLIC_API_URL: https://recordmendations-api.fly.dev
+          EXPO_PUBLIC_API_URL: https://api.recordmendations.com
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

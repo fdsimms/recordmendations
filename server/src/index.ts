@@ -17,7 +17,7 @@ if (!dev && !env.RESEND_API_KEY) console.warn('RESEND_API_KEY is not set: sign-i
 
 const ctx: Ctx = {
   db,
-  mailer: env.RESEND_API_KEY ? new ResendMailer(env.RESEND_API_KEY, env.MAIL_FROM ?? 'Recordmendations <albums@frankiesimms.com>') : new LogMailer(),
+  mailer: env.RESEND_API_KEY ? new ResendMailer(env.RESEND_API_KEY, env.MAIL_FROM ?? 'Recordmendations <hello@recordmendations.com>') : new LogMailer(),
   pusher: dev && !env.EXPO_PUSH ? new LogPusher() : new ExpoPusher(env.EXPO_ACCESS_TOKEN),
   music: new CatalogMusic({
     spotify: env.SPOTIFY_CLIENT_ID && env.SPOTIFY_CLIENT_SECRET ? new SpotifyApi(env.SPOTIFY_CLIENT_ID, env.SPOTIFY_CLIENT_SECRET) : null,
@@ -52,7 +52,7 @@ async function tick() {
 setInterval(tick, 60_000);
 void tick();
 
-const api = createApp(ctx, { origins: (env.WEB_ORIGINS ?? 'https://frankiesimms.com,https://www.frankiesimms.com').split(',') });
+const api = createApp(ctx, { origins: (env.WEB_ORIGINS ?? 'https://recordmendations.com,https://www.recordmendations.com').split(',') });
 const port = Number(env.PORT ?? 8787);
 serve({
   port,
