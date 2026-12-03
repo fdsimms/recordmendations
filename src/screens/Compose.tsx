@@ -90,7 +90,7 @@ export function ComposeScreen() {
       <Stack.Screen options={{ title: `Send this ${kindNoun(a.kind)}` }} />
       <View style={{ gap: space.lg, alignItems: 'center' }}>
         <AlbumArt uri={a.artworkUrl} size={a.kind === 'video' ? 280 : 180} wide={a.kind === 'video'} record={a.kind === 'album'} />
-        <View style={{ alignSelf: 'stretch', gap: space.sm }}>
+        <View style={{ alignSelf: 'stretch', gap: space.md }}>
           <AlbumTitle album={a} big />
           <T v="small" soft>
             {albumFacts(a)}
@@ -98,7 +98,7 @@ export function ComposeScreen() {
         </View>
       </View>
       {groups.length > 1 ? (
-        <View style={{ gap: space.md }}>
+        <View style={{ gap: space.lg }}>
           <T v="label">Group</T>
           <Choice options={groups.map((g) => ({ value: g.id as string | null, label: g.name }))} value={groupId} onChange={(v) => setGroupId(v)} />
         </View>
@@ -106,7 +106,7 @@ export function ComposeScreen() {
       {club ? (
         <T soft>It goes to everyone in {group?.name} on your next turn.</T>
       ) : others.length > 1 ? (
-        <View style={{ gap: space.md }}>
+        <View style={{ gap: space.lg }}>
           <T v="label">For</T>
           <Choice options={[{ value: null as string | null, label: 'Everyone' }, ...others.map((o) => ({ value: o.id as string | null, label: o.name }))]} value={to} onChange={setTo} />
           <T v="small" soft>

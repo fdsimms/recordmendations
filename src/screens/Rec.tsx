@@ -64,7 +64,7 @@ export function RecScreen() {
           record={data.album.kind === 'album' && !!mine && mine.dayKey === todayKey}
         />
       </View>
-      <View style={{ gap: space.sm }}>
+      <View style={{ gap: space.md }}>
         <AlbumTitle album={data.album} big />
         <T v="small" soft>
           {albumFacts(data.album)}
@@ -175,7 +175,7 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
         </T>
       </Row>
       {ratings ? (
-        <View style={{ gap: space.sm }}>
+        <View style={{ gap: space.md }}>
           <Stars
             value={d.mine.rating}
             size={32}
@@ -307,7 +307,7 @@ function SenderTools({ rec, onChanged }: { rec: RecDetail; onChanged: () => void
   const stillGoing = !rec.withdrawn && rec.waitingFor.length > 0;
   if (editing) {
     return (
-      <View style={{ gap: space.md }}>
+      <View style={{ gap: space.lg }}>
         <Field label="Your note" value={note} onChangeText={setNote} multiline maxLength={REC_NOTE_MAX} placeholder="Why they'll like it" hint={`${note.length}/${REC_NOTE_MAX}`} autoFocus />
         <Row>
           <Button
@@ -333,7 +333,7 @@ function SenderTools({ rec, onChanged }: { rec: RecDetail; onChanged: () => void
     );
   }
   return (
-    <View style={{ gap: space.md }}>
+    <View style={{ gap: space.lg }}>
       {rec.note ? <SenderNote note={rec.note} from="Your note" /> : null}
       <Row wrap gap={space.sm}>
         <Button label={rec.note ? 'Edit note' : 'Add a note'} kind="secondary" small icon="edit" onPress={() => setEditing(true)} />
@@ -393,13 +393,13 @@ function Comments({ rec, onChange }: { rec: RecDetail; onChange: (r: RecDetail) 
           No comments yet.
         </T>
       ) : (
-        <View style={{ gap: space.md }}>
+        <View style={{ gap: space.lg }}>
           {rec.comments.map((cm) => {
             const own = cm.userId === me.id;
             return (
               <View key={cm.id} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' }}>
                 <Avatar name={cm.name} size={28} />
-                <View style={{ flex: 1, backgroundColor: own ? c.fill : c.surface, borderRadius: 14, padding: space.md, gap: 2, borderWidth: own ? 0 : 1, borderColor: c.border }}>
+                <View style={{ flex: 1, backgroundColor: own ? c.fill : c.surface, borderRadius: 14, padding: space.md, gap: 4, borderWidth: own ? 0 : 1, borderColor: c.border }}>
                   <Row style={{ justifyContent: 'space-between' }}>
                     <T v="small" style={{ fontFamily: font.semi }}>
                       {cm.name}

@@ -79,12 +79,12 @@ export function GroupScreen() {
       </Section>
 
       <Section title={`${g.members.length} ${g.members.length === 1 ? 'person' : 'people'}`}>
-        <Card style={{ gap: space.md }}>
+        <Card style={{ gap: space.lg }}>
           {g.members.map((m, i) => {
             const isAdmin = g.admins.includes(m.id);
             const onlyAdmin = isAdmin && g.admins.length === 1;
             return (
-            <View key={m.id} style={{ gap: space.sm }}>
+            <View key={m.id} style={{ gap: space.md }}>
               {i > 0 ? <Divider /> : null}
               <Row>
                 <Avatar name={m.name} size={32} />
@@ -248,7 +248,7 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
   return (
     <Section title="How picks go out">
       <Card style={{ gap: space.lg }}>
-        <View style={{ gap: space.sm }}>
+        <View style={{ gap: space.md }}>
           <Choice<GroupMode>
             options={[
               { value: 'each', label: 'Everyone gets their own' },
@@ -262,7 +262,7 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
           </T>
         </View>
         <Divider />
-        <View style={{ gap: space.xs }}>
+        <View style={{ gap: space.sm }}>
           <T>What it shares</T>
           {SHARE_KINDS.map((k) => {
             const on = g.shares.includes(k);
@@ -289,7 +289,7 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
           onChange={(ratings) => void save({ ratings })}
         />
         <Divider />
-        <View style={{ gap: space.sm }}>
+        <View style={{ gap: space.md }}>
           <T>How often</T>
           <Choice<Cadence> options={CADENCES.map((value) => ({ value, label: CADENCE_LABEL[value] }))} value={g.cadence} onChange={(cadence) => void save({ cadence })} />
           {g.cadence === 'weekly' ? (

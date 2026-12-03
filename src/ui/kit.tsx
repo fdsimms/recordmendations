@@ -138,7 +138,7 @@ export function Screen({
 
 export function Card({ children, style, onPress }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) {
   const c = useColors();
-  const box: ViewStyle = { backgroundColor: c.surface, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, padding: space.lg, gap: space.md };
+  const box: ViewStyle = { backgroundColor: c.surface, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, padding: space.xl - 4, gap: space.lg };
   if (!onPress) return <View style={[box, style]}>{children}</View>;
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [box, pressed && { opacity: 0.85 }, style]}>
@@ -153,7 +153,7 @@ export function Row({ children, gap = space.md, style, wrap }: { children: React
 
 export function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <View style={{ gap: space.md }}>
+    <View style={{ gap: space.lg }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <T v="label">{title}</T>
         {action}
@@ -329,9 +329,9 @@ export function Toggle({ label, hint, value, onChange }: { label: string; hint?:
         tap();
         onChange(!value);
       }}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.xs }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm }}
     >
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, gap: 4 }}>
         <T>{label}</T>
         {hint ? <T v="small" soft>{hint}</T> : null}
       </View>
@@ -356,7 +356,7 @@ export function Avatar({ name, size: s = 32 }: { name: string; size?: number }) 
 export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () => void }) {
   const c = useColors();
   return (
-    <View style={{ gap: space.sm, padding: space.lg, borderRadius: radius.md, backgroundColor: c.fill }}>
+    <View style={{ gap: space.md, padding: space.lg, borderRadius: radius.md, backgroundColor: c.fill }}>
       <T color={c.danger}>{message}</T>
       {onRetry ? <Button label="Try again" kind="secondary" small onPress={onRetry} style={{ alignSelf: 'flex-start' }} /> : null}
     </View>
@@ -385,10 +385,10 @@ export function ListRow({ leading, title, subtitle, onPress, trailing }: { leadi
       disabled={!onPress}
       onPress={onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, opacity: pressed ? 0.7 : 1 })}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, opacity: pressed ? 0.7 : 1 })}
     >
       {leading}
-      <View style={{ flex: 1, gap: 1 }}>
+      <View style={{ flex: 1, gap: 2 }}>
         <T numberOfLines={1}>{title}</T>
         {subtitle ? <T v="small" soft numberOfLines={2}>{subtitle}</T> : null}
       </View>
