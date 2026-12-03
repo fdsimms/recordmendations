@@ -106,7 +106,7 @@ export function SignInScreen() {
             <Button label="Email me a code" onPress={() => void sendCode()} busy={busy} disabled={!email.includes('@')} />
             <T v="small" soft>
               {invited
-                ? 'New here? The same code makes your account.'
+                ? "New here? Enter your email and we'll make your account."
                 : 'Recordmendations is invite-only for now. New here? Ask someone in a group for their invite link, open it, and then sign up.'}
             </T>
           </View>
