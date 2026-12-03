@@ -1,13 +1,13 @@
 /** Every change. Each checks that the person may make it: the app hides buttons, the server decides. */
 import { randomInt } from 'node:crypto';
-import { COMMENT_MAX, GROUP_MEMBERS_MAX, GROUP_MODES, GROUP_NAME_MAX, groupTakes, kindNoun, NAME_MAX, NOTE_MAX, QUEUE_MAX, REC_NOTE_MAX, SHARE_KINDS, type AlbumKind, type GroupMode, type GroupShares, type ShareKind } from '../../shared/types.ts';
+import { COMMENT_MAX, GROUP_MEMBERS_MAX, GROUP_MODES, GROUP_NAME_MAX, groupTakes, kindNoun, NAME_MAX, NOTE_MAX, QUEUE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, SHARE_KINDS, trackKey, type AlbumKind, type GroupMode, type GroupShares, type ShareKind } from '../../shared/types.ts';
 import { CADENCES, isValidTimeZone, shortDate, type Cadence } from '../../shared/day.ts';
 import { PODCAST_SERVICES, SERVICES, type PodcastService } from '../../shared/links.ts';
 import type { UserRow } from './auth.ts';
 import type { Ctx } from './context.ts';
 import { type DB, iso, newId, tx } from './db.ts';
 import { HttpError, notFound } from './errors.ts';
-import { pushTo } from './push.ts';
+import { isWebToken, parseWebToken, pushTo } from './push.ts';
 import { getAlbum } from './albums.ts';
 import { canSeeRec, deliveryRow, displayName, groupShares, isAdmin, isMember, recRow, usesRatings } from './views.ts';
 
@@ -15,6 +15,13 @@ const text = (v: unknown, max: number, what: string) => {
   const s = String(v ?? '').trim();
   if (s.length > max) throw new HttpError(400, `${what} can be up to ${max} characters.`);
   return s;
+};
+
+/** A list of favorite tracks (`disc-number`), checked for shape; one a pick makes is also checked against its album's own tracks. */
+const trackKeys = (v: unknown, onAlbum?: string[]): string[] => {
+  if (!Array.isArray(v) || v.length > 200 || v.some((k) => typeof k !== 'string' || !/^\d+-\d+$/.test(k))) throw new HttpError(400, "Those tracks couldn't be saved.");
+  if (onAlbum && v.some((k) => !onAlbum.includes(k))) throw new HttpError(400, "One of those tracks isn't on this album. Pick them again.");
+  return [...new Set(v as string[])];
 };
 
 const requireMember = (db: DB, groupId: string, userId: string) => {
@@ -96,7 +103,8 @@ export function deleteAccount(db: DB, user: UserRow) {
 
 export function addPushToken(db: DB, user: UserRow, token: unknown, now: Date) {
   const t = String(token ?? '');
-  if (!/^(Expo|Exponent)PushToken\[[^\]]+\]$/.test(t)) throw new HttpError(400, "That isn't a notification token.");
+  const ok = /^(Expo|Exponent)PushToken\[[^\]]+\]$/.test(t) || (isWebToken(t) && parseWebToken(t));
+  if (!ok) throw new HttpError(400, "That isn't a notification token.");
   db.prepare('INSERT INTO push_tokens (token, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT(token) DO UPDATE SET user_id = excluded.user_id').run(t, user.id, iso(now));
 }
 
@@ -246,7 +254,7 @@ export function linedUp(db: DB, userId: string, groupId: string): number {
   ).n;
 }
 
-export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId?: unknown; toUserId?: unknown; note?: unknown }, now: Date): string {
+export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId?: unknown; toUserId?: unknown; note?: unknown; meaning?: unknown; favoriteTracks?: unknown }, now: Date): string {
   const groupId = String(body.groupId ?? '');
   requireMember(db, groupId, user.id);
   const albumId = String(body.albumId ?? '');
@@ -272,6 +280,8 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
   if (to === user.id) throw new HttpError(400, "Pick someone else: albums you send go to the others in the group.");
   if (to && !isMember(db, groupId, to)) throw new HttpError(400, "That person isn't in this group anymore.");
   const note = text(body.note, REC_NOTE_MAX, 'A note');
+  const meaning = text(body.meaning, REC_MEANING_MAX, 'What it means to you');
+  const favorites = trackKeys(body.favoriteTracks ?? [], getAlbum(db, albumId).tracks.map(trackKey));
   if (club) {
     const had = db
       .prepare('SELECT c.day_key FROM club_days c JOIN recs r ON r.id = c.rec_id WHERE c.group_id = ? AND r.album_id = ? ORDER BY c.day_key LIMIT 1')
@@ -299,13 +309,15 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
   }
   const { max } = db.prepare('SELECT MAX(position) AS max FROM recs WHERE group_id = ? AND sender_id = ?').get(groupId, user.id) as { max: number | null };
   const id = newId();
-  db.prepare('INSERT INTO recs (id, group_id, sender_id, to_user_id, album_id, note, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
+  db.prepare('INSERT INTO recs (id, group_id, sender_id, to_user_id, album_id, note, meaning, favorite_tracks, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
     id,
     groupId,
     user.id,
     to,
     albumId,
     note,
+    meaning,
+    JSON.stringify(favorites),
     (max ?? 0) + 1,
     iso(now),
   );
@@ -318,10 +330,15 @@ function ownRec(db: DB, user: UserRow, recId: string) {
   return rec;
 }
 
-/** Changes the note (any time: it's the sender's words) or who it's for (only before it reached anyone). */
-export function editRec(db: DB, user: UserRow, recId: string, body: { note?: unknown; toUserId?: unknown }) {
+/** Changes the note, what it means or the favorite tracks (any time: they're the sender's words) or who it's for (only before it reached anyone). */
+export function editRec(db: DB, user: UserRow, recId: string, body: { note?: unknown; meaning?: unknown; favoriteTracks?: unknown; toUserId?: unknown }) {
   const rec = ownRec(db, user, recId);
   if ('note' in body) db.prepare('UPDATE recs SET note = ? WHERE id = ?').run(text(body.note, REC_NOTE_MAX, 'A note'), recId);
+  if ('meaning' in body) db.prepare('UPDATE recs SET meaning = ? WHERE id = ?').run(text(body.meaning, REC_MEANING_MAX, 'What it means to you'), recId);
+  if ('favoriteTracks' in body) {
+    const tracks = getAlbum(db, rec.album_id).tracks.map(trackKey);
+    db.prepare('UPDATE recs SET favorite_tracks = ? WHERE id = ?').run(JSON.stringify(trackKeys(body.favoriteTracks, tracks)), recId);
+  }
   if ('toUserId' in body) {
     const to = body.toUserId ? String(body.toUserId) : null;
     if (to && (db.prepare('SELECT mode FROM groups WHERE id = ?').get(rec.group_id) as { mode: string }).mode === 'club') {
@@ -382,10 +399,8 @@ export async function reviewDelivery(ctx: Ctx, user: UserRow, deliveryId: string
     reviewed = true;
   }
   if ('favoriteTracks' in body) {
-    const f = body.favoriteTracks;
-    if (!Array.isArray(f) || f.length > 200 || f.some((k) => typeof k !== 'string' || !/^\d+-\d+$/.test(k))) throw new HttpError(400, "Those tracks couldn't be saved.");
     sets.push('favorite_tracks = ?');
-    vals.push(JSON.stringify([...new Set(f)]));
+    vals.push(JSON.stringify(trackKeys(body.favoriteTracks)));
     reviewed = true;
   }
   if (reviewed) {

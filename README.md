@@ -23,6 +23,9 @@ other, and every morning the next one arrives. It also works for a small group o
   picking from its recent episodes, or paste or share a link from Apple Podcasts, Spotify, Overcast
   or Pocket Casts. Everyone picks their own podcast app (Apple Podcasts, Spotify, Overcast, Pocket
   Casts or YouTube), and most episodes can also play in any web browser.
+- **Say more than a note.** Along with why they'll like it, a pick can carry what it means to you and the
+  tracks you love most, checked off from the album's own list. They show to the people it reaches, and
+  you can change them any time.
 - **Videos and mixes.** A group can also share YouTube videos (a Tiny Desk concert, a live set, a
   music documentary) and mixes on SoundCloud, Mixcloud or NTS. These come by link, pasted or shared
   from the app, and play on their own site in any web browser.
@@ -36,8 +39,9 @@ other, and every morning the next one arrives. It also works for a small group o
   Ratings already given are kept, just hidden, and come back if it's turned on again.
 - **Listening.** Rate it (1 to 5), write a note (it saves as you type, like the old app), heart your
   favorite tracks, and talk about it in a comment thread with whoever sent it.
-- **Notifications** on iPhone when your album arrives and when someone reviews or comments. The web
-  app can email you each album instead.
+- **Notifications** when your album arrives and when someone reviews or comments, on iPhone and in the
+  web app (on an iPhone, the web app sends them once it's added to the Home Screen). Email is the
+  fallback for a browser that can't.
 - **Light or dark**, or matching the device (the default), chosen under You and kept on that device.
 - **The shelf**: everything you've sent and been sent, by month, with what everyone thought.
 - **Admins.** Whoever starts a group is its admin, and can make others admins too. Admins change how
@@ -93,7 +97,9 @@ Once:
    invite-only (`SIGNUPS = "invite"` in `fly.toml`), so the first account needs to be allowed in:
    `fly secrets set SIGNUP_EMAILS=you@example.com` (a comma-separated list). Deploy with
    `fly deploy --ha=false`, then `fly certs add api.recordmendations.com` for the API's own address, or add a `FLY_API_TOKEN` repo secret (`fly tokens create deploy`) and every
-   push to master that touches the server deploys it. The machine stays on (about $2 a month) so
+   push to master that touches the server deploys it. For notifications in the web app, make a key
+   pair once, `npx web-push generate-vapid-keys`, then `fly secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=...`;
+   without them the web app doesn't offer notifications (the iPhone app is unaffected). The machine stays on (about $2 a month) so
    albums and notifications arrive on the hour; see the comment in `fly.toml`.
 2. **Web app on GitHub Pages.** Settings, Pages, Source: GitHub Actions. Each push to master that
    touches the app publishes it at recordmendations.com: set the custom domain under Settings, Pages,

@@ -15,7 +15,7 @@ import { shareLink } from '../lib/share';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
 import { Avatar, Button, Card, Choice, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, Toggle } from '../ui/kit';
-import { space, useColors } from '../ui/theme';
+import { radius, space, useColors } from '../ui/theme';
 
 export function GroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -44,6 +44,26 @@ export function GroupScreen() {
   return (
     <Screen keyboard>
       <Stack.Screen options={{ title: g.name }} />
+      {admin ? (
+      <Section title="Club name">
+        <Field
+          value={name ?? g.name}
+          onChangeText={setName}
+          maxLength={40}
+          returnKeyType="done"
+          onBlur={async () => {
+            if (name === null || !name.trim() || name.trim() === g.name) return;
+            try {
+              await patch(`/groups/${g.id}`, { name });
+              invalidate();
+            } catch (e) {
+              notify("Couldn't rename the group", messageOf(e));
+            }
+          }}
+        />
+      </Section>
+      ) : null}
+
       <Section title="Invite">
         <Card>
           <T soft>Send this link to anyone you want in {g.name}. They sign in with their email and they're in.</T>
@@ -79,20 +99,28 @@ export function GroupScreen() {
       </Section>
 
       <Section title={`${g.members.length} ${g.members.length === 1 ? 'person' : 'people'}`}>
-        <Card style={{ gap: space.md }}>
+        <Card style={{ gap: space.lg }}>
           {g.members.map((m, i) => {
             const isAdmin = g.admins.includes(m.id);
             const onlyAdmin = isAdmin && g.admins.length === 1;
             return (
-            <View key={m.id} style={{ gap: space.sm }}>
+            <View key={m.id} style={{ gap: space.md }}>
               {i > 0 ? <Divider /> : null}
               <Row>
                 <Avatar name={m.name} size={32} />
-                <T style={{ flex: 1 }}>
-                  {m.name}
-                  {m.id === me.id ? ' (you)' : ''}
-                  {isAdmin ? ' · admin' : ''}
-                </T>
+                <Row gap={space.sm} style={{ flex: 1 }}>
+                  <T style={{ flexShrink: 1 }} numberOfLines={1}>
+                    {m.name}
+                    {m.id === me.id ? ' (you)' : ''}
+                  </T>
+                  {isAdmin ? (
+                    <View style={{ backgroundColor: c.fill, borderRadius: radius.pill, paddingVertical: 2, paddingHorizontal: space.sm }}>
+                      <T v="label" color={c.accent} style={{ letterSpacing: 0.8 }}>
+                        Admin
+                      </T>
+                    </View>
+                  ) : null}
+                </Row>
                 {admin && m.id !== me.id ? (
                   <IconButton
                     icon="close"
@@ -129,32 +157,14 @@ export function GroupScreen() {
             );
           })}
         </Card>
-        <T v="small" soft>
-          {admin ? (g.admins.length === 1 ? "You're the admin." : `The admins are ${adminNames}.`) : `${adminNames.charAt(0).toUpperCase()}${adminNames.slice(1)} ${g.admins.length === 1 ? 'is the admin' : 'are the admins'}: they can change how the group works, rename it and invite with a new link.`}
-        </T>
+        {admin && g.admins.length === 1 ? null : (
+          <T v="small" soft>
+            {admin ? `The admins are ${adminNames}.` : `${adminNames.charAt(0).toUpperCase()}${adminNames.slice(1)} ${g.admins.length === 1 ? 'is the admin' : 'are the admins'}: they can change how the group works, rename it and invite with a new link.`}
+          </T>
+        )}
       </Section>
 
       <GroupSettings g={g} admin={admin} adminNames={adminNames} />
-
-      {admin ? (
-      <Section title="Name">
-        <Field
-          value={name ?? g.name}
-          onChangeText={setName}
-          maxLength={40}
-          returnKeyType="done"
-          onBlur={async () => {
-            if (name === null || !name.trim() || name.trim() === g.name) return;
-            try {
-              await patch(`/groups/${g.id}`, { name });
-              invalidate();
-            } catch (e) {
-              notify("Couldn't rename the group", messageOf(e));
-            }
-          }}
-        />
-      </Section>
-      ) : null}
 
       <Button
         label={`Leave ${g.name}`}
@@ -199,7 +209,7 @@ export function NewGroupScreen() {
   return (
     <Screen keyboard>
       <T soft>A group is the people who send each other albums: the two of you, or a few friends. You'll get a link to invite them next.</T>
-      <Field label="Name" value={name} onChangeText={setName} placeholder="e.g. Us, or Book Club" autoFocus maxLength={40} returnKeyType="done" onSubmitEditing={() => name.trim() && void create()} error={error} />
+      <Field label="Club name" value={name} onChangeText={setName} placeholder="e.g. Us, or Book Club" autoFocus maxLength={40} returnKeyType="done" onSubmitEditing={() => name.trim() && void create()} error={error} />
       <Button label="Start the group" onPress={() => void create()} busy={busy} disabled={!name.trim()} />
     </Screen>
   );
@@ -248,7 +258,7 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
   return (
     <Section title="How picks go out">
       <Card style={{ gap: space.lg }}>
-        <View style={{ gap: space.sm }}>
+        <View style={{ gap: space.md }}>
           <Choice<GroupMode>
             options={[
               { value: 'each', label: 'Everyone gets their own' },
@@ -262,8 +272,8 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
           </T>
         </View>
         <Divider />
-        <View style={{ gap: space.xs }}>
-          <T>What it shares</T>
+        <View style={{ gap: space.sm }}>
+          <T v="label">Shareables</T>
           {SHARE_KINDS.map((k) => {
             const on = g.shares.includes(k);
             return (
@@ -289,7 +299,7 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
           onChange={(ratings) => void save({ ratings })}
         />
         <Divider />
-        <View style={{ gap: space.sm }}>
+        <View style={{ gap: space.md }}>
           <T>How often</T>
           <Choice<Cadence> options={CADENCES.map((value) => ({ value, label: CADENCE_LABEL[value] }))} value={g.cadence} onChange={(cadence) => void save({ cadence })} />
           {g.cadence === 'weekly' ? (

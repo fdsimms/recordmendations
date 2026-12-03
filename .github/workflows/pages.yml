@@ -4,7 +4,7 @@ name: Web
 on:
   push:
     branches: [master]
-    paths: ["src/**", "shared/**", "assets/**", "app.json", "package*.json", "scripts/spa-fallback.mjs", ".github/workflows/pages.yml"]
+    paths: ["src/**", "shared/**", "assets/**", "public/**", "app.json", "package*.json", "scripts/spa-fallback.mjs", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
   contents: read

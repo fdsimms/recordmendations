@@ -3,12 +3,13 @@ import UIKit
 // "Recordmendations" in another app's share sheet. An album, song, podcast episode, YouTube video or
 // mix shared from a service the server reads (shared/links.ts parseMusicLink lists them) is found
 // (the server's /albums/resolve, the same call as the app's Send screen) and shown on a card: its
-// cover, who it's for, a note, and Add to queue. Sending happens right here, as whoever is signed in
+// cover, who it's for, a note, what it means to them, their favorite tracks, and Add to queue. Sending happens right here, as whoever is signed in
 // to the app (SharedSession.swift), so there's no need to open the app. The app's own version of
 // this card is src/screens/Compose.tsx: keep the two saying the same things.
 @MainActor
 class ShareViewController: UIViewController, UITextFieldDelegate {
   private static let noteMax = 280 // REC_NOTE_MAX in shared/types.ts
+  private static let meaningMax = 500 // REC_MEANING_MAX in shared/types.ts
   private static let dismissDelay: TimeInterval = 1.6
 
   // The app's colors (src/ui/theme.ts): plum ink buttons on cream, reversed in dark mode, and the
@@ -31,6 +32,9 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
   private var groupId: String?
   private var toId: String?
   private let note = UITextField()
+  private let meaning = UITextField()
+  /// The sender's favorite tracks, as trackKeys; kept here so changing group (which redraws the card) keeps them.
+  private var favorites = Set<String>()
   private let errorLabel = UILabel()
   private var sendButton: UIButton?
 
@@ -126,13 +130,16 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     errorLabel.isHidden = true
     setBusy(true)
     let text = (note.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    let meant = (meaning.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    // In album order, as the app sends them.
+    let loved = (album.tracks ?? []).map { $0.key }.filter { favorites.contains($0) }
     let who = toId.flatMap { id in others.first { $0.id == id }?.name }
     let club = group?.isClub == true
     let groupName = group?.name ?? "the group"
     let noun = album.noun
     Task {
       do {
-        let sent = try await api.send(groupId: groupId, albumId: album.id, to: toId, note: text)
+        let sent = try await api.send(groupId: groupId, albumId: album.id, to: toId, note: text, meaning: meant, favoriteTracks: loved)
         if club {
           showDone(
             title: sent.deliveredNow ? "Sent" : "Added to your picks",
@@ -161,7 +168,7 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
   func textField(_ textField: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String) -> Bool {
     let current = textField.text ?? ""
     guard let r = Range(range, in: current) else { return true }
-    return current.replacingCharacters(in: r, with: string).count <= Self.noteMax
+    return current.replacingCharacters(in: r, with: string).count <= (textField === meaning ? Self.meaningMax : Self.noteMax)
   }
 
   func textFieldShouldReturn(_ textField: UITextField) -> Bool {
@@ -257,6 +264,41 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     let b = UIButton(configuration: config)
     b.menu = UIMenu(children: options.map { option in
       UIAction(title: option.0, state: option.1 ? .on : .off) { _ in option.2() }
+    })
+    b.showsMenuAsPrimaryAction = true
+    b.contentHorizontalAlignment = .leading
+    return b
+  }
+
+  private func favoritesTitle() -> String {
+    favorites.isEmpty ? "My favorite tracks (optional)" : "My favorite tracks: \(favorites.count)"
+  }
+
+  /// A pull-down of the album's tracks, each a checkbox. The menu stays open while ticking, and the
+  /// button's title says how many are picked.
+  private func favoritesPicker(_ tracks: [ShareApi.Track]) -> UIButton {
+    var config = UIButton.Configuration.gray()
+    config.title = favoritesTitle()
+    config.image = UIImage(systemName: "chevron.up.chevron.down")
+    config.imagePlacement = .trailing
+    config.imagePadding = 6
+    config.cornerStyle = .capsule
+    config.baseForegroundColor = .label
+    let b = UIButton(configuration: config)
+    b.menu = UIMenu(children: tracks.map { track in
+      let action = UIAction(title: "\(track.number). \(track.title)", state: favorites.contains(track.key) ? .on : .off) { [weak self, weak b] action in
+        guard let self else { return }
+        if self.favorites.contains(track.key) {
+          self.favorites.remove(track.key)
+          action.state = .off
+        } else {
+          self.favorites.insert(track.key)
+          action.state = .on
+        }
+        b?.configuration?.title = self.favoritesTitle()
+      }
+      action.attributes = .keepsMenuPresented
+      return action
     })
     b.showsMenuAsPrimaryAction = true
     b.contentHorizontalAlignment = .leading
@@ -371,6 +413,18 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     note.delegate = self
     stack.addArrangedSubview(note)
 
+    meaning.placeholder = "What it means to me (optional)"
+    meaning.borderStyle = .roundedRect
+    meaning.font = .preferredFont(forTextStyle: .body)
+    meaning.adjustsFontForContentSizeCategory = true
+    meaning.returnKeyType = .done
+    meaning.delegate = self
+    stack.addArrangedSubview(meaning)
+
+    if let tracks = album.tracks, !tracks.isEmpty {
+      stack.addArrangedSubview(favoritesPicker(tracks))
+    }
+
     errorLabel.font = .preferredFont(forTextStyle: .subheadline)
     errorLabel.textColor = .systemRed
     errorLabel.numberOfLines = 0
@@ -386,6 +440,7 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     sendButton?.configuration?.showsActivityIndicator = busy
     sendButton?.isEnabled = !busy
     note.isEnabled = !busy
+    meaning.isEnabled = !busy
   }
 
   private func showDone(title: String, detail: String) {

@@ -44,6 +44,27 @@ Read the closing `git status` of `npm run verify`: an uncommitted file looks exa
 - Tests cover `shared/` and the server. There is no component renderer: verify a UI change in the
   browser (`npm run dev:api` + `npm run web`) and say what you checked.
 
+## Avoiding merge conflicts
+
+Several branches change the same few screens and `src/ui/kit.tsx` at once, and the long lines of
+inline styles in the screens collide easily. The default branch is `master`.
+
+- **Merge `origin/master` into your branch before you start and again right before you push**
+  (`git fetch origin master && git merge origin/master`), then `npm run verify`. Small, short-lived
+  branches conflict far less than big ones: open the PR as soon as it works.
+- **A change that touches many files at once (spacing, colors, a rename across screens) is the one
+  that conflicts most.** Branch from a freshly fetched `master`, do it in one sitting, and push the
+  same day. Don't let it sit open while other work lands.
+- **Put new UI in its own component or file** and keep edits to a big screen to a line or two,
+  rather than reworking its render.
+- **Prefer changing a shared default in `kit.tsx` or `theme.ts` over editing the same value in every
+  screen.** One edit conflicts once; thirty edits conflict wherever anyone else touched a nearby line.
+- **Never chain a merge into a commit.** `git merge ... && git add -A && git commit` stages and
+  commits conflict markers when the merge stops, and a push after it publishes them. Run the merge
+  alone, check `git status` for `UU` files, and `grep -rn '<<<<<<<' src` before committing.
+- After resolving a conflict, read the merged code, not just the markers: both sides often change
+  the same element (a renamed label and a new gap), and the result must keep both. Then verify.
+
 ## Copy
 
 Plain and friendly. Say what happened and what to do ("Couldn't save your rating", then the reason).
