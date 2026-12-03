@@ -44,6 +44,26 @@ export function GroupScreen() {
   return (
     <Screen keyboard>
       <Stack.Screen options={{ title: g.name }} />
+      {admin ? (
+      <Section title="Club name">
+        <Field
+          value={name ?? g.name}
+          onChangeText={setName}
+          maxLength={40}
+          returnKeyType="done"
+          onBlur={async () => {
+            if (name === null || !name.trim() || name.trim() === g.name) return;
+            try {
+              await patch(`/groups/${g.id}`, { name });
+              invalidate();
+            } catch (e) {
+              notify("Couldn't rename the group", messageOf(e));
+            }
+          }}
+        />
+      </Section>
+      ) : null}
+
       <Section title="Invite">
         <Card>
           <T soft>Send this link to anyone you want in {g.name}. They sign in with their email and they're in.</T>
@@ -135,26 +155,6 @@ export function GroupScreen() {
       </Section>
 
       <GroupSettings g={g} admin={admin} adminNames={adminNames} />
-
-      {admin ? (
-      <Section title="Club name">
-        <Field
-          value={name ?? g.name}
-          onChangeText={setName}
-          maxLength={40}
-          returnKeyType="done"
-          onBlur={async () => {
-            if (name === null || !name.trim() || name.trim() === g.name) return;
-            try {
-              await patch(`/groups/${g.id}`, { name });
-              invalidate();
-            } catch (e) {
-              notify("Couldn't rename the group", messageOf(e));
-            }
-          }}
-        />
-      </Section>
-      ) : null}
 
       <Button
         label={`Leave ${g.name}`}
