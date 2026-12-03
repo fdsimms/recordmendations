@@ -15,6 +15,8 @@ export interface Ctx {
   db: DB;
   mailer: Mailer;
   pusher: Pusher;
+  /** The public half of the VAPID key the web app subscribes with; null when browser notifications aren't set up. */
+  vapidPublicKey: string | null;
   music: Music;
   /** The web app's address, ending in a slash: links in emails start from it. */
   webUrl: string;

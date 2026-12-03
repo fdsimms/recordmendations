@@ -6,7 +6,7 @@ import { PODCAST_SERVICE_NAMES, PODCAST_SERVICES, SERVICE_NAMES, SERVICES } from
 import type { Group, Me } from '../../shared/types';
 import { del, messageOf } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
-import { pushPermission, pushSupported, registerForPush } from '../lib/push';
+import { pushCopy, pushPermission, pushSupported, registerForPush } from '../lib/push';
 import { useMe, useSession } from '../lib/session';
 import { useApi } from '../lib/useApi';
 import { Avatar, Button, Card, Choice, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
@@ -95,15 +95,17 @@ export function YouScreen() {
               </>
             ) : (
               <View style={{ gap: space.md }}>
-                <T soft>{permission === 'denied' ? 'Notifications are off for Recordmendations. Turn them on in the Settings app, under Notifications.' : 'Get a notification when your album arrives.'}</T>
+                <T soft>{permission === 'denied' ? pushCopy.denied : 'Get a notification when your album arrives.'}</T>
                 {permission === 'undetermined' ? (
                   <Button label="Turn on notifications" kind="secondary" icon="bell" onPress={async () => setPermission((await registerForPush(true)) ? 'granted' : await pushPermission())} />
                 ) : null}
               </View>
             )
+          ) : pushCopy.installHint ? (
+            <T soft>{pushCopy.installHint}</T>
           ) : null}
           <Toggle label="Remind me when it's my pick" hint="The evening before, if you have nothing lined up for whoever's next." value={me.nudges} onChange={(nudges) => void save({ nudges })} />
-          <Toggle label="Email me when one arrives" hint={pushSupported ? undefined : "The web app can't send notifications, so this is how you'll know."} value={me.emailDrops} onChange={(emailDrops) => void save({ emailDrops })} />
+          <Toggle label="Email me when one arrives" hint={pushCopy.emailHint} value={me.emailDrops} onChange={(emailDrops) => void save({ emailDrops })} />
         </Card>
       </Section>
 
