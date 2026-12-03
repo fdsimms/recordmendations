@@ -176,6 +176,11 @@ const MIGRATIONS = [
   ALTER TABLE members ADD COLUMN admin INTEGER NOT NULL DEFAULT 0;
   UPDATE members SET admin = 1 WHERE user_id = (SELECT created_by FROM groups WHERE groups.id = members.group_id);
   `,
+  `
+  -- What a pick means to its sender, and the tracks they love most (JSON list of 'disc-number').
+  ALTER TABLE recs ADD COLUMN meaning TEXT NOT NULL DEFAULT '';
+  ALTER TABLE recs ADD COLUMN favorite_tracks TEXT NOT NULL DEFAULT '[]';
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {
