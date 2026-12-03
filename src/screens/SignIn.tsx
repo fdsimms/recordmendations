@@ -20,6 +20,11 @@ export function SignInScreen() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Came here from an invite link: that's what lets a new email sign up (mayRequestCode).
+  const [invited, setInvited] = useState(false);
+  useEffect(() => {
+    void pendingInvite.get().then((c) => setInvited(!!c));
+  }, []);
 
   const sendCode = async () => {
     setBusy(true);
@@ -100,7 +105,9 @@ export function SignInScreen() {
             {error ? <ErrorNote message={error} /> : null}
             <Button label="Email me a code" onPress={() => void sendCode()} busy={busy} disabled={!email.includes('@')} />
             <T v="small" soft>
-              New here? The same code makes your account.
+              {invited
+                ? "New here? Enter your email and we'll make your account."
+                : 'Recordmendations is invite-only for now. New here? Ask someone in a group for their invite link, open it, and then sign up.'}
             </T>
           </View>
         )}
