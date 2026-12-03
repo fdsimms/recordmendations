@@ -119,10 +119,10 @@ export function ComposeScreen() {
         <T soft>Nobody else is in {group?.name} yet. It'll wait in your queue until someone joins.</T>
       )}
       <Field
-        label="Why they'll like it"
+        label="Why they'll like it (optional)"
         value={note}
         onChangeText={setNote}
-        placeholder="Optional. e.g. Put this on for your run."
+        placeholder="e.g. Put this on for your run."
         multiline
         maxLength={REC_NOTE_MAX}
         hint={`${note.length}/${REC_NOTE_MAX}`}
