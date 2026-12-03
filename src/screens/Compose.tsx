@@ -142,10 +142,10 @@ export function ComposeScreen() {
       {a.tracks.length > 0 ? (
         <View style={{ gap: space.md }}>
           <T v="label">My favorite tracks</T>
-          <TrackPicker tracks={a.tracks} value={favorites} onChange={setFavorites} />
           <T v="small" soft>
             Optional. Check the ones you love most.
           </T>
+          <TrackPicker tracks={a.tracks} value={favorites} onChange={setFavorites} />
         </View>
       ) : null}
       {full ? (
