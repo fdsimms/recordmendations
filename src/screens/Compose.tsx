@@ -14,6 +14,7 @@ import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
 import { AlbumTitle, albumFacts } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
+import { ArtGlow } from '../ui/ArtGlow';
 import { Button, Choice, ErrorNote, Field, Loading, Screen, T } from '../ui/kit';
 import { TrackPicker } from '../ui/TrackPicker';
 import { space } from '../ui/theme';
@@ -89,7 +90,7 @@ export function ComposeScreen() {
   };
 
   return (
-    <Screen keyboard>
+    <Screen keyboard backdrop={a.artworkUrl ? <ArtGlow uri={a.artworkUrl} /> : undefined}>
       <Stack.Screen options={{ title: 'New recordmendation' }} />
       <View style={{ gap: space.lg, alignItems: 'center' }}>
         <AlbumArt uri={a.artworkUrl} size={a.kind === 'video' ? 280 : 180} wide={a.kind === 'video'} record={a.kind === 'album'} />

@@ -14,6 +14,7 @@ import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
 import { AlbumTitle, OpenButtons, SenderNote, albumFacts } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
+import { ArtGlow } from '../ui/ArtGlow';
 import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Columns, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, tap } from '../ui/kit';
 import { Stars, ratingWord } from '../ui/Stars';
@@ -137,7 +138,7 @@ export function RecScreen() {
   );
 
   return (
-    <Screen keyboard wide>
+    <Screen keyboard wide backdrop={data.album.artworkUrl ? <ArtGlow uri={data.album.artworkUrl} /> : undefined}>
       <Stack.Screen options={{ title: data.album.title }} />
       {wide ? (
         <Columns

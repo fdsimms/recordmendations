@@ -11,6 +11,8 @@ import { useScheme } from './appearance';
 const light = {
   bg: '#FBF6EC',
   surface: '#FFFFFF',
+  /** A card over `ArtGlow`: the surface, letting a little of the album's light through. */
+  surfaceOverArt: 'rgba(255, 255, 255, 0.82)',
   fill: '#F2EADB',
   ink: '#221C2E',
   inkSoft: '#5E566B',
@@ -29,14 +31,17 @@ const light = {
   recordGroove: '#2E2838',
   recordRim: '#18141F',
   artEdge: 'rgba(34, 28, 46, 0.1)',
-  artGlow: '#000000',
-  artGlowOpacity: 0.25,
+  // The hero cover's glow is a blurred copy of the cover itself; the page behind it is lit by another.
+  coverGlowOpacity: 0.55,
+  // Low: a dark cover would otherwise turn the cream page gray.
+  ambientOpacity: 0.18,
   scrim: 'rgba(20, 14, 28, 0.45)',
 };
 
 const dark: typeof light = {
   bg: '#15111C',
   surface: '#201A29',
+  surfaceOverArt: 'rgba(32, 26, 41, 0.72)',
   fill: '#2A2335',
   ink: '#F6EFE2',
   inkSoft: '#B9B0C5',
@@ -54,10 +59,10 @@ const dark: typeof light = {
   record: '#352C44',
   recordGroove: '#54496A',
   recordRim: '#9A8FB0',
-  // The cover gets a light hairline and a soft accent glow instead of a shadow nobody can see.
+  // The cover gets a light hairline, and its glow is stronger than in light, where a shadow would vanish.
   artEdge: 'rgba(255, 255, 255, 0.18)',
-  artGlow: '#EE8BFF',
-  artGlowOpacity: 0.35,
+  coverGlowOpacity: 0.8,
+  ambientOpacity: 0.5,
   scrim: 'rgba(0, 0, 0, 0.6)',
 };
 
