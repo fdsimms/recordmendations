@@ -1,8 +1,10 @@
 import { Alert, Platform } from 'react-native';
+import { askOnWeb } from '../ui/ConfirmDialog';
+import { showToast } from '../ui/Toast';
 
-/** Asks before something that can't be undone. React Native's Alert does nothing on the web, so the web uses the browser's own. */
+/** Asks before something that can't be undone: the system alert on the iPhone, the app's own dialog on the web (React Native's Alert does nothing there). */
 export function confirm(title: string, message: string, action: string): Promise<boolean> {
-  if (Platform.OS === 'web') return Promise.resolve(window.confirm(`${title}\n\n${message}`));
+  if (Platform.OS === 'web') return askOnWeb(title, message, action);
   return new Promise((resolve) =>
     Alert.alert(title, message, [
       { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
@@ -11,8 +13,7 @@ export function confirm(title: string, message: string, action: string): Promise
   );
 }
 
-/** Tells the person something went wrong when there's no field to show it beside. */
+/** Tells the person something went wrong when there's no field to show it beside, in a toast (`showToast`). */
 export function notify(title: string, message: string) {
-  if (Platform.OS === 'web') window.alert(`${title}\n\n${message}`);
-  else Alert.alert(title, message);
+  showToast({ title, message, tone: 'error' });
 }

@@ -9,13 +9,13 @@ import { View } from 'react-native';
 import { groupTakes, kindNoun, QUEUE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, type Album, type Group, type QueuedRec } from '../../shared/types';
 import { linedUpIn } from './Send';
 import { messageOf, post } from '../lib/api';
-import { notify } from '../lib/confirm';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
 import { AlbumTitle, albumFacts } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
 import { ArtGlow } from '../ui/ArtGlow';
 import { Button, Choice, ErrorNote, Field, Loading, Screen, T } from '../ui/kit';
+import { showToast } from '../ui/Toast';
 import { TrackPicker } from '../ui/TrackPicker';
 import { space } from '../ui/theme';
 
@@ -81,8 +81,9 @@ export function ComposeScreen() {
       const who = to ? others.find((o) => o.id === to)?.name : 'everyone';
       const noun = kindNoun(a.kind);
       router.back();
-      if (club) notify(r.deliveredNow ? 'Sent' : 'Added to your picks', r.deliveredNow ? `It's today's ${noun} in ${group.name}.` : 'It goes out to everyone on your next turn.');
-      else notify(r.deliveredNow ? 'Sent' : 'Added to your queue', r.deliveredNow ? `It's ${who === 'everyone' ? `today's ${noun} for whoever didn't have one yet` : `${who}'s ${noun} for today`}.` : `It goes out after anything ahead of it in your queue.`);
+      const cover = { artworkUrl: a.artworkUrl, wide: a.kind === 'video' };
+      if (club) showToast({ ...cover, title: r.deliveredNow ? 'Sent' : 'Added to your picks', message: r.deliveredNow ? `It's today's ${noun} in ${group.name}.` : 'It goes out to everyone on your next turn.' });
+      else showToast({ ...cover, title: r.deliveredNow ? 'Sent' : 'Added to your queue', message: r.deliveredNow ? `It's ${who === 'everyone' ? `today's ${noun} for whoever didn't have one yet` : `${who}'s ${noun} for today`}.` : `It goes out after anything ahead of it in your queue.` });
     } catch (e) {
       setError(messageOf(e));
       setBusy(false);
