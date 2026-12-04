@@ -3,6 +3,7 @@
  * Admins (`Group.admins`) can do everything; everyone else can share the link and leave. The server
  * decides (actions.ts requireAdmin); this only hides what someone can't do.
  */
+import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
@@ -79,6 +80,16 @@ export function GroupScreen() {
               onPress={async () => {
                 const r = await shareLink(link, `Join ${g.name} on Recordmendations, where we pick music for each other.`);
                 setShared(r === 'copied' ? 'Copied. Paste it into a text or email.' : null);
+              }}
+            />
+            <Button
+              label="Copy link"
+              icon="copy"
+              kind="secondary"
+              small
+              onPress={async () => {
+                await Clipboard.setStringAsync(link);
+                setShared('Copied. Paste it into a text or email.');
               }}
             />
             <Button label="Print an invite" icon="print" kind="secondary" small onPress={() => router.push(`/invite-sheet/${g.id}`)} />
