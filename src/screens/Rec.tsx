@@ -82,7 +82,7 @@ export function RecScreen() {
           {mine ? ` · ${dayLabel(mine.dayKey, todayKey)}` : ''}
         </T>
       </View>
-      {isSender ? <SenderTools rec={data} onChanged={reload} /> : <SenderNote note={data.note} from={data.from.name} meaning={data.meaning} favoriteTracks={data.favoriteTracks} tracks={data.album.tracks} />}
+      {isSender ? <SenderTools rec={data} onChanged={reload} /> : <SenderNote note={data.note} from={data.from.name} meaning={data.meaning} />}
       <OpenButtons album={data.album} me={me} />
     </>
   );
@@ -111,7 +111,7 @@ export function RecScreen() {
           </Card>
         </Section>
       ) : null}
-      {data.album.tracks.length > 0 ? <Tracklist tracks={data.album.tracks} mine={mine} reviews={others} pickedBy={isSender ? null : { name: data.from.name, keys: data.favoriteTracks }} onChange={setMine} /> : null}
+      {data.album.tracks.length > 0 ? <Tracklist tracks={data.album.tracks} mine={mine} reviews={others} pickedBy={{ name: data.from.name, keys: data.favoriteTracks, own: isSender }} onChange={setMine} /> : null}
     </>
   );
   const rest = (
@@ -124,7 +124,7 @@ export function RecScreen() {
             </T>
           ) : null}
           {others.map((r) => (
-            <ReviewCard key={r.userId} r={r} tracks={data.album.tracks} todayKey={todayKey} />
+            <ReviewCard key={r.userId} r={r} todayKey={todayKey} />
           ))}
         </Section>
       ) : null}
@@ -252,8 +252,8 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
   );
 }
 
-/** `pickedBy` is the sender's own favorites, shown to the people they sent it to (the sender sees theirs in their note). */
-function Tracklist({ tracks, mine, reviews, pickedBy, onChange }: { tracks: Track[]; mine: Delivery | null; reviews: Review[]; pickedBy: { name: string; keys: string[] } | null; onChange: (d: Delivery) => void }) {
+/** `pickedBy` is the sender's own favorites: a line under the title for the people they sent it to, a heart for the sender. */
+function Tracklist({ tracks, mine, reviews, pickedBy, onChange }: { tracks: Track[]; mine: Delivery | null; reviews: Review[]; pickedBy: { name: string; keys: string[]; own: boolean }; onChange: (d: Delivery) => void }) {
   const c = useColors();
   const discs = new Set(tracks.map((t) => t.disc)).size > 1;
   const favs = new Set(mine?.mine.favoriteTracks ?? []);
@@ -275,7 +275,7 @@ function Tracklist({ tracks, mine, reviews, pickedBy, onChange }: { tracks: Trac
           const key = trackKey(t);
           const lovedBy = reviews.filter((r) => r.favoriteTracks.includes(key)).map((r) => r.name);
           const on = favs.has(key);
-          const senderLoves = pickedBy?.keys.includes(key) ?? false;
+          const senderLoves = pickedBy.keys.includes(key);
           return (
             <View key={key}>
               {i > 0 ? <Divider /> : null}
@@ -285,9 +285,9 @@ function Tracklist({ tracks, mine, reviews, pickedBy, onChange }: { tracks: Trac
                 </T>
                 <View style={{ flex: 1 }}>
                   <T numberOfLines={2}>{t.title}</T>
-                  {senderLoves ? (
+                  {senderLoves && !pickedBy.own ? (
                     <T v="small" color={c.pink}>
-                      ♥ {pickedBy!.name}'s favorite
+                      ♥ {pickedBy.name}'s favorite
                     </T>
                   ) : null}
                   {lovedBy.length ? (
@@ -299,6 +299,7 @@ function Tracklist({ tracks, mine, reviews, pickedBy, onChange }: { tracks: Trac
                 <T v="small" soft>
                   {duration(t.ms)}
                 </T>
+                {senderLoves && pickedBy.own ? <Icon name="heart" size={20} color={c.pink} fill={c.pink} /> : null}
                 {mine ? (
                   <Pressable onPress={() => void toggle(key)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`Favorite ${t.title}`}>
                     <Icon name="heart" size={20} color={on ? c.star : c.inkFaint} fill={on ? c.star : undefined} />
@@ -313,8 +314,7 @@ function Tracklist({ tracks, mine, reviews, pickedBy, onChange }: { tracks: Trac
   );
 }
 
-function ReviewCard({ r, tracks, todayKey }: { r: Review; tracks: Track[]; todayKey: string }) {
-  const favorites = tracks.filter((t) => r.favoriteTracks.includes(trackKey(t))).map((t) => t.title);
+function ReviewCard({ r, todayKey }: { r: Review; todayKey: string }) {
   const nothing = !r.rating && !r.note && !r.listenedAt;
   return (
     <Card>
@@ -329,11 +329,6 @@ function ReviewCard({ r, tracks, todayKey }: { r: Review; tracks: Track[]; today
       </Row>
       {r.rating ? <Stars value={r.rating} size={18} /> : null}
       {r.note ? <T selectable>{r.note}</T> : null}
-      {favorites.length ? (
-        <T v="small" soft>
-          Favorites: {favorites.join(', ')}
-        </T>
-      ) : null}
       {nothing ? (
         <T v="small" soft>
           Hasn't listened yet.
@@ -394,7 +389,7 @@ function SenderTools({ rec, onChanged }: { rec: RecDetail; onChanged: () => void
   }
   return (
     <View style={{ gap: space.lg }}>
-      <SenderNote note={rec.note} from={rec.from.name} own meaning={rec.meaning} favoriteTracks={rec.favoriteTracks} tracks={rec.album.tracks} />
+      <SenderNote note={rec.note} from={rec.from.name} own meaning={rec.meaning} />
       <Row wrap gap={space.sm}>
         <Button label={said ? 'Edit what you said' : 'Add a note'} kind="secondary" small icon="edit" onPress={() => setEditing(true)} />
         {stillGoing ? (
