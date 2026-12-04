@@ -14,7 +14,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="today" options={{ title: 'Today' }} />
       <Tabs.Screen name="send" options={{ title: 'Send' }} />
       <Tabs.Screen name="shelf" options={{ title: 'Shelf' }} />
-      <Tabs.Screen name="you" options={{ title: 'You' }} />
+      <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
     </Tabs>
   );
 }

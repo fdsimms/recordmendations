@@ -42,7 +42,7 @@ other, and every morning the next one arrives. It also works for a small group o
 - **Notifications** when your album arrives and when someone reviews or comments, on iPhone and in the
   web app (on an iPhone, the web app sends them once it's added to the Home Screen). Email is the
   fallback for a browser that can't.
-- **Light or dark**, or matching the device (the default), chosen under You and kept on that device.
+- **Light or dark**, or matching the device (the default), chosen in Settings and kept on that device.
 - **The shelf**: everything you've sent and been sent, by month, with what everyone thought.
 - **Admins.** Whoever starts a group is its admin, and can make others admins too. Admins change how
   the group works, rename it, make new invite links and remove people; everyone can share the link and

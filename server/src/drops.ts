@@ -213,13 +213,13 @@ export async function announce(ctx: Ctx, deliveryIds: string[], quietFor?: strin
         await ctx.mailer.send({
           to: user.email,
           subject: `Today's ${noun}: ${what}`,
-          text: `${lines.join('\n\n')}\n\nRate it and leave a note: ${appUrl}\n\nTo stop these emails, turn off "Email me when one arrives" under You in the app.`,
+          text: `${lines.join('\n\n')}\n\nRate it and leave a note: ${appUrl}\n\nTo stop these emails, turn off "Email me when one arrives" in the app's Settings.`,
           html: layout({
             heading: `${album.title}`,
             lines: [album.kind === 'album' ? `by ${album.artist}` : `from ${album.artist}`, ...lines.slice(0, d.note ? 2 : 1), ...(episode && album.links.audio ? [`Or play it in your browser: ${album.links.audio}`] : [])],
             image: album.artworkUrl,
             button: { label: web ? action : `${open.showOnly ? 'Open the show' : 'Open'} in ${appName}`, url: open.url },
-            footer: `Rate it and leave a note at ${appUrl}. To stop these emails, turn off "Email me when one arrives" under You in the app.`,
+            footer: `Rate it and leave a note at ${appUrl}. To stop these emails, turn off "Email me when one arrives" in the app's Settings.`,
           }),
         });
       } catch (e) {
