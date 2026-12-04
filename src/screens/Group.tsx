@@ -7,11 +7,12 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { CADENCES, hourLabel, WEEKDAY_NAMES, type Cadence } from '../../shared/day';
-import { SHARE_KINDS, type Group, type GroupMode, type ShareKind } from '../../shared/types';
+import { SHARE_KINDS, type Group, type ShareKind } from '../../shared/types';
 import { del, messageOf, patch, post, put } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
 import { inviteLink } from '../lib/links';
 import { shareLink } from '../lib/share';
+import { MODE_HINT, MODE_TITLE, ModeOptions } from './ModeOptions';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
 import { Avatar, Button, Card, Choice, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, Toggle } from '../ui/kit';
@@ -215,10 +216,6 @@ export function NewGroupScreen() {
   );
 }
 
-const MODE_HINT: Record<GroupMode, string> = {
-  each: 'Each person gets their own pick, from the others in turn. Good for two people.',
-  club: "Everyone gets the same pick on the same day, and talks about it in one place. Picks take turns around the group, and nobody sees the others' take until they've given their own.",
-};
 const SHARES_LABEL: Record<ShareKind, string> = { albums: 'Albums', episodes: 'Podcast episodes', videos: 'Videos and mixes' };
 const SHARES_HINT: Record<ShareKind, string> = {
   albums: 'Searched by name, or a link from Spotify, Apple Music, YouTube Music, Bandcamp, Tidal or Deezer.',
@@ -245,7 +242,7 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
       <Section title="How picks go out">
         <Card>
           <T>
-            {g.mode === 'club' ? 'Everyone gets the same' : 'Everyone gets their own'}. {often}. Shares {g.shares.map((k) => SHARES_LABEL[k].toLowerCase()).join(', ')}.
+            {MODE_TITLE[g.mode]}. {often}. Shares {g.shares.map((k) => SHARES_LABEL[k].toLowerCase()).join(', ')}.
             {g.ratings ? '' : ' No ratings, just notes and comments.'}
           </T>
           <T v="small" soft>
@@ -258,19 +255,7 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
   return (
     <Section title="How picks go out">
       <Card style={{ gap: space.lg }}>
-        <View style={{ gap: space.md }}>
-          <Choice<GroupMode>
-            options={[
-              { value: 'each', label: 'Everyone gets their own' },
-              { value: 'club', label: 'Everyone gets the same' },
-            ]}
-            value={g.mode}
-            onChange={(mode) => void save({ mode })}
-          />
-          <T v="small" soft>
-            {MODE_HINT[g.mode]}
-          </T>
-        </View>
+        <ModeOptions value={g.mode} onChange={(mode) => void save({ mode })} />
         <Divider />
         <View style={{ gap: space.sm }}>
           <T v="label">Shareables</T>
