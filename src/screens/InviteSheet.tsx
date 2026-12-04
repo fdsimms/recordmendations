@@ -54,10 +54,10 @@ export function InviteSheetScreen() {
       <Card>
         <Field label="Who it's for" value={to} onChangeText={setTo} placeholder="Their name" maxLength={NAME_MAX} autoCapitalize="words" />
         <Field
-          label="A note"
+          label="A note (optional)"
           value={note}
           onChangeText={setNote}
-          placeholder="Optional. Happy birthday, for example."
+          placeholder="e.g. Happy birthday."
           multiline
           maxLength={NOTE_MAX}
         />
