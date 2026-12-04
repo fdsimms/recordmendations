@@ -4,8 +4,9 @@ import { randomBytes } from 'node:crypto';
 export type DB = DatabaseSync;
 
 // Each entry runs once, in order; PRAGMA user_version records how many have run.
-// Never edit one that has shipped: add a new entry instead.
-const MIGRATIONS = [
+// Never edit one that has shipped: add a new entry instead. server/test/migrations.test.ts pins every
+// shipped entry, so editing, moving or inserting before one fails the build.
+export const MIGRATIONS = [
   `
   CREATE TABLE users (
     id TEXT PRIMARY KEY,
