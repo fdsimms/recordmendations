@@ -90,6 +90,13 @@ export function Highlight({ kind, children, v = 'heading', numberOfLines }: { ki
 // ==== Layout ====
 
 /**
+ * Room above a page's first line. On the web every page sits under a bar (the tab links or the
+ * stack's header) and 16px read as crowding it; on the phone the tab screens start under the
+ * status bar and the pushed ones under the system's header, where 16 is the usual gap.
+ */
+const PAGE_TOP = Platform.OS === 'web' ? space.xxl : space.lg;
+
+/**
  * A screen's scrolling body: a centered column on wide screens, the safe area at the top when the
  * screen has no header of its own (`topInset`), and pull to refresh when given `onRefresh`.
  */
@@ -127,7 +134,7 @@ export function Screen({
       contentContainerStyle={[
         {
           paddingHorizontal: space.xl - 4,
-          paddingTop: (topInset ? insets.top : 0) + space.lg,
+          paddingTop: (topInset ? insets.top : 0) + PAGE_TOP,
           paddingBottom: insets.bottom + 96,
           width: '100%',
           maxWidth: wide ? WIDE : READABLE,
