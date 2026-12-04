@@ -37,7 +37,9 @@ Read the closing `git status` of `npm run verify`: an uncommitted file looks exa
 - **Node runs the server's TypeScript directly**: imports use `.ts` extensions, type-only imports use
   `import type`, no enums or parameter properties. `shared/` is imported by both, so it keeps `.ts`
   extensions and no dependencies.
-- **Migrations** (`server/src/db.ts`) are append-only once deployed.
+- **Migrations** (`server/src/db.ts`) are append-only once deployed: add yours at the end of
+  `MIGRATIONS` and its hash at the end of `SHIPPED` in `server/test/migrations.test.ts`, which fails
+  when a shipped one is edited, moved or has a new one put before it.
 - **Screens take colors, sizes and type from `src/ui/theme.ts` and `src/ui/kit.tsx`**, never literals.
   The web and the phone share every screen; a platform difference goes in a `*.web.ts` /
   `*.ios.tsx` file beside the shared one.
@@ -59,6 +61,10 @@ inline styles in the screens collide easily. The default branch is `master`.
   rather than reworking its render.
 - **Prefer changing a shared default in `kit.tsx` or `theme.ts` over editing the same value in every
   screen.** One edit conflicts once; thirty edits conflict wherever anyone else touched a nearby line.
+- **Open every PR against `master`, never against another PR's branch**: one based on a branch that
+  has already merged merges into that branch, and its work never reaches `master`. The pre-push hook
+  (`.githooks/`, set up by `npm install`) refuses a push to a branch whose PR already merged; put the
+  commits in a new PR instead.
 - **Never chain a merge into a commit.** `git merge ... && git add -A && git commit` stages and
   commits conflict markers when the merge stops, and a push after it publishes them. Run the merge
   alone, check `git status` for `UU` files, and `grep -rn '<<<<<<<' src` before committing.
@@ -68,5 +74,6 @@ inline styles in the screens collide easily. The default branch is `master`.
 ## Copy
 
 Plain and friendly. Say what happened and what to do ("Couldn't save your rating", then the reason).
-Buttons say what they do. American English. No em dashes in anything a person reads, commit messages
+Buttons say what they do. An optional field passes `optional` to `Field`, which adds "(optional)" to
+its label, and its placeholder holds only an example ("e.g. ..."). American English. No em dashes in anything a person reads, commit messages
 and PR descriptions included (code comments are exempt).

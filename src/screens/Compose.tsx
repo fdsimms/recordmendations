@@ -124,7 +124,8 @@ export function ComposeScreen() {
         <T soft>Nobody else is in {group?.name} yet. It'll wait in your queue until someone joins.</T>
       )}
       <Field
-        label="Why they'll like it (optional)"
+        label="Why they'll like it"
+        optional
         value={note}
         onChangeText={setNote}
         placeholder="e.g. Put this on for your run."
@@ -133,7 +134,8 @@ export function ComposeScreen() {
         hint={`${note.length}/${REC_NOTE_MAX}`}
       />
       <Field
-        label="What it means to me (optional)"
+        label="What it means to me"
+        optional
         value={meaning}
         onChangeText={setMeaning}
         placeholder="e.g. I played this on repeat the summer I moved."
