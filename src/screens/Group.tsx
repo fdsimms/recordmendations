@@ -84,7 +84,8 @@ export function GroupScreen() {
             {admin ? (
               <Button
                 label="New link"
-                kind="ghost"
+                icon="link"
+                kind="secondary"
                 small
                 onPress={async () => {
                   if (!(await confirm('Make a new link?', "The old link and any printed invites stop working. People already in the group stay.", 'Make a new link'))) return;
