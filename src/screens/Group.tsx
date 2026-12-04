@@ -13,6 +13,7 @@ import { del, messageOf, patch, post, put } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
 import { inviteLink } from '../lib/links';
 import { shareLink } from '../lib/share';
+import { inviteMessage } from '../lib/inviteText';
 import { MODE_HINT, MODE_TITLE, ModeOptions } from './ModeOptions';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
@@ -78,7 +79,7 @@ export function GroupScreen() {
               icon="share"
               small
               onPress={async () => {
-                const r = await shareLink(link, `Join ${g.name} on Recordmendations, where we pick music for each other.`);
+                const r = await shareLink(link, inviteMessage(g.name));
                 setShared(r === 'copied' ? 'Copied. Paste it into a text or email.' : null);
               }}
             />
