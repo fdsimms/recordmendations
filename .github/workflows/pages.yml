@@ -26,6 +26,8 @@ jobs:
       - run: npm run build:web
         env:
           EXPO_PUBLIC_API_URL: https://api.recordmendations.com
+      # v3 keeps hidden folders; v4 leaves them out by default, which would drop
+      # .well-known/apple-app-site-association (public/) and stop invite and email links opening the iPhone app.
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

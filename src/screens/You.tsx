@@ -12,7 +12,7 @@ import { useApi } from '../lib/useApi';
 import { Avatar, Button, Card, Choice, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
 import { useAppearance, type AppearanceChoice } from '../ui/appearance';
 import { space } from '../ui/theme';
-import { JoinWithCode } from './Join';
+import { JoinWithCodeButton } from './Join';
 import { HourChoice } from '../ui/HourChoice';
 
 export function YouScreen() {
@@ -133,9 +133,7 @@ export function YouScreen() {
           ))}
           {groups?.length ? <Divider /> : null}
           <Button label="Start a group" kind="ghost" icon="plus" onPress={() => router.push('/group-new')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
-        </Card>
-        <Card>
-          <JoinWithCode />
+          <JoinWithCodeButton />
         </Card>
       </Section>
 

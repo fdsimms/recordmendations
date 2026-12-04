@@ -14,12 +14,16 @@ interface Preview {
   members: string[];
 }
 
-/** An invite code or link typed in by hand (Today, with no group yet; You). */
-export function JoinWithCode() {
+/**
+ * An invite code or link typed in by hand: Today with no group yet, and You behind JoinWithCodeButton.
+ * A tapped invite link opens /join/CODE itself (in the iPhone app too, through the associated domain
+ * in app.json), so this is for a printed invite's code or a link opened somewhere else.
+ */
+export function JoinWithCode({ autoFocus }: { autoFocus?: boolean }) {
   const [code, setCode] = useState('');
   return (
     <View style={{ gap: space.lg }}>
-      <Field label="Have an invite?" value={code} onChangeText={setCode} placeholder="Paste the link or type the code" autoCapitalize="characters" autoCorrect={false} />
+      <Field label="Have an invite?" value={code} onChangeText={setCode} placeholder="Paste the link or type the code" autoCapitalize="characters" autoCorrect={false} autoFocus={autoFocus} />
       <Button
         label="Look it up"
         kind="secondary"
@@ -31,6 +35,13 @@ export function JoinWithCode() {
       />
     </View>
   );
+}
+
+/** A small "Join with a code" button that opens JoinWithCode in place (the Groups card on You). */
+export function JoinWithCodeButton() {
+  const [open, setOpen] = useState(false);
+  if (open) return <JoinWithCode autoFocus />;
+  return <Button label="Join with a code" kind="ghost" icon="link" onPress={() => setOpen(true)} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />;
 }
 
 /** An invite link (/join/CODE): who's in the group, and a button to join. Signed out, it's kept for after sign-in. */

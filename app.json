@@ -10,6 +10,7 @@
     "ios": {
       "bundleIdentifier": "com.fdsimms.recordmendations",
       "supportsTablet": true,
+      "associatedDomains": ["applinks:recordmendations.com"],
       "config": { "usesNonExemptEncryption": false },
       "infoPlist": {
         "LSApplicationQueriesSchemes": ["spotify", "music", "youtubemusic"]
