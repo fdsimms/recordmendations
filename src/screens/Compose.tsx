@@ -132,19 +132,19 @@ export function ComposeScreen() {
         hint={`${note.length}/${REC_NOTE_MAX}`}
       />
       <Field
-        label="What it means to me"
+        label="What it means to me (optional)"
         value={meaning}
         onChangeText={setMeaning}
-        placeholder="Optional. e.g. I played this on repeat the summer I moved."
+        placeholder="e.g. I played this on repeat the summer I moved."
         multiline
         maxLength={REC_MEANING_MAX}
         hint={`${meaning.length}/${REC_MEANING_MAX}`}
       />
       {a.tracks.length > 0 ? (
         <View style={{ gap: space.md }}>
-          <T v="label">My favorite tracks</T>
+          <T v="label">My favorite tracks (optional)</T>
           <T v="small" soft>
-            Optional. Check the ones you love most.
+            Check the ones you love most.
           </T>
           <TrackPicker tracks={a.tracks} value={favorites} onChange={setFavorites} />
         </View>
