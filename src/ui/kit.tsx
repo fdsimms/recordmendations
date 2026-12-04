@@ -288,11 +288,12 @@ export function IconButton({ icon, onPress, label, color, size: s = 22 }: { icon
   );
 }
 
-export function Field({ label, hint, error, style, ...props }: TextInputProps & { label?: string; hint?: string; error?: string | null }) {
+/** A labelled text input. `optional` adds "(optional)" to the label; the placeholder holds only an example ("e.g. ..."). */
+export function Field({ label, optional, hint, error, style, ...props }: TextInputProps & { label?: string; optional?: boolean; hint?: string; error?: string | null }) {
   const c = useColors();
   return (
     <View style={{ gap: space.sm }}>
-      {label ? <T v="label">{label}</T> : null}
+      {label ? <T v="label">{optional ? `${label} (optional)` : label}</T> : null}
       <TextInput
         placeholderTextColor={c.inkFaint}
         {...props}
