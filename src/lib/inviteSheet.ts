@@ -1,4 +1,5 @@
 import qrcode from 'qrcode-generator';
+import { inviteMessage } from './inviteText';
 
 /**
  * The printable invite: one letter-size page with the wordmark, a record sliding out of its sleeve,
@@ -135,7 +136,7 @@ export function inviteSheetHtml(s: InviteSheet): string {
   <div class="art">${sleeveAndRecord()}</div>
   ${to ? `<p class="for">An invite for</p><h1>${esc(to)}</h1>` : `<h1>You're invited</h1>`}
   ${noteHtml ? `<div class="note">${noteHtml}</div>` : ''}
-  <p class="what">Join ${esc(s.groupName)} on Recordmendations, where we pick music for each other.</p>
+  <p class="what">${esc(inviteMessage(s.groupName))}</p>
   <div class="spacer"></div>
   <div class="join">
     ${qrSvg(s.link, 150)}
