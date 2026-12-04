@@ -4,7 +4,7 @@
  * - two people sending each other albums: "Brittany's album tomorrow is up to you";
  * - an album club: the member whose turn comes next ("Your turn in Team Tunes tomorrow").
  * A bigger group where everyone gets their own album has no single "your turn", so no reminder there.
- * Each one is sent once (nudges_sent), however often the timer runs, and can be turned off under You.
+ * Each one is sent once (nudges_sent), however often the timer runs, and can be turned off in Settings.
  */
 import { addDaysToKey, isDropDay, wallClock, type Cadence } from '../../shared/day.ts';
 import type { GroupShares, ShareKind } from '../../shared/types.ts';
@@ -105,12 +105,12 @@ export async function sendNudges(ctx: Ctx, now: Date) {
       await ctx.mailer.send({
         to: user.email,
         subject: n.title,
-        text: `${n.body}\n\nPick one: ${url}\n\nTo stop these reminders, turn off "Remind me when it's my pick" under You in the app.`,
+        text: `${n.body}\n\nPick one: ${url}\n\nTo stop these reminders, turn off "Remind me when it's my pick" in the app's Settings.`,
         html: layout({
           heading: n.title,
           lines: [n.body],
           button: { label: 'Pick one', url },
-          footer: `To stop these reminders, turn off "Remind me when it's my pick" under You in the app.`,
+          footer: `To stop these reminders, turn off "Remind me when it's my pick" in the app's Settings.`,
         }),
       });
     } catch (e) {

@@ -1,4 +1,4 @@
-/** You: your name, where you listen, when your album arrives, notifications, your groups, and your account. */
+/** Settings: your name, where you listen, when your album arrives, notifications, your groups, and your account. */
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -15,7 +15,7 @@ import { space } from '../ui/theme';
 import { JoinWithCodeButton } from './Join';
 import { HourChoice } from '../ui/HourChoice';
 
-export function YouScreen() {
+export function SettingsScreen() {
   const me = useMe();
   const { updateMe, signOut, forget } = useSession();
   const { data: groups } = useApi<Group[]>('/groups');
@@ -37,7 +37,7 @@ export function YouScreen() {
 
   return (
     <Screen topInset keyboard>
-      <T v="display">You</T>
+      <T v="display">Settings</T>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <Avatar name={me.name} size={44} />

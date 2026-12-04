@@ -1,5 +1,5 @@
 /**
- * Light, dark, or the device's own setting (the default), chosen under You and kept on this device
+ * Light, dark, or the device's own setting (the default), chosen in Settings and kept on this device
  * only: someone may want dark on their phone and light on a laptop. Every color comes from
  * `useColors` (theme.ts), which reads the scheme from here. On the phone the choice is also handed
  * to iOS, so the system's own pieces (the tab bar, headers, alerts, the keyboard) follow it too.
