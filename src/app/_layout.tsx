@@ -8,11 +8,14 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { registerForPush, useNotificationTaps } from '../lib/push';
 import { SessionProvider, useSession } from '../lib/session';
 import { AppearanceProvider, useScheme } from '../ui/appearance';
 import { CloseButton } from '../ui/CloseButton';
+import { ConfirmHost } from '../ui/ConfirmDialog';
+import { ToastHost } from '../ui/Toast';
 import { font, useColors } from '../ui/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -93,6 +96,8 @@ function ThemedRoot() {
           <StatusBar style={dark ? 'light' : 'dark'} />
           <RootStack />
         </SessionProvider>
+        <ToastHost />
+        {Platform.OS === 'web' ? <ConfirmHost /> : null}
       </ThemeProvider>
     </SafeAreaProvider>
   );
