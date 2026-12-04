@@ -13,29 +13,42 @@ type TabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tab
  * one (a phone's browser) it gets a row of its own above the links, where a site's name goes.
  * (The phone app's tab bar, along the bottom with icons, is the system's; see _layout.ios.tsx.
  * On a wide window that bar read as a phone app, with its tabs miles apart.)
+ * The name is also a link home to Today, the way a site's name is.
  */
 export function WebTabs({ state, descriptors, emitter, navigateToTab }: TabBarProps) {
   const c = useColors();
   const wide = useIsWide();
   const column = { width: '100%', maxWidth: WIDE, alignSelf: 'center', paddingHorizontal: space.xl - 4 } as const;
+  const open = (key: string) => {
+    const focused = state.routes[state.index]?.key === key;
+    const event = emitter.emit({ type: 'tabPress', target: key, canPreventDefault: true });
+    if (!focused && !event.defaultPrevented) navigateToTab(key);
+  };
+  const today = state.routes.find((route) => route.name === 'today');
+  const name = (wordmarkSize: number) => (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel="Recordmendations, go to Today"
+      onPress={today ? () => open(today.key) : undefined}
+      style={(state: PressableStateCallbackType & { hovered?: boolean }) => ({ alignSelf: 'flex-start', opacity: state.hovered ? 0.7 : 1 })}
+    >
+      <Wordmark size={wordmarkSize} />
+    </Pressable>
+  );
   return (
     <View style={{ backgroundColor: c.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border }}>
-      {wide ? null : <View style={[column, { paddingTop: space.lg }]}><Wordmark size={22} /></View>}
+      {wide ? null : <View style={[column, { paddingTop: space.lg }]}>{name(22)}</View>}
       <View accessibilityRole="tablist" style={[column, { flexDirection: 'row', alignItems: 'stretch', gap: space.xl }]}>
-        {wide ? <View style={{ marginRight: space.lg, paddingVertical: space.sm, alignSelf: 'center' }}><Wordmark size={18} /></View> : null}
+        {wide ? <View style={{ marginRight: space.lg, paddingVertical: space.sm, alignSelf: 'center' }}>{name(18)}</View> : null}
         {state.routes.map((route, index) => {
           const focused = state.index === index;
           const label = descriptors[route.key].options.title ?? route.name;
-          const open = () => {
-            const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-            if (!focused && !event.defaultPrevented) navigateToTab(route.key);
-          };
           return (
             <Pressable
               key={route.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
-              onPress={open}
+              onPress={() => open(route.key)}
               style={(state: PressableStateCallbackType & { hovered?: boolean }) => ({
                 paddingVertical: space.lg,
                 borderBottomWidth: 2,
