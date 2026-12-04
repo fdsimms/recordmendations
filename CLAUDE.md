@@ -73,6 +73,8 @@ inline styles in the screens collide easily. The default branch is `master`.
 
 ## Copy
 
+**One fact per line; no dots between facts.** "Christmas 2026 · 7 of 7 still available" wraps mid-phrase on a phone. Give each fact its own line or a labeled row/badge, render each optional part only when it exists instead of joining parts with " · ", and cut a fact rather than squeezing them together. Applies to commas, slashes and hyphens used as separators too. A short byline that can't wrap ("You · Dec 3") is the exception.
+
 Plain and friendly. Say what happened and what to do ("Couldn't save your rating", then the reason).
 Buttons say what they do. An optional field passes `optional` to `Field`, which adds "(optional)" to
 its label, and its placeholder holds only an example ("e.g. ..."). American English. No em dashes in anything a person reads, commit messages
