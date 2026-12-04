@@ -306,7 +306,7 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
             <Choice<number> options={SHORT_DAYS.map((label, value) => ({ value, label }))} value={g.weeklyDay} onChange={(weeklyDay) => void save({ weeklyDay })} />
           ) : null}
           <T v="small" soft>
-            Albums arrive at each person's own time (yours is {hourLabel(me.dropHour)}, in Settings).
+            Everyone gets their album at the time they chose. You get yours at {hourLabel(me.dropHour)}. You can change that in Settings.
           </T>
         </View>
       </Card>
