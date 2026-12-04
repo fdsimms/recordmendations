@@ -1,0 +1,14 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["4L5S4WA628.com.fdsimms.recordmendations"],
+        "components": [
+          { "/": "/join/*", "comment": "Invite links" },
+          { "/": "/rec/*", "comment": "An album that arrived (drop emails)" },
+          { "/": "/send", "comment": "It's your pick (nudge emails)" }
+        ]
+      }
+    ]
+  }
+}
