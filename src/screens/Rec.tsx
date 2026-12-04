@@ -283,6 +283,7 @@ function Tracklist({ tracks, mine, reviews, pickedBy, onChange }: { tracks: Trac
                 <T v="small" soft style={{ width: discs ? 34 : 22, textAlign: 'right' }}>
                   {discs ? `${t.disc}.${t.number}` : t.number}
                 </T>
+                {pickedBy.own ? <View style={{ width: 16 }}>{senderLoves ? <Icon name="heart" size={16} color={c.pink} fill={c.pink} /> : null}</View> : null}
                 <View style={{ flex: 1 }}>
                   <T numberOfLines={2}>{t.title}</T>
                   {senderLoves && !pickedBy.own ? (
@@ -299,7 +300,6 @@ function Tracklist({ tracks, mine, reviews, pickedBy, onChange }: { tracks: Trac
                 <T v="small" soft>
                   {duration(t.ms)}
                 </T>
-                {senderLoves && pickedBy.own ? <Icon name="heart" size={20} color={c.pink} fill={c.pink} /> : null}
                 {mine ? (
                   <Pressable onPress={() => void toggle(key)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`Favorite ${t.title}`}>
                     <Icon name="heart" size={20} color={on ? c.star : c.inkFaint} fill={on ? c.star : undefined} />
