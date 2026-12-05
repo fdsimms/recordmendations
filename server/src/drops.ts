@@ -53,10 +53,11 @@ export interface GroupSettings {
   mode: GroupMode;
   cadence: Cadence;
   weekly_day: number;
+  paused: number;
 }
 
 export function groupSettings(db: DB, groupId: string): GroupSettings | undefined {
-  return db.prepare('SELECT mode, cadence, weekly_day FROM groups WHERE id = ?').get(groupId) as GroupSettings | undefined;
+  return db.prepare('SELECT mode, cadence, weekly_day, paused FROM groups WHERE id = ?').get(groupId) as GroupSettings | undefined;
 }
 
 /**
@@ -102,7 +103,8 @@ export function deliverDue(db: DB, groupId: string, user: UserRow, now: Date): s
   if (!inDropWindow(now, user.time_zone, user.drop_hour)) return null;
   const dayKey = albumDayKey(now, user.time_zone, user.drop_hour);
   const settings = groupSettings(db, groupId);
-  if (!settings || !isDropDay(dayKey, settings.cadence, settings.weekly_day)) return null;
+  // A paused club sends nothing and passes no turn: its queue is exactly as it was when it resumes.
+  if (!settings || settings.paused || !isDropDay(dayKey, settings.cadence, settings.weekly_day)) return null;
   const taken = db.prepare('SELECT 1 FROM deliveries WHERE group_id = ? AND user_id = ? AND day_key = ? AND imported = 0').get(groupId, user.id, dayKey);
   if (taken) return null;
   const order = memberOrder(db, groupId);

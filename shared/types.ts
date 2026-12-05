@@ -115,6 +115,8 @@ export interface Group {
   shares: GroupShares;
   /** False when the group doesn't use star ratings: notes and comments only. */
   ratings: boolean;
+  /** True while an admin has paused this album club: nothing goes out, and the queue waits. */
+  paused: boolean;
   /** Member ids of its admins, who change how it works, rename it, make invite links and remove people. Never empty. */
   admins: string[];
 }
@@ -176,7 +178,7 @@ export interface Delivery {
 }
 
 export interface TodayGroup {
-  group: Pick<Group, 'id' | 'name' | 'mode' | 'cadence' | 'weeklyDay' | 'shares'>;
+  group: Pick<Group, 'id' | 'name' | 'mode' | 'cadence' | 'weeklyDay' | 'shares' | 'paused'>;
   members: Person[];
   today: Delivery | null;
   /** How many albums are lined up for them in this group, and from whom (never which ones). */

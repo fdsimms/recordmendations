@@ -108,7 +108,8 @@ function GroupToday({ g, meId, many, dropHour, todayKey, onChange }: { g: TodayG
   const from = names(g.waiting.map((w) => w.from));
   let empty: string;
   // Their own picks aren't counted in `waiting`, so on a day off just say when the next one comes.
-  if (!g.dropToday) empty = `No album today. ${next}`;
+  if (g.group.paused) empty = 'Picks start again when an admin resumes it. Anything lined up is waiting.';
+  else if (!g.dropToday) empty = `No album today. ${next}`;
   else if (club) empty = waitingTotal > 0 ? `${from} ${g.waiting.length === 1 ? 'has' : 'have'} picks lined up. ${next}` : 'Nobody has a pick lined up. Add one and it goes out on your turn.';
   else empty = waitingTotal > 0 ? `${from} ${waitingTotal === 1 ? 'has one' : `${g.waiting.length === 1 ? 'has' : 'have'} ${waitingTotal}`} lined up for you. ${next}` : `When ${names(people)} ${people.length === 1 ? 'lines' : 'line'} one up for you, it arrives here.`;
   return (
@@ -123,8 +124,8 @@ function GroupToday({ g, meId, many, dropHour, todayKey, onChange }: { g: TodayG
         </Card>
       ) : (
         <Card>
-          <T v="heading">{g.dropToday ? 'Nothing today yet.' : 'No album today.'}</T>
-          <T soft>{g.dropToday ? empty : empty.replace(/^No album today\. /, '')}</T>
+          <T v="heading">{g.group.paused ? 'The club is paused.' : g.dropToday ? 'Nothing today yet.' : 'No album today.'}</T>
+          <T soft>{g.dropToday || g.group.paused ? empty : empty.replace(/^No album today\. /, '')}</T>
           <Button
             label={club ? 'Add a pick' : `Send ${people.length === 1 ? people[0].name : 'them'} one`}
             kind="secondary"

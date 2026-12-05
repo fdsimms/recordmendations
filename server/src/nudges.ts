@@ -50,18 +50,18 @@ export function nextClubTurn(db: DB, groupId: string): string | null {
 export function dueNudges(db: DB, now: Date): Nudge[] {
   const rows = db
     .prepare(
-      `SELECT u.*, g.id AS g_id, g.name AS g_name, g.mode, g.cadence, g.weekly_day, g.shares,
+      `SELECT u.*, g.id AS g_id, g.name AS g_name, g.mode, g.cadence, g.weekly_day, g.shares, g.paused,
               (SELECT COUNT(*) FROM members WHERE group_id = g.id) AS member_count
        FROM users u JOIN members m ON m.user_id = u.id JOIN groups g ON g.id = m.group_id
        WHERE u.nudges = 1`,
     )
-    .all() as unknown as (UserRow & { g_id: string; g_name: string; mode: string; cadence: Cadence; weekly_day: number; shares: string; member_count: number })[];
+    .all() as unknown as (UserRow & { g_id: string; g_name: string; mode: string; cadence: Cadence; weekly_day: number; shares: string; paused: number; member_count: number })[];
   const out: Nudge[] = [];
   for (const r of rows) {
     const w = wallClock(now, r.time_zone);
     if (w.hour < NUDGE_HOUR) continue;
     const tomorrow = addDaysToKey(`${w.year}-${pad(w.month)}-${pad(w.day)}`, 1);
-    if (!isDropDay(tomorrow, r.cadence, r.weekly_day)) continue;
+    if (r.paused || !isDropDay(tomorrow, r.cadence, r.weekly_day)) continue;
     if (db.prepare('SELECT 1 FROM nudges_sent WHERE user_id = ? AND group_id = ? AND day_key = ?').get(r.id, r.g_id, tomorrow)) continue;
     if (linedUp(db, r.id, r.g_id) > 0) continue;
     if (r.mode === 'club') {

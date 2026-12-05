@@ -182,6 +182,11 @@ export const MIGRATIONS = [
   ALTER TABLE recs ADD COLUMN meaning TEXT NOT NULL DEFAULT '';
   ALTER TABLE recs ADD COLUMN favorite_tracks TEXT NOT NULL DEFAULT '[]';
   `,
+  `
+  -- 1 while an album club's admins have paused it: no pick goes out and no turn passes, and
+  -- everything lined up stays queued (drops.ts deliverDue). Only ever set on a club.
+  ALTER TABLE groups ADD COLUMN paused INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {
