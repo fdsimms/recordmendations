@@ -150,11 +150,19 @@ export function renameGroup(db: DB, user: UserRow, groupId: string, name: unknow
 }
 
 /** How the group's picks go out, how often, what it shares and whether it rates. Admins only: they change what everyone gets and when. */
-export function updateGroupSettings(db: DB, user: UserRow, groupId: string, body: { mode?: unknown; cadence?: unknown; weeklyDay?: unknown; shares?: unknown; ratings?: unknown }) {
+export function updateGroupSettings(db: DB, user: UserRow, groupId: string, body: { mode?: unknown; cadence?: unknown; weeklyDay?: unknown; shares?: unknown; ratings?: unknown; paused?: unknown }) {
   requireAdmin(db, groupId, user.id, 'change how its picks go out');
   if ('mode' in body) {
     if (!GROUP_MODES.includes(body.mode as GroupMode)) throw new HttpError(400, 'Pick "Everyone gets their own" or "Everyone gets the same".');
     db.prepare('UPDATE groups SET mode = ? WHERE id = ?').run(String(body.mode), groupId);
+    // Only an album club can be paused, so leaving club mode lifts it instead of leaving a group stuck.
+    if (body.mode !== 'club') db.prepare('UPDATE groups SET paused = 0 WHERE id = ?').run(groupId);
+  }
+  if ('paused' in body) {
+    if (typeof body.paused !== 'boolean') throw new HttpError(400, 'Pause or resume the club.');
+    const mode = (db.prepare('SELECT mode FROM groups WHERE id = ?').get(groupId) as { mode: string }).mode;
+    if (body.paused && mode !== 'club') throw new HttpError(400, 'Only an album club, where everyone gets the same pick, can be paused.');
+    db.prepare('UPDATE groups SET paused = ? WHERE id = ?').run(body.paused ? 1 : 0, groupId);
   }
   if ('cadence' in body) {
     if (!CADENCES.includes(body.cadence as Cadence)) throw new HttpError(400, 'Pick every day, weekdays or once a week.');

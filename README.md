@@ -44,7 +44,7 @@ other, and every morning the next one arrives. It also works for a small group o
   fallback for a browser that can't.
 - **Light or dark**, or matching the device (the default), chosen in Settings and kept on that device.
 - **The shelf**: everything you've sent and been sent, by month, with what everyone thought.
-- **Admins.** Whoever starts a group is its admin, and can make others admins too. Admins change how
+- **Admins.** Whoever starts a group is its admin, and can make others admins too. Admins can pause an album club (nothing goes out and the queue waits), change how
   the group works, rename it, make new invite links and remove people; everyone can share the link and
   leave. A group always has one: when the last admin leaves, whoever joined next takes over.
 - **Invite-only.** On the live server, a new email can only sign up after opening a group's invite

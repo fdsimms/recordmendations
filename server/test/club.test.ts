@@ -163,3 +163,30 @@ describe('saying whether an album went out', () => {
     expect((await todayFor(t, ana)).today.from.name).toBe('Ben');
   });
 });
+
+describe('pausing an album club', () => {
+  it('sends nothing while paused, keeps the queue, and picks up where it left off', async () => {
+    const { t, g, ana, ben, cy } = await club();
+    t.clock.set('2026-12-01T13:00:00Z');
+    expect((await t.call('PATCH', `/groups/${g}/settings`, ana.session, { paused: true })).body.paused).toBe(true);
+    expect((await todayFor(t, cy)).today).toBeNull();
+    expect((await todayFor(t, cy)).group.paused).toBe(true);
+    t.clock.set('2026-12-02T13:00:00Z');
+    expect((await todayFor(t, cy)).today).toBeNull();
+    expect((await t.call('PATCH', `/groups/${g}/settings`, ana.session, { paused: false })).body.paused).toBe(false);
+    // Ben's turn hadn't passed, so his first pick is still the one that goes out.
+    expect((await todayFor(t, cy)).today.album.title).toBe('In Rainbows');
+    expect((await todayFor(t, ben)).myPick.album.title).toBe('In Rainbows');
+  });
+
+  it('is for admins only, and only for a club', async () => {
+    const { t, g, ana, ben } = await club();
+    const refused = await t.call('PATCH', `/groups/${g}/settings`, ben.session, { paused: true });
+    expect(refused.status).toBe(403);
+    expect((await t.call('PATCH', `/groups/${g}/settings`, ana.session, { paused: 'yes' })).status).toBe(400);
+    await t.call('PATCH', `/groups/${g}/settings`, ana.session, { paused: true });
+    // Leaving club mode lifts the pause, and a group that isn't a club can't be paused.
+    expect((await t.call('PATCH', `/groups/${g}/settings`, ana.session, { mode: 'each' })).body.paused).toBe(false);
+    expect((await t.call('PATCH', `/groups/${g}/settings`, ana.session, { paused: true })).status).toBe(400);
+  });
+});

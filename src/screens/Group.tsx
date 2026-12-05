@@ -241,7 +241,7 @@ const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** How the group's picks go out and how often. Only its admins can change it. */
 function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adminNames: string }) {
   const me = useMe();
-  const save = async (changes: Partial<Pick<Group, 'mode' | 'cadence' | 'weeklyDay' | 'shares' | 'ratings'>>) => {
+  const save = async (changes: Partial<Pick<Group, 'mode' | 'cadence' | 'weeklyDay' | 'shares' | 'ratings' | 'paused'>>) => {
     try {
       await patch(`/groups/${g.id}/settings`, changes);
       invalidate();
@@ -258,6 +258,7 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
             {MODE_TITLE[g.mode]}. {often}. Shares {g.shares.map((k) => SHARES_LABEL[k].toLowerCase()).join(', ')}.
             {g.ratings ? '' : ' No ratings, just notes and comments.'}
           </T>
+          {g.paused ? <T soft>Paused. No picks go out until an admin resumes the club.</T> : null}
           <T v="small" soft>
             {MODE_HINT[g.mode]} Only {adminNames} can change this.
           </T>
@@ -270,6 +271,17 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
       <Card style={{ gap: space.lg }}>
         <ModeOptions value={g.mode} onChange={(mode) => void save({ mode })} />
         <Divider />
+        {g.mode === 'club' ? (
+          <>
+            <Toggle
+              label="Pause the club"
+              hint={g.paused ? 'Paused. No picks go out and nobody loses their turn. Everything lined up waits here.' : 'Stops picks from going out. Everything lined up waits, and picks start again when you turn this off.'}
+              value={g.paused}
+              onChange={(paused) => void save({ paused })}
+            />
+            <Divider />
+          </>
+        ) : null}
         <View style={{ gap: space.sm }}>
           <T v="label">Shareables</T>
           {SHARE_KINDS.map((k) => {
