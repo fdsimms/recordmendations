@@ -42,6 +42,7 @@ other, and every morning the next one arrives. It also works for a small group o
 - **Notifications** when your album arrives and when someone reviews or comments, on iPhone and in the
   web app (on an iPhone, the web app sends them once it's added to the Home Screen). Email is the
   fallback for a browser that can't.
+- **dundundun.** Settings can make a key that opens `GET /status` and nothing else: today's album per group, whether you've rated or noted it, and whether a pick is yours to line up. The dundundun app reads it and turns them into tasks. Only a hash of the key is stored, and it can't send albums or write reviews.
 - **Light or dark**, or matching the device (the default), chosen in Settings and kept on that device.
 - **The shelf**: everything you've sent and been sent, by month, with what everyone thought.
 - **Admins.** Whoever starts a group is its admin, and can make others admins too. Admins can pause an album club (nothing goes out and the queue waits), change how

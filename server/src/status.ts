@@ -1,0 +1,37 @@
+/**
+ * What another app (dundundun) reads: for each of someone's groups, today's album and whether they've
+ * answered it, and whether a pick is theirs to line up. Nothing here goes past what Today shows them:
+ * an album appears only once it has reached them (`deliveries`), never one still lined up.
+ */
+import type { StatusView } from '../../shared/types.ts';
+import { albumDayKey } from '../../shared/day.ts';
+import type { UserRow } from './auth.ts';
+import type { DB } from './db.ts';
+import { pickDuties } from './nudges.ts';
+import { deliveryRow, deliveryView, groupsFor } from './views.ts';
+
+export function statusView(db: DB, user: UserRow, now: Date): StatusView {
+  const dayKey = albumDayKey(now, user.time_zone, user.drop_hour);
+  const picks = pickDuties(db, user.id, now);
+  const groups = groupsFor(db, user.id).map((g) => {
+    const row = db.prepare('SELECT id FROM deliveries WHERE group_id = ? AND user_id = ? AND day_key = ? AND imported = 0').get(g.id, user.id, dayKey) as { id: string } | undefined;
+    const d = row ? deliveryView(db, deliveryRow(db, row.id)!) : null;
+    const pick = picks.find((p) => p.groupId === g.id);
+    return {
+      id: g.id,
+      name: g.name,
+      today: d
+        ? {
+            kind: d.album.kind,
+            title: d.album.title,
+            artist: d.album.artist,
+            from: d.from.name,
+            // `mine.rating` is already null in a group with ratings off.
+            done: d.mine.rating !== null || d.mine.note.trim() !== '',
+          }
+        : null,
+      pick: pick ? { forName: pick.forName, club: g.mode === 'club', dayKey: pick.dayKey } : null,
+    };
+  });
+  return { dayKey, groups };
+}

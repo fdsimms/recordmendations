@@ -91,6 +91,8 @@ export interface Me extends Person {
   emailDrops: boolean;
   /** The evening-before reminder when it's their pick and nothing's lined up. */
   nudges: boolean;
+  /** True when they've made a key for another app (dundundun) to read what's due. */
+  statusKey: boolean;
   /** True until they've picked a name: the app shows the welcome screen first. */
   needsSetup: boolean;
 }
@@ -287,3 +289,25 @@ export const COMMENT_MAX = 1000;
 export const NAME_MAX = 40;
 export const GROUP_NAME_MAX = 40;
 export const GROUP_MEMBERS_MAX = 12;
+
+/** What another app (dundundun) reads from GET /status: today's listening and picks owed, per group. */
+export interface StatusView {
+  dayKey: string;
+  groups: StatusGroup[];
+}
+
+export interface StatusGroup {
+  id: string;
+  name: string;
+  /** Today's album when one has reached them, else null. Albums lined up for them never appear. */
+  today: {
+    kind: Album['kind'];
+    title: string;
+    artist: string;
+    from: string;
+    /** True once they've rated it (in a group that uses ratings) or written a note. */
+    done: boolean;
+  } | null;
+  /** Set when a pick is theirs to line up for the next album day and nothing is lined up yet. */
+  pick: { forName: string | null; club: boolean; dayKey: string } | null;
+}

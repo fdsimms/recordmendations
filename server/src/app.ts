@@ -2,9 +2,10 @@ import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import type { Ctx } from './context.ts';
 import { HttpError } from './errors.ts';
-import { CODE_MINUTES, endSession, issueCode, mayRequestCode, normalizeEmail, userForSession, verifyCode, verifyToken, type UserRow } from './auth.ts';
+import { CODE_MINUTES, endSession, issueCode, makeStatusKey, mayRequestCode, normalizeEmail, revokeStatusKey, userForSession, userForStatusKey, verifyCode, verifyToken, type UserRow } from './auth.ts';
 import * as act from './actions.ts';
 import * as views from './views.ts';
+import { statusView } from './status.ts';
 import { albumRow, cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
 import { announce, deliverDue, deliverForRec } from './drops.ts';
 import { layout } from './mail.ts';
@@ -69,6 +70,16 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     return c.json({ session, me: views.meView(user) });
   });
 
+  // ==== Status, for another app ====
+
+  // Opened by a status key (Settings), which opens this route and nothing else, so the other app
+  // never holds a session that could send albums or write reviews.
+  app.get('/status', (c) => {
+    const user = userForStatusKey(db, c.req.header('Authorization')?.replace(/^Bearer\s+/i, ''));
+    if (!user) return c.json({ error: 'That key was refused. Make a new one in Recordmendations Settings.' }, 401);
+    return c.json(statusView(db, user, ctx.now()));
+  });
+
   // Everything below needs a session.
   app.use('*', async (c, next) => {
     const session = c.req.header('Authorization')?.replace(/^Bearer\s+/i, '');
@@ -92,6 +103,11 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   app.patch('/me', async (c) => c.json(views.meView(act.updateMe(db, c.get('user'), await body(c)))));
   app.delete('/me', (c) => {
     act.deleteAccount(db, c.get('user'));
+    return c.json({ ok: true });
+  });
+  app.post('/me/status-key', (c) => c.json({ key: makeStatusKey(db, c.get('user').id) }));
+  app.delete('/me/status-key', (c) => {
+    revokeStatusKey(db, c.get('user').id);
     return c.json({ ok: true });
   });
   app.get('/push/web-key', (c) => c.json({ key: ctx.vapidPublicKey }));

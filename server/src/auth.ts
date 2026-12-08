@@ -31,6 +31,7 @@ export interface UserRow {
   push_activity: number;
   email_drops: number;
   nudges: number;
+  status_key_hash: string | null;
   activity_seen_at: string | null;
   created_at: string;
 }
@@ -149,4 +150,20 @@ export function userForSession(db: DB, session: string | undefined, now: Date): 
 
 export function endSession(db: DB, session: string) {
   db.prepare('DELETE FROM sessions WHERE id_hash = ?').run(sha256(session));
+}
+
+/** Makes (or replaces) the key another app reads GET /status with. It is shown once: only its hash is kept. */
+export function makeStatusKey(db: DB, userId: string): string {
+  const key = `rmk_${randomBytes(24).toString('base64url')}`;
+  db.prepare('UPDATE users SET status_key_hash = ? WHERE id = ?').run(sha256(key), userId);
+  return key;
+}
+
+export function revokeStatusKey(db: DB, userId: string) {
+  db.prepare('UPDATE users SET status_key_hash = NULL WHERE id = ?').run(userId);
+}
+
+export function userForStatusKey(db: DB, key: string | undefined): UserRow | null {
+  if (!key) return null;
+  return (db.prepare('SELECT * FROM users WHERE status_key_hash = ?').get(sha256(key)) as UserRow | undefined) ?? null;
 }
