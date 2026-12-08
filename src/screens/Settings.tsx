@@ -14,6 +14,7 @@ import { useAppearance, type AppearanceChoice } from '../ui/appearance';
 import { space } from '../ui/theme';
 import { JoinWithCodeButton } from './Join';
 import { HourChoice } from '../ui/HourChoice';
+import { StatusKeyCard } from './StatusKeyCard';
 
 export function SettingsScreen() {
   const me = useMe();
@@ -107,6 +108,10 @@ export function SettingsScreen() {
           <Toggle label="Remind me when it's my pick" hint="The evening before, if you have nothing lined up for whoever's next." value={me.nudges} onChange={(nudges) => void save({ nudges })} />
           <Toggle label="Email me when one arrives" hint={pushCopy.emailHint} value={me.emailDrops} onChange={(emailDrops) => void save({ emailDrops })} />
         </Card>
+      </Section>
+
+      <Section title="dundundun">
+        <StatusKeyCard />
       </Section>
 
       <Section title="Appearance">

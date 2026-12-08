@@ -47,47 +47,83 @@ export function nextClubTurn(db: DB, groupId: string): string | null {
   return [...order].sort((a, b) => (last.get(a) ?? '').localeCompare(last.get(b) ?? '') || order.indexOf(a) - order.indexOf(b))[0] ?? null;
 }
 
-export function dueNudges(db: DB, now: Date): Nudge[] {
-  const rows = db
-    .prepare(
-      `SELECT u.*, g.id AS g_id, g.name AS g_name, g.mode, g.cadence, g.weekly_day, g.shares, g.paused,
+/** A group row as `dueNudges` and `pickDuties` read it. */
+interface PickRow extends UserRow {
+  g_id: string;
+  g_name: string;
+  mode: string;
+  cadence: Cadence;
+  weekly_day: number;
+  shares: string;
+  paused: number;
+  member_count: number;
+}
+
+const PICK_ROWS = `SELECT u.*, g.id AS g_id, g.name AS g_name, g.mode, g.cadence, g.weekly_day, g.shares, g.paused,
               (SELECT COUNT(*) FROM members WHERE group_id = g.id) AS member_count
-       FROM users u JOIN members m ON m.user_id = u.id JOIN groups g ON g.id = m.group_id
-       WHERE u.nudges = 1`,
-    )
-    .all() as unknown as (UserRow & { g_id: string; g_name: string; mode: string; cadence: Cadence; weekly_day: number; shares: string; paused: number; member_count: number })[];
+       FROM users u JOIN members m ON m.user_id = u.id JOIN groups g ON g.id = m.group_id`;
+
+/** The calendar day after the one the person is in now, in their own time zone. */
+function tomorrowFor(r: UserRow, now: Date): string {
+  const w = wallClock(now, r.time_zone);
+  return addDaysToKey(`${w.year}-${pad(w.month)}-${pad(w.day)}`, 1);
+}
+
+/**
+ * What a group's next album day asks of this person, if anything: it is an album day tomorrow, the
+ * group isn't paused, they have nothing lined up and it's their pick (one other person, or their
+ * turn in a club). The evening reminder and the status route (dundundun's task) both read it, so
+ * they can't disagree. `forName` is the other person, for two people sending to each other.
+ */
+function pickFor(db: DB, r: PickRow, tomorrow: string): (Nudge & { forName: string | null }) | null {
+  if (r.paused || !isDropDay(tomorrow, r.cadence, r.weekly_day)) return null;
+  if (linedUp(db, r.id, r.g_id) > 0) return null;
+  if (r.mode === 'club') {
+    if (r.member_count < 2 || nextClubTurn(db, r.g_id) !== r.id) return null;
+    if (db.prepare('SELECT 1 FROM club_days WHERE group_id = ? AND day_key = ?').get(r.g_id, tomorrow)) return null;
+    return {
+      userId: r.id,
+      groupId: r.g_id,
+      dayKey: tomorrow,
+      title: `Your turn in ${r.g_name} tomorrow`,
+      body: `Line up ${aNoun(parseShares(r.shares))} tonight, or the turn passes to the next person.`,
+      forName: null,
+    };
+  }
+  if (r.member_count !== 2) return null;
+  const other = db.prepare('SELECT u.name, u.email FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.user_id != ?').get(r.g_id, r.id) as {
+    name: string | null;
+    email: string;
+  };
+  const name = displayName(other);
+  return {
+    userId: r.id,
+    groupId: r.g_id,
+    dayKey: tomorrow,
+    title: `${name}'s ${noun(parseShares(r.shares))} tomorrow is up to you`,
+    body: `You have nothing lined up for ${name} yet.`,
+    forName: name,
+  };
+}
+
+/** The picks a person owes right now, one per group, whatever the hour and their reminder setting. */
+export function pickDuties(db: DB, userId: string, now: Date): (Nudge & { forName: string | null; groupName: string })[] {
+  const rows = db.prepare(`${PICK_ROWS} WHERE u.id = ?`).all(userId) as unknown as PickRow[];
+  return rows.flatMap((r) => {
+    const pick = pickFor(db, r, tomorrowFor(r, now));
+    return pick ? [{ ...pick, groupName: r.g_name }] : [];
+  });
+}
+
+export function dueNudges(db: DB, now: Date): Nudge[] {
+  const rows = db.prepare(`${PICK_ROWS} WHERE u.nudges = 1`).all() as unknown as PickRow[];
   const out: Nudge[] = [];
   for (const r of rows) {
-    const w = wallClock(now, r.time_zone);
-    if (w.hour < NUDGE_HOUR) continue;
-    const tomorrow = addDaysToKey(`${w.year}-${pad(w.month)}-${pad(w.day)}`, 1);
-    if (r.paused || !isDropDay(tomorrow, r.cadence, r.weekly_day)) continue;
+    if (wallClock(now, r.time_zone).hour < NUDGE_HOUR) continue;
+    const tomorrow = tomorrowFor(r, now);
     if (db.prepare('SELECT 1 FROM nudges_sent WHERE user_id = ? AND group_id = ? AND day_key = ?').get(r.id, r.g_id, tomorrow)) continue;
-    if (linedUp(db, r.id, r.g_id) > 0) continue;
-    if (r.mode === 'club') {
-      if (r.member_count < 2 || nextClubTurn(db, r.g_id) !== r.id) continue;
-      if (db.prepare('SELECT 1 FROM club_days WHERE group_id = ? AND day_key = ?').get(r.g_id, tomorrow)) continue;
-      out.push({
-        userId: r.id,
-        groupId: r.g_id,
-        dayKey: tomorrow,
-        title: `Your turn in ${r.g_name} tomorrow`,
-        body: `Line up ${aNoun(parseShares(r.shares))} tonight, or the turn passes to the next person.`,
-      });
-    } else if (r.member_count === 2) {
-      const other = db.prepare('SELECT u.name, u.email FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.user_id != ?').get(r.g_id, r.id) as {
-        name: string | null;
-        email: string;
-      };
-      const name = displayName(other);
-      out.push({
-        userId: r.id,
-        groupId: r.g_id,
-        dayKey: tomorrow,
-        title: `${name}'s ${noun(parseShares(r.shares))} tomorrow is up to you`,
-        body: `You have nothing lined up for ${name} yet.`,
-      });
-    }
+    const pick = pickFor(db, r, tomorrow);
+    if (pick) out.push({ userId: pick.userId, groupId: pick.groupId, dayKey: pick.dayKey, title: pick.title, body: pick.body });
   }
   return out;
 }

@@ -30,6 +30,7 @@ export function meView(u: UserRow): Me {
     pushActivity: !!u.push_activity,
     emailDrops: !!u.email_drops,
     nudges: !!u.nudges,
+    statusKey: !!u.status_key_hash,
     needsSetup: !u.name,
   };
 }

@@ -187,6 +187,12 @@ export const MIGRATIONS = [
   -- everything lined up stays queued (drops.ts deliverDue). Only ever set on a club.
   ALTER TABLE groups ADD COLUMN paused INTEGER NOT NULL DEFAULT 0;
   `,
+  `
+  -- A key that opens GET /status and nothing else, for another app (dundundun) to read what's due.
+  -- Only its hash is stored; one per person, made and revoked in Settings.
+  ALTER TABLE users ADD COLUMN status_key_hash TEXT;
+  CREATE UNIQUE INDEX users_status_key ON users(status_key_hash) WHERE status_key_hash IS NOT NULL;
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {
