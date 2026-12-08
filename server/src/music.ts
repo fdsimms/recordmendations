@@ -223,6 +223,8 @@ export function guessFromMeta(meta: ReturnType<typeof pageMeta>): { title: strin
   // Spotify's description reads "Radiohead · Album · 2007 · 10 songs".
   const d = meta.ogDescription?.split(' · ');
   if (meta.ogTitle && d && d.length >= 2 && /^(album|single|ep|compilation)$/i.test(d[1])) return { title: meta.ogTitle, artist: d[0], kind: 'album' };
+  // ...and a song's reads "The Weeknd · Song · 2019", with the song's name as the og:title.
+  if (meta.ogTitle && d && d.length >= 2 && /^song$/i.test(d[1])) return { title: meta.ogTitle, artist: d[0], kind: 'track' };
   if (meta.ogTitle) return { title: meta.ogTitle, artist: null, kind: null };
   return null;
 }
@@ -540,12 +542,11 @@ export class CatalogMusic implements Music {
         try {
           const albumId = link.kind === 'track' ? await this.spotify.albumOfTrack(link.id) : link.id;
           const s = albumId ? await this.spotify.album(albumId) : null;
-          if (!s) throw unreadable;
-          return await this.fromSpotifyAlbum(s);
+          if (s) return await this.fromSpotifyAlbum(s);
         } catch (e) {
-          if (e instanceof HttpError) throw e;
           console.error('spotify lookup failed', e);
         }
+        // The API had no answer (not found, or a track it won't serve): read the page instead.
       }
     }
 
