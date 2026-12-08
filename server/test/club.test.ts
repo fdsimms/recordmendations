@@ -190,3 +190,20 @@ describe('pausing an album club', () => {
     expect((await t.call('PATCH', `/groups/${g}/settings`, ana.session, { paused: true })).status).toBe(400);
   });
 });
+
+describe('an empty album club', () => {
+  it('is open to anyone for the day, and their pick goes out right away', async () => {
+    const t = setup();
+    const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];
+    const g = await t.group('Work', [ana, ben, cy]);
+    await t.call('PATCH', `/groups/${g}/settings`, ana.session, { mode: 'club' });
+    t.clock.set('2026-12-01T13:00:00Z');
+    expect((await todayFor(t, cy)).openToday).toBe(true);
+    const r = await t.call('POST', '/recs', cy.session, { groupId: g, albumId: await t.album('1000') });
+    expect(r.body.deliveredNow).toBe(true);
+    const mine = await todayFor(t, cy);
+    expect(mine.myPick.album.title).toBe('In Rainbows');
+    expect(mine.openToday).toBe(false);
+    expect((await todayFor(t, ana)).today.album.title).toBe('In Rainbows');
+  });
+});
