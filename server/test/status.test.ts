@@ -46,6 +46,11 @@ describe('GET /status', () => {
     await t.call('GET', '/today', b.session);
     s = await status(t, key);
     expect(s.groups[0].today).toMatchObject({ title: 'In Rainbows', from: 'Ana', done: false });
+    // Opens in their own service: a search on Spotify here, since the fake catalog has no Spotify match.
+    expect(s.groups[0].today?.url).toBe('https://open.spotify.com/search/Radiohead%20In%20Rainbows');
+    await t.call('PATCH', '/me', b.session, { service: 'appleMusic' });
+    s = await status(t, key);
+    expect(s.groups[0].today?.url).toBe('https://music.apple.com/us/album/x/1000');
     const today = (await t.call('GET', '/today', b.session)).body as { groups: { today: { id: string } }[] };
     await t.call('PATCH', `/deliveries/${today.groups[0].today.id}`, b.session, { rating: 4 });
     s = await status(t, key);

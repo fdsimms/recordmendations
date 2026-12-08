@@ -307,6 +307,8 @@ export interface StatusGroup {
     title: string;
     artist: string;
     from: string;
+    /** Opens it in their own app (their music service or podcast app), or a search there when no exact match is known. */
+    url: string;
     /** True once they've rated it (in a group that uses ratings) or written a note. */
     done: boolean;
   } | null;

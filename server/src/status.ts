@@ -5,14 +5,16 @@
  */
 import type { StatusView } from '../../shared/types.ts';
 import { albumDayKey } from '../../shared/day.ts';
+import { openUrlFor } from '../../shared/links.ts';
 import type { UserRow } from './auth.ts';
 import type { DB } from './db.ts';
 import { pickDuties } from './nudges.ts';
-import { deliveryRow, deliveryView, groupsFor } from './views.ts';
+import { deliveryRow, deliveryView, groupsFor, meView } from './views.ts';
 
 export function statusView(db: DB, user: UserRow, now: Date): StatusView {
   const dayKey = albumDayKey(now, user.time_zone, user.drop_hour);
   const picks = pickDuties(db, user.id, now);
+  const me = meView(user);
   const groups = groupsFor(db, user.id).map((g) => {
     const row = db.prepare('SELECT id FROM deliveries WHERE group_id = ? AND user_id = ? AND day_key = ? AND imported = 0').get(g.id, user.id, dayKey) as { id: string } | undefined;
     const d = row ? deliveryView(db, deliveryRow(db, row.id)!) : null;
@@ -26,6 +28,7 @@ export function statusView(db: DB, user: UserRow, now: Date): StatusView {
             title: d.album.title,
             artist: d.album.artist,
             from: d.from.name,
+            url: openUrlFor(d.album, me),
             // `mine.rating` is already null in a group with ratings off.
             done: d.mine.rating !== null || d.mine.note.trim() !== '',
           }
