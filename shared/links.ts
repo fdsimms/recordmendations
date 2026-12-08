@@ -277,3 +277,16 @@ export function matchScore(want: { title: string; artist: string }, got: { title
   const artist = wa === ga ? 1 : wa && ga && (ga.includes(wa) || wa.includes(ga)) ? 0.7 : 0;
   return title * 0.6 + artist * 0.4;
 }
+
+/**
+ * The one link that opens an album, episode, video or mix in the person's own app: a video or mix on
+ * the page it lives on, an episode in their podcast app, an album in their music service. What
+ * "Open in <service>" opens, and what another app (dundundun's task) is given to open.
+ */
+export function openUrlFor(
+  album: { kind: 'album' | 'episode' | 'video' | 'mix'; title: string; artist: string; links: AlbumLinks; showId?: string | null },
+  me: { service: Service; podcastService: PodcastService },
+): string {
+  if ((album.kind === 'video' || album.kind === 'mix') && album.links.other) return album.links.other;
+  return album.kind === 'episode' ? episodeLinkFor(me.podcastService, album).url : linkFor(me.service, album).url;
+}

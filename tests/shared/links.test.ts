@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { artworkAt, defaultPodcastService, episodeLinkFor, extractUrl, linkFor, matchScore, normalizeTitle, parseMusicLink, webItemAction, webItemKey } from '../../shared/links.ts';
+import { artworkAt, defaultPodcastService, episodeLinkFor, extractUrl, linkFor, matchScore, openUrlFor, normalizeTitle, parseMusicLink, webItemAction, webItemKey } from '../../shared/links.ts';
 
 describe('parseMusicLink', () => {
   it('reads Spotify album and track links, with or without a locale or tracking', () => {
@@ -115,5 +115,23 @@ describe('video and mix links', () => {
   it('names the button for where it plays', () => {
     expect(webItemAction('video', 'https://www.youtube.com/watch?v=QrR_gm6RqCo')).toBe('Watch on YouTube');
     expect(webItemAction('mix', 'https://www.nts.live/shows/x/episodes/y')).toBe('Listen on NTS');
+  });
+});
+
+describe('openUrlFor', () => {
+  const me = { service: 'spotify' as const, podcastService: 'applePodcasts' as const };
+  const links = { spotify: 'https://open.spotify.com/album/1', applePodcasts: 'https://podcasts.apple.com/p?i=2', other: 'https://youtu.be/x' };
+
+  it('opens an album in their music service, or a search there', () => {
+    expect(openUrlFor({ kind: 'album', title: 'Blue', artist: 'Joni', links }, me)).toBe('https://open.spotify.com/album/1');
+    expect(openUrlFor({ kind: 'album', title: 'Blue', artist: 'Joni', links: {} }, me)).toBe('https://open.spotify.com/search/Joni%20Blue');
+  });
+
+  it('opens an episode in their podcast app', () => {
+    expect(openUrlFor({ kind: 'episode', title: 'Colors', artist: 'Radiolab', links }, me)).toBe('https://podcasts.apple.com/p?i=2');
+  });
+
+  it('opens a video or mix on the page it lives on, the same for everyone', () => {
+    expect(openUrlFor({ kind: 'video', title: 'Tiny Desk', artist: 'NPR', links }, me)).toBe('https://youtu.be/x');
   });
 });
