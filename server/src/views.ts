@@ -174,6 +174,12 @@ export function todayView(db: DB, user: UserRow, now: Date): TodayView {
       waiting: [...bySender].map(([id, count]) => ({ from: person(db, id), count })),
       dropToday: isDropDay(dayKey, g.cadence, g.weeklyDay),
       nextDropDay: nextDropDay(dayKey, g.cadence, g.weeklyDay),
+      openToday:
+        g.mode === 'club' &&
+        !g.paused &&
+        isDropDay(dayKey, g.cadence, g.weeklyDay) &&
+        clubPending(db, g.id).length === 0 &&
+        !db.prepare('SELECT 1 FROM club_days WHERE group_id = ? AND day_key = ?').get(g.id, dayKey),
       myPick: g.mode === 'club' ? myClubPick(db, g.id, user.id, dayKey, g.members.length) : null,
     };
   });
