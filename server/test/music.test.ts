@@ -113,6 +113,7 @@ describe('reading page titles', () => {
     expect(guess('A Case of You - song and lyrics by Joni Mitchell | Spotify')).toEqual({ title: 'A Case of You', artist: 'Joni Mitchell', kind: 'track' });
     expect(guess('Blue by Joni Mitchell on Apple Music')).toMatchObject({ title: 'Blue', artist: 'Joni Mitchell' });
     expect(guess(null, 'Blue', 'Joni Mitchell · Album · 1971 · 10 songs')).toEqual({ title: 'Blue', artist: 'Joni Mitchell', kind: 'album' });
+    expect(guess(null, 'A Case of You', 'Joni Mitchell · Song · 1971')).toEqual({ title: 'A Case of You', artist: 'Joni Mitchell', kind: 'track' });
   });
   it('decodes entities in tags', () => {
     expect(pageMeta('<meta content="Simon &amp; Garfunkel" property="og:title">').ogTitle).toBe('Simon & Garfunkel');

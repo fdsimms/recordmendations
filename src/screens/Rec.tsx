@@ -195,7 +195,13 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
     }
   };
 
-  // The note saves itself a moment after you stop typing, like the old app.
+  // The note saves itself a moment after you stop typing, like the old app. The Save button
+  // appears while it differs from what's saved, and saves right away.
+  const noteChanged = note.trim() !== d.mine.note;
+  const saveNote = () => {
+    if (timer.current) clearTimeout(timer.current);
+    void save({ note });
+  };
   const onNote = (t: string) => {
     setNote(t);
     setState('idle');
@@ -233,6 +239,7 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
         </View>
       ) : null}
       <Field value={note} onChangeText={onNote} placeholder="What did you think?" multiline maxLength={NOTE_MAX} hint={note.length > NOTE_MAX - 100 ? `${note.length}/${NOTE_MAX}` : undefined} />
+      {noteChanged ? <Button label="Save" small onPress={saveNote} busy={state === 'saving'} style={{ alignSelf: 'flex-end' }} /> : null}
       <Pressable
         onPress={() => {
           tap();
