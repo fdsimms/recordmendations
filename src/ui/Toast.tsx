@@ -100,8 +100,8 @@ function Card({ toast, onPress }: { toast: Shown; onPress: () => void }) {
     toast.artworkUrl !== undefined ? (
       <AlbumArt uri={toast.artworkUrl} size={toast.wide ? ART * 1.5 : ART} wide={toast.wide} radius={6} />
     ) : (
-      <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: error ? c.fill : c.accent, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={error ? 'close' : 'check'} size={18} color={error ? c.danger : c.onAccent} strokeWidth={2.5} />
+      <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: error ? c.danger : c.mint, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={error ? 'close' : 'check'} size={18} color={error ? c.onAccent : c.highlightInk} strokeWidth={2.5} />
       </View>
     );
   return (
@@ -117,20 +117,20 @@ function Card({ toast, onPress }: { toast: Shown; onPress: () => void }) {
         padding: space.md,
         paddingRight: space.lg,
         borderRadius: radius.lg,
-        backgroundColor: c.surface,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: c.border,
+        // Inverted (light card on dark, dark on light) so it never reads as one of the page's own
+        // cards: the shadow alone vanishes against a dark page.
+        backgroundColor: c.primary,
         boxShadow: c.float,
         opacity: pressed ? 0.9 : 1,
       })}
     >
       {lead}
       <View style={{ flex: 1, gap: 2 }}>
-        <T style={{ fontFamily: font.semi }} color={error ? c.danger : c.ink}>
+        <T style={{ fontFamily: font.semi }} color={c.onPrimary}>
           {toast.title}
         </T>
         {toast.message ? (
-          <T v="small" soft>
+          <T v="small" color={c.onPrimary} style={{ opacity: 0.75 }}>
             {toast.message}
           </T>
         ) : null}
