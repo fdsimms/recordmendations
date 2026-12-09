@@ -122,7 +122,7 @@ export function verifyToken(db: DB, rawToken: unknown, now: Date, timeZone?: unk
   });
 }
 
-function startSession(db: DB, email: string, now: Date, timeZone: unknown) {
+export function startSession(db: DB, email: string, now: Date, timeZone: unknown) {
   let user = db.prepare('SELECT * FROM users WHERE email = ?').get(email) as UserRow | undefined;
   if (!user) {
     const tz = typeof timeZone === 'string' && isValidTimeZone(timeZone) ? timeZone : DEFAULT_TIME_ZONE;

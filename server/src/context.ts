@@ -2,6 +2,7 @@ import type { DB } from './db.ts';
 import type { Mailer } from './mail.ts';
 import type { Music } from './music.ts';
 import type { Pusher } from './push.ts';
+import type { ReviewAccount } from './review.ts';
 
 export interface Signups {
   /** When on, a new email gets a code only with a valid group invite, or when it's in `allowed`. */
@@ -22,6 +23,8 @@ export interface Ctx {
   webUrl: string;
   /** Who may make an account (auth.ts, `mayRequestCode`). */
   signups: Signups;
+  /** The account App Review signs in with (review.ts); null turns it off. */
+  review: ReviewAccount | null;
   /** Where a report is emailed (REPORTS_EMAIL); null keeps reports in the database only. */
   reportsTo: string | null;
   now: () => Date;
