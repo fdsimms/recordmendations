@@ -3,12 +3,14 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import type { AlbumKind, HistoryItem, Person } from '../../shared/types';
+import { matchesFilters, NO_FILTERS, type ShelfFilters, type ShelfSort, sortShelf } from '../../shared/shelf';
 import { useMe } from '../lib/session';
 import { useApi } from '../lib/useApi';
 import { AlbumArt } from '../ui/AlbumArt';
 import { Choice, ErrorNote, Loading, Screen, T } from '../ui/kit';
 import { Stars } from '../ui/Stars';
 import { font, space, useColors, WIDE, WIDE_FROM } from '../ui/theme';
+import { SORT_LABEL, ShelfFilterPanel } from './ShelfFilters';
 
 type Filter = 'all' | 'received' | 'sent';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -20,6 +22,8 @@ export function ShelfScreen() {
   const { data, error, loading, reload } = useApi<HistoryItem[]>('/history');
   const [filter, setFilter] = useState<Filter>('all');
   const [person, setPerson] = useState<string | null>(null);
+  const [filters, setFilters] = useState<ShelfFilters>(NO_FILTERS);
+  const [sort, setSort] = useState<ShelfSort>('newest');
   const { width } = useWindowDimensions();
   const cols = width >= WIDE_FROM ? 6 : width > 500 ? 4 : 3;
   const inner = Math.min(width, WIDE) - (space.xl - 4) * 2;
@@ -35,14 +39,18 @@ export function ShelfScreen() {
     return [...map.values()];
   }, [data, me.id]);
 
-  const shown = (data ?? []).filter(
+  const kinds = useMemo(() => (['album', 'episode', 'video', 'mix'] as AlbumKind[]).filter((k) => (data ?? []).some((h) => h.album.kind === k)), [data]);
+  const shown = sortShelf((data ?? []).filter(
     (h) =>
       (filter === 'all' || h.direction === filter) &&
+      matchesFilters(h, filters) &&
       (!person || (h.direction === 'received' ? h.from.id === person : h.ratings.some((r) => r.who.id === person))),
-  );
+  ), sort);
+  // Only a date order is grouped by month; any other order is one run under its own name.
+  const byDate = sort === 'newest' || sort === 'oldest';
   const months: [string, HistoryItem[]][] = [];
   for (const h of shown) {
-    const m = monthOf(h.dayKey);
+    const m = byDate ? monthOf(h.dayKey) : `Sorted by ${SORT_LABEL[sort].toLowerCase()}`;
     if (months.at(-1)?.[0] !== m) months.push([m, []]);
     months.at(-1)![1].push(h);
   }
@@ -77,6 +85,7 @@ export function ShelfScreen() {
           {people.length > 1 ? (
             <Choice<string | null> options={[{ value: null, label: 'Everyone' }, ...people.map((p) => ({ value: p.id as string | null, label: p.name }))]} value={person} onChange={setPerson} />
           ) : null}
+          <ShelfFilterPanel kinds={kinds} filters={filters} onFilters={setFilters} sort={sort} onSort={setSort} />
         </View>
       ) : null}
       {data && data.length === 0 ? (
