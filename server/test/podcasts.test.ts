@@ -167,6 +167,20 @@ describe('sending episodes', () => {
     expect(mail.text).not.toContain('look for');
   });
 
+  it('adds the Pocket Casts link to an older episode when it is opened', async () => {
+    const { t, a, b, g } = await pair();
+    await t.call('PATCH', `/groups/${g}/settings`, a.session, { shares: ['albums', 'episodes'] });
+    const sent = await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.episode('5000'), toUserId: b.id });
+    const link = 'https://pca.st/episode/af8af36d-609a-4757-8831-1c5f0a70b5ab';
+    expect((await t.call('GET', '/today', b.session)).body.groups[0].today.album.links.pocketCasts).toBeUndefined();
+    // Tried once an hour: the first open found nothing, so a second right away doesn't ask again.
+    t.music.pocketCasts.set('Colors', link);
+    expect((await t.call('GET', '/today', b.session)).body.groups[0].today.album.links.pocketCasts).toBeUndefined();
+    t.clock.advanceHours(2);
+    expect((await t.call('GET', '/today', b.session)).body.groups[0].today.album.links.pocketCasts).toBe(link);
+    expect((await t.call('GET', `/recs/${sent.body.id}`, b.session)).body.album.links.pocketCasts).toBe(link);
+  });
+
   it("keeps a group's setting to the person who started it", async () => {
     const { t, b, g } = await pair();
     expect((await t.call('PATCH', `/groups/${g}/settings`, b.session, { shares: ['episodes'] })).status).toBe(403);

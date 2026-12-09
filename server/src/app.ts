@@ -12,12 +12,30 @@ import { announce, deliverDue, deliverForRec } from './drops.ts';
 import { isReviewEmail, reviewSignIn } from './review.ts';
 import { layout } from './mail.ts';
 import { parseMusicLink, webItemKey } from '../../shared/links.ts';
+import type { Album } from '../../shared/types.ts';
 
 type Env = { Variables: { user: UserRow; session: string } };
 
 export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   const { db } = ctx;
   const app = new Hono<Env>();
+
+  // Episodes saved before the Pocket Casts lookup existed, or before Pocket Casts had them, get their link
+  // as someone opens them. Each is tried at most once an hour, so a busy screen doesn't repeat the lookup.
+  const pocketCastsTried = new Map<string, number>();
+  async function fillPocketCasts(albums: Album[]) {
+    const due = albums.filter((a) => a.kind === 'episode' && a.showId && !a.links.pocketCasts && ctx.now().getTime() - (pocketCastsTried.get(a.id) ?? 0) > 3_600_000);
+    if (pocketCastsTried.size > 1000) pocketCastsTried.clear();
+    await Promise.all(
+      due.map(async (a) => {
+        pocketCastsTried.set(a.id, ctx.now().getTime());
+        const url = await ctx.music.pocketCastsLink(a);
+        if (!url) return;
+        addAlbumLink(db, a.id, 'pocketCasts', url);
+        a.links = { ...a.links, pocketCasts: url };
+      }),
+    );
+  }
 
   app.use(
     '*',
@@ -225,7 +243,9 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     const user = c.get('user');
     const fresh = views.groupsFor(db, user.id).map((g) => deliverDue(db, g.id, user, ctx.now())).filter((id): id is string => !!id);
     if (fresh.length) await announce(ctx, fresh, user.id);
-    return c.json(views.todayView(db, user, ctx.now()));
+    const view = views.todayView(db, user, ctx.now());
+    await fillPocketCasts(view.groups.flatMap((g) => (g.today ? [g.today.album] : [])));
+    return c.json(view);
   });
   app.post('/activity/seen', (c) => {
     act.markActivitySeen(db, c.get('user'), ctx.now());
@@ -243,7 +263,11 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     const deliveredNow = !!db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ?').get(id);
     return c.json({ id, deliveredNow });
   });
-  app.get('/recs/:id', (c) => c.json(views.recDetail(db, c.req.param('id'), c.get('user').id)));
+  app.get('/recs/:id', async (c) => {
+    const detail = views.recDetail(db, c.req.param('id'), c.get('user').id);
+    await fillPocketCasts([detail.album]);
+    return c.json(detail);
+  });
   app.patch('/recs/:id', async (c) => {
     act.editRec(db, c.get('user'), c.req.param('id'), await body(c));
     return c.json({ ok: true });
