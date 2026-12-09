@@ -1,0 +1,102 @@
+/**
+ * The player on a pick's own screen, above the rating and note so you can listen and write without
+ * leaving it. What plays comes from `playerFor` (shared/embed.ts): an episode with an audio file in
+ * our own player (src/lib/player.tsx, which keeps going across screens), everything else in the
+ * service's embedded player. A pick with neither shows nothing here and keeps the "Open in..." button.
+ */
+import React from 'react';
+import { Pressable, View } from 'react-native';
+import { playerFor, type Player } from '../../shared/embed';
+import type { Album, Me } from '../../shared/types';
+import { RATES, usePlayer } from '../lib/player';
+import { EmbedPlayer } from './EmbedPlayer';
+import { Icon } from './Icon';
+import { Button, Card, Row, T, tap } from './kit';
+import { Scrubber } from './Scrubber';
+import { font, radius, space, useColors } from './theme';
+
+/** Embedded players that play only a preview until the person signs in to that service inside the player. */
+const NEEDS_SIGN_IN = new Set(['Spotify', 'Apple Music', 'Apple Podcasts']);
+
+export function hasInAppPlayer(album: Pick<Album, 'kind' | 'links'>, me: Pick<Me, 'service' | 'podcastService'>): boolean {
+  return playerFor(album, me) !== null;
+}
+
+export function MediaPlayer({ recId, album, me }: { recId: string; album: Pick<Album, 'kind' | 'title' | 'artist' | 'artworkUrl' | 'links'>; me: Pick<Me, 'service' | 'podcastService'> }) {
+  const player = playerFor(album, me);
+  if (!player) return null;
+  if (player.type === 'audio') return <EpisodePlayer recId={recId} url={player.url} album={album} />;
+  return <EmbedBlock player={player} />;
+}
+
+function EmbedBlock({ player }: { player: Extract<Player, { type: 'embed' }> }) {
+  return (
+    <View style={{ gap: space.sm }}>
+      <EmbedPlayer player={player} />
+      <T v="small" soft>
+        Plays from {player.source}
+      </T>
+      {NEEDS_SIGN_IN.has(player.source) ? (
+        <T v="small" soft>
+          Sign in to {player.source} in the player to hear it in full.
+        </T>
+      ) : null}
+    </View>
+  );
+}
+
+function EpisodePlayer({ recId, url, album }: { recId: string; url: string; album: Pick<Album, 'title' | 'artist' | 'artworkUrl'> }) {
+  const p = usePlayer();
+  const c = useColors();
+  const mine = p.track?.recId === recId && p.track.url === url;
+  const start = () => p.load({ recId, url, title: album.title, artist: album.artist, artworkUrl: album.artworkUrl });
+  if (!mine) {
+    return <Button label="Play episode" icon="play" onPress={start} />;
+  }
+  const nextRate = RATES[(RATES.indexOf(p.rate) + 1) % RATES.length];
+  return (
+    <Card>
+      <Scrubber position={p.position} duration={p.duration} onSeek={p.seek} />
+      <Row gap={space.xl} style={{ justifyContent: 'center' }}>
+        <SkipButton label="Back 15 seconds" text="-15" onPress={() => p.skip(-15)} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={p.playing ? 'Pause' : 'Play'}
+          onPress={() => {
+            tap();
+            p.toggle();
+          }}
+          style={({ pressed }) => ({ width: 64, height: 64, borderRadius: radius.pill, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
+        >
+          <Icon name={p.playing ? 'pause' : 'play'} size={26} color={c.onPrimary} fill={c.onPrimary} />
+        </Pressable>
+        <SkipButton label="Forward 30 seconds" text="+30" onPress={() => p.skip(30)} />
+      </Row>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Button small kind="secondary" label={`${p.rate}x`} accessibilityLabel={`Speed ${p.rate}x. Change to ${nextRate}x`} onPress={() => p.setRate(nextRate)} />
+        <T v="small" soft style={{ flexShrink: 1, textAlign: 'right' }}>
+          Keeps playing with the screen off
+        </T>
+      </Row>
+    </Card>
+  );
+}
+
+function SkipButton({ label, text, onPress }: { label: string; text: string; onPress: () => void }) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      style={({ pressed }) => ({ width: 48, height: 48, borderRadius: radius.pill, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+    >
+      <T v="small" style={{ fontFamily: font.semi }}>
+        {text}
+      </T>
+    </Pressable>
+  );
+}

@@ -10,11 +10,13 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { PlayerProvider } from '../lib/player';
 import { registerForPush, useNotificationTaps } from '../lib/push';
 import { SessionProvider, useSession } from '../lib/session';
 import { AppearanceProvider, useScheme } from '../ui/appearance';
 import { CloseButton } from '../ui/CloseButton';
 import { ConfirmHost } from '../ui/ConfirmDialog';
+import { MiniPlayer } from '../ui/MiniPlayer';
 import { ToastHost } from '../ui/Toast';
 import { font, useColors } from '../ui/theme';
 
@@ -93,8 +95,11 @@ function ThemedRoot() {
     <SafeAreaProvider>
       <ThemeProvider value={{ ...base, colors: { ...base.colors, primary: c.accent, background: c.bg, card: c.bg, text: c.ink, border: c.border } }}>
         <SessionProvider>
-          <StatusBar style={dark ? 'light' : 'dark'} />
-          <RootStack />
+          <PlayerProvider>
+            <StatusBar style={dark ? 'light' : 'dark'} />
+            <RootStack />
+            <MiniPlayer />
+          </PlayerProvider>
         </SessionProvider>
         <ToastHost />
         {Platform.OS === 'web' ? <ConfirmHost /> : null}

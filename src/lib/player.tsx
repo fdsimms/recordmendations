@@ -1,0 +1,168 @@
+/**
+ * Our own audio player, for an episode with an audio file. One player for the whole app, above the
+ * router, so an episode keeps playing as you move between screens (the mini player, MiniPlayer.tsx)
+ * and, with the screen locked, from the lock screen's own controls. An embedded service player
+ * (EmbedPlayer.tsx) is a web page and is not part of this. Where an episode was left is kept per
+ * recording (`resumeAt`, shared/embed.ts, decides whether to pick up there).
+ */
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import { resumeAt } from '../../shared/embed';
+import { storage } from './storage';
+
+export interface PlayerTrack {
+  /** The recording it belongs to, so its screen knows whether this is the one playing. */
+  recId: string;
+  url: string;
+  title: string;
+  artist: string;
+  artworkUrl: string | null;
+}
+
+interface PlayerState {
+  track: PlayerTrack | null;
+  playing: boolean;
+  /** Seconds. */
+  position: number;
+  duration: number;
+  rate: number;
+  /** Start this episode, picking up where it was left. Pass the one already loaded to just play it. */
+  load(track: PlayerTrack): void;
+  toggle(): void;
+  skip(seconds: number): void;
+  seek(seconds: number): void;
+  setRate(rate: number): void;
+  /** Stop and take it off the lock screen and out of the mini player. */
+  stop(): void;
+}
+
+const Ctx = createContext<PlayerState | null>(null);
+
+const positionKey = (recId: string) => `rec.pos.${recId}`;
+/** How often the position is written down, in seconds of playback. */
+const SAVE_EVERY = 5;
+export const RATES = [1, 1.25, 1.5, 2, 0.75];
+
+export function PlayerProvider({ children }: { children: React.ReactNode }) {
+  const player = useAudioPlayer(null, { updateInterval: 500 });
+  const status = useAudioPlayerStatus(player);
+  const [track, setTrack] = React.useState<PlayerTrack | null>(null);
+  const [rate, setRateState] = React.useState(1);
+  // What to seek to once the file has loaded, and the last position written down.
+  const pendingSeek = useRef<number | null>(null);
+  const savedAt = useRef(0);
+  const trackRef = useRef<PlayerTrack | null>(null);
+  trackRef.current = track;
+
+  useEffect(() => {
+    // Lock screen controls only attach when this isn't mixed with other audio.
+    void setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' }).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (pendingSeek.current !== null && status.isLoaded) {
+      const to = pendingSeek.current;
+      pendingSeek.current = null;
+      if (to > 0) void player.seekTo(to).catch(() => undefined);
+    }
+  }, [status.isLoaded, player]);
+
+  const stop = useCallback(() => {
+    const t = trackRef.current;
+    if (t && player.currentTime > 0) void storage.set(positionKey(t.recId), String(player.currentTime)).catch(() => undefined);
+    try {
+      player.pause();
+      player.clearLockScreenControls();
+    } catch {
+      // Not supported here (the web): there is no lock screen to clear.
+    }
+    pendingSeek.current = null;
+    setTrack(null);
+  }, [player]);
+
+  // Write the position down every few seconds, and forget it when the episode ends.
+  useEffect(() => {
+    const t = trackRef.current;
+    if (!t) return;
+    if (status.didJustFinish) {
+      void storage.remove(positionKey(t.recId)).catch(() => undefined);
+      stop();
+      return;
+    }
+    if (status.playing && Math.abs(status.currentTime - savedAt.current) >= SAVE_EVERY) {
+      savedAt.current = status.currentTime;
+      void storage.set(positionKey(t.recId), String(status.currentTime)).catch(() => undefined);
+    }
+  }, [status.currentTime, status.playing, status.didJustFinish, stop]);
+
+  const load = useCallback(
+    (next: PlayerTrack) => {
+      const current = trackRef.current;
+      if (current && current.recId === next.recId && current.url === next.url) {
+        player.play();
+        return;
+      }
+      setTrack(next);
+      savedAt.current = 0;
+      void (async () => {
+        const saved = Number((await storage.get(positionKey(next.recId)).catch(() => null)) ?? 0);
+        // The person may have picked another episode while that was read.
+        if (trackRef.current?.recId !== next.recId) return;
+        // Duration isn't known before the file loads, so only the very start is ruled out here.
+        pendingSeek.current = resumeAt(saved, 0);
+        player.replace(next.url);
+        player.playbackRate = rate;
+        player.play();
+        try {
+          player.setActiveForLockScreen(true, { title: next.title, artist: next.artist, artworkUrl: next.artworkUrl ?? undefined });
+        } catch {
+          // The web has no lock screen.
+        }
+      })();
+    },
+    [player, rate],
+  );
+
+  const toggle = useCallback(() => {
+    if (player.playing) player.pause();
+    else player.play();
+  }, [player]);
+
+  const seek = useCallback(
+    (seconds: number) => {
+      const max = player.duration > 0 ? player.duration : Infinity;
+      void player.seekTo(Math.min(Math.max(0, seconds), max)).catch(() => undefined);
+    },
+    [player],
+  );
+
+  const skip = useCallback((seconds: number) => seek(player.currentTime + seconds), [player, seek]);
+
+  const setRate = useCallback(
+    (next: number) => {
+      setRateState(next);
+      player.playbackRate = next;
+    },
+    [player],
+  );
+
+  const value = useMemo<PlayerState>(
+    () => ({ track, playing: status.playing, position: status.currentTime, duration: status.duration, rate, load, toggle, skip, seek, setRate, stop }),
+    [track, status.playing, status.currentTime, status.duration, rate, load, toggle, skip, seek, setRate, stop],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function usePlayer(): PlayerState {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('usePlayer needs a PlayerProvider');
+  return v;
+}
+
+/** Extra room a page leaves at the bottom while the mini player is showing. */
+export function useMiniPlayerInset(): number {
+  const v = useContext(Ctx);
+  return v?.track ? MINI_PLAYER_HEIGHT + 8 : 0;
+}
+
+export const MINI_PLAYER_HEIGHT = 60;

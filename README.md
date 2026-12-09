@@ -27,6 +27,7 @@ other, and every morning the next one arrives. It also works for a small group o
   (`server/src/pocketcasts.ts`, an undocumented API, so it falls back to the show). Overcast has no
   way to look an episode up, so it opens the show with a hint for finding the episode, unless someone
   pasted that episode's link from Overcast's own share button.
+- **Plays in the app.** A pick plays on its own screen, above your rating and note, so you can listen and write without leaving. Videos play in YouTube's player, mixes in SoundCloud's or Mixcloud's (NTS still opens on its site), and an album in your own service's player when its exact album is known (Spotify, Apple Music, or YouTube Music's playlist). Those players are web pages: an album plays in full only once you sign in to that service inside the player, and they stop when the app is in the background. A podcast episode with an audio file plays in the app's own player instead: it keeps playing with the screen off, has lock screen controls, speed, back 15 and forward 30, remembers where you were, and shows a mini player above the tabs on other screens. Anything without a player keeps "Open in...".
 - **Say more than a note.** Along with why they'll like it, a pick can carry what it means to you and the
   tracks you love most, checked off from the album's own list. They show to the people it reaches, and
   you can change them any time.

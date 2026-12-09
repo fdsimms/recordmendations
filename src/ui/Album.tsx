@@ -41,11 +41,11 @@ export function AlbumTitle({ album, big }: { album: Pick<Album, 'title' | 'artis
  * "Open in Spotify" for the person's own service (their podcast app, for an episode), and the others
  * as small buttons under it. An episode with an audio file can also play right in the browser, on any device.
  */
-export function OpenButtons({ album, me }: { album: Album; me: Pick<Me, 'service' | 'podcastService'> }) {
+export function OpenButtons({ album, me, hasPlayer }: { album: Album; me: Pick<Me, 'service' | 'podcastService'>; hasPlayer?: boolean }) {
   // A video or mix plays on the page it lives on, the same for everyone, on any device.
   if ((album.kind === 'video' || album.kind === 'mix') && album.links.other) {
     const url = album.links.other;
-    return <Button label={webItemAction(album.kind, url)} icon="play" onPress={() => void openLink(url)} />;
+    return <Button label={webItemAction(album.kind, url)} icon="play" kind={hasPlayer ? 'secondary' : 'primary'} onPress={() => void openLink(url)} />;
   }
   const episode = album.kind === 'episode';
   const mine = episode ? episodeLinkFor(me.podcastService, album) : linkFor(me.service, album);
@@ -59,7 +59,7 @@ export function OpenButtons({ album, me }: { album: Album; me: Pick<Me, 'service
   ];
   return (
     <View style={{ gap: space.lg }}>
-      <Button label={`${mine.exact ? 'Open' : mine.showOnly ? 'Open the show' : 'Find it'} in ${name}`} icon="play" onPress={() => void openLink(mine.url)} />
+      <Button label={`${mine.exact ? 'Open' : mine.showOnly ? 'Open the show' : 'Find it'} in ${name}`} icon="play" kind={hasPlayer ? 'secondary' : 'primary'} onPress={() => void openLink(mine.url)} />
       {mine.hint ? (
         <T v="small" soft>
           {mine.hint}
