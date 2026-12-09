@@ -1,13 +1,13 @@
 /** How an album is shown: its title and artist highlighted, the small facts, and where to play it. */
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import type { Album, Me } from '../../shared/types';
 import { shortDate } from '../../shared/day';
 import { episodeLinkFor, linkFor, PODCAST_SERVICE_NAMES, PODCAST_SERVICES, SERVICE_NAMES, SERVICES, webItemAction } from '../../shared/links';
 import { openLink } from '../lib/open';
 import { Icon } from './Icon';
-import { Button, Highlight, Row, T, tap } from './kit';
-import { font, space, useColors } from './theme';
+import { Button, Highlight, Row, T } from './kit';
+import { space, useColors } from './theme';
 
 /** "1 hr 12 min" or "48 min". */
 export function lengthLabel(ms: number | null): string | null {
@@ -39,10 +39,9 @@ export function AlbumTitle({ album, big }: { album: Pick<Album, 'title' | 'artis
 
 /**
  * "Open in Spotify" for the person's own service (their podcast app, for an episode), and the others
- * as small links under it. An episode with an audio file can also play right in the browser, on any device.
+ * as small buttons under it. An episode with an audio file can also play right in the browser, on any device.
  */
 export function OpenButtons({ album, me }: { album: Album; me: Pick<Me, 'service' | 'podcastService'> }) {
-  const c = useColors();
   // A video or mix plays on the page it lives on, the same for everyone, on any device.
   if ((album.kind === 'video' || album.kind === 'mix') && album.links.other) {
     const url = album.links.other;
@@ -55,29 +54,29 @@ export function OpenButtons({ album, me }: { album: Album; me: Pick<Me, 'service
     ? PODCAST_SERVICES.filter((s) => s !== me.podcastService).map((s) => ({ label: PODCAST_SERVICE_NAMES[s], url: episodeLinkFor(s, album).url }))
     : SERVICES.filter((s) => s !== me.service).map((s) => ({ label: SERVICE_NAMES[s], url: linkFor(s, album).url }));
   const extra = [
-    ...(episode && album.links.audio ? [{ label: 'Play in your browser', url: album.links.audio }] : []),
-    ...(album.links.other ? [{ label: 'Original link', url: album.links.other }] : []),
+    ...(episode && album.links.audio ? [{ label: 'Play in your browser', url: album.links.audio, icon: 'play' as const }] : []),
+    ...(album.links.other ? [{ label: 'Original link', url: album.links.other, icon: 'external' as const }] : []),
   ];
   return (
     <View style={{ gap: space.lg }}>
       <Button label={`${mine.exact ? 'Open' : mine.showOnly ? 'Open the show' : 'Find it'} in ${name}`} icon="play" onPress={() => void openLink(mine.url)} />
-      <Row gap={space.lg} wrap style={{ justifyContent: 'center' }}>
-        {[...others, ...extra].map((o) => (
-          <Pressable
-            key={o.label}
-            accessibilityRole="link"
-            onPress={() => {
-              tap();
-              void openLink(o.url);
-            }}
-            hitSlop={6}
-          >
-            <T v="small" color={c.accent} style={{ fontFamily: font.semi }}>
-              {o.label}
-            </T>
-          </Pressable>
-        ))}
-      </Row>
+      {others.length ? (
+        <View style={{ gap: space.sm, alignItems: 'center' }}>
+          <T v="label">Also open in</T>
+          <Row gap={space.sm} wrap style={{ justifyContent: 'center' }}>
+            {others.map((o) => (
+              <Button key={o.label} kind="secondary" small label={o.label} onPress={() => void openLink(o.url)} />
+            ))}
+          </Row>
+        </View>
+      ) : null}
+      {extra.length ? (
+        <Row gap={space.sm} wrap style={{ justifyContent: 'center' }}>
+          {extra.map((o) => (
+            <Button key={o.label} kind="secondary" small icon={o.icon} label={o.label} onPress={() => void openLink(o.url)} />
+          ))}
+        </Row>
+      ) : null}
     </View>
   );
 }
