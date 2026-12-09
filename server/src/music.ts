@@ -13,6 +13,7 @@
 import type { AlbumCandidate, EpisodeCandidate, ShowCandidate, Track } from '../../shared/types.ts';
 import { type AlbumLinks, artworkAt, matchScore, parseMusicLink, type ParsedLink, WEB_SOURCE_NAMES, webItemKey } from '../../shared/links.ts';
 import { HttpError } from './errors.ts';
+import { PocketCasts } from './pocketcasts.ts';
 
 type Fetch = typeof fetch;
 
@@ -50,6 +51,8 @@ export interface Music {
   showEpisodes(showId: string): Promise<EpisodeCandidate[]>;
   /** Everything about one album or episode, from a search result's Apple id or a pasted link. */
   resolve(input: { appleId?: string; url?: string; episodeId?: string; showId?: string }): Promise<ResolvedAlbum>;
+  /** An episode's link in Pocket Casts' own catalog, or null when it isn't found there (yet). */
+  pocketCastsLink(ep: { showId?: string | null; title: string; released?: string | null; durationMs?: number | null }): Promise<string | null>;
 }
 
 interface ItunesCollection {
@@ -329,9 +332,16 @@ const MATCH = 0.7;
 export class CatalogMusic implements Music {
   fetch: Fetch;
   spotify: SpotifyApi | null;
+  private pocketCasts: PocketCasts;
   constructor(opts: { fetch?: Fetch; spotify?: SpotifyApi | null } = {}) {
     this.fetch = opts.fetch ?? fetch;
     this.spotify = opts.spotify ?? null;
+    this.pocketCasts = new PocketCasts(this.fetch);
+  }
+
+  async pocketCastsLink(ep: { showId?: string | null; title: string; released?: string | null; durationMs?: number | null }) {
+    if (!ep.showId || !/^\d+$/.test(ep.showId)) return null;
+    return this.pocketCasts.episodeLink(ep.showId, { title: ep.title, released: ep.released ?? null, durationMs: ep.durationMs ?? null });
   }
 
   // Apple allows about 20 catalog calls a minute from one address, and answers 403 past that. Typing a
@@ -480,6 +490,13 @@ export class CatalogMusic implements Music {
   }
 
   async resolve(input: { appleId?: string; url?: string; episodeId?: string; showId?: string }): Promise<ResolvedAlbum> {
+    const album = await this.resolveCatalog(input);
+    if (album.kind !== 'episode' || album.links.pocketCasts) return album;
+    const pocketCasts = await this.pocketCastsLink(album);
+    return pocketCasts ? { ...album, links: { ...album.links, pocketCasts } } : album;
+  }
+
+  private async resolveCatalog(input: { appleId?: string; url?: string; episodeId?: string; showId?: string }): Promise<ResolvedAlbum> {
     let album: ResolvedAlbum | null;
     if (input.episodeId) {
       if (!/^\d+$/.test(input.episodeId)) throw new HttpError(400, "That episode couldn't be found. Search for it again.");
@@ -655,7 +672,15 @@ export class CatalogMusic implements Music {
       if (!ep) throw unreadable;
       return ep;
     }
-    const own = link.service === 'spotify' && link.id ? { spotify: `https://open.spotify.com/episode/${link.id}` } : { other: link.url };
+    // A link from an app that has its own field keeps it there, so that app's button opens the episode.
+    const own: AlbumLinks =
+      link.service === 'spotify' && link.id
+        ? { spotify: `https://open.spotify.com/episode/${link.id}` }
+        : link.service === 'overcast' && link.kind === 'episode'
+          ? { overcast: link.url }
+          : link.service === 'pocketCasts' && link.kind === 'episode'
+            ? { pocketCasts: link.url }
+            : { other: link.url };
     const spotifyId = link.service === 'spotify' ? link.id : null;
     let title: string | null = null;
     let show: string | null = null;

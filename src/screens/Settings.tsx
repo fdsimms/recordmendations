@@ -73,7 +73,7 @@ export function SettingsScreen() {
             <T>Open podcasts in</T>
             <Choice options={PODCAST_SERVICES.map((s) => ({ value: s, label: PODCAST_SERVICE_NAMES[s] }))} value={me.podcastService} onChange={(podcastService) => void save({ podcastService })} />
             <T v="small" soft>
-              Overcast and Pocket Casts open the episode's show, where it's at the top of the list. Most episodes can also play right in your browser.
+              Pocket Casts opens the episode when it has it. Overcast can only open the show, so you'd look for the episode in its list. Most episodes can also play right in your browser.
             </T>
           </View>
           <Divider />

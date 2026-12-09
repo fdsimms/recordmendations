@@ -148,6 +148,9 @@ export function SendScreen() {
       {mode === 'videos' && q.trim() && !link ? (
         <T soft>Videos and mixes come by link: copy the link where you watched or heard it, and paste it here.</T>
       ) : null}
+      {mode === 'podcasts' && !q.trim() && !show ? (
+        <T soft>Listen in Overcast? Use the Share button on the episode in Overcast, copy its link and paste it here. Friends who use Overcast will open that exact episode.</T>
+      ) : null}
       {searching && !albums && !podcasts ? <Loading /> : null}
       {mode === 'albums' && albums ? (
         albums.length === 0 ? (

@@ -22,7 +22,11 @@ other, and every morning the next one arrives. It also works for a small group o
   combination of them (whoever started it chooses). Find an episode by searching for the show and
   picking from its recent episodes, or paste or share a link from Apple Podcasts, Spotify, Overcast
   or Pocket Casts. Everyone picks their own podcast app (Apple Podcasts, Spotify, Overcast, Pocket
-  Casts or YouTube), and most episodes can also play in any web browser.
+  Casts or YouTube), and most episodes can also play in any web browser. Apple Podcasts and Spotify
+  open the exact episode. Pocket Casts does too when the server finds it in Pocket Casts' catalog
+  (`server/src/pocketcasts.ts`, an undocumented API, so it falls back to the show). Overcast has no
+  way to look an episode up, so it opens the show with a hint for finding the episode, unless someone
+  pasted that episode's link from Overcast's own share button.
 - **Say more than a note.** Along with why they'll like it, a pick can carry what it means to you and the
   tracks you love most, checked off from the album's own list. They show to the people it reaches, and
   you can change them any time.

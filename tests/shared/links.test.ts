@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { artworkAt, defaultPodcastService, episodeLinkFor, extractUrl, linkFor, matchScore, openUrlFor, normalizeTitle, parseMusicLink, webItemAction, webItemKey } from '../../shared/links.ts';
+import { type AlbumLinks, artworkAt, defaultPodcastService, episodeLinkFor, extractUrl, linkFor, matchScore, openUrlFor, normalizeTitle, parseMusicLink, webItemAction, webItemKey } from '../../shared/links.ts';
 
 describe('parseMusicLink', () => {
   it('reads Spotify album and track links, with or without a locale or tracking', () => {
@@ -68,7 +68,8 @@ describe('podcast links', () => {
     expect(parseMusicLink('https://open.spotify.com/episode/4rOoJ6Egrf8K2IrywzwOMk?si=1')).toMatchObject({ service: 'spotify', kind: 'episode', id: '4rOoJ6Egrf8K2IrywzwOMk' });
     expect(parseMusicLink('https://open.spotify.com/show/2mTUnDkuKUkhiueKcVWoP0')).toMatchObject({ kind: 'show' });
     expect(parseMusicLink('https://overcast.fm/+AbCdEfG')).toMatchObject({ service: 'overcast', kind: 'episode' });
-    expect(parseMusicLink('https://pca.st/episode/0a1b2c3d')).toMatchObject({ service: 'pocketCasts', kind: 'episode' });
+    expect(parseMusicLink('https://pca.st/episode/0a1b2c3d')).toMatchObject({ service: 'pocketCasts', kind: 'episode', id: null });
+    expect(parseMusicLink('https://pca.st/episode/af8af36d-609a-4757-8831-1c5f0a70b5ab')).toMatchObject({ service: 'pocketCasts', kind: 'episode', id: 'af8af36d-609a-4757-8831-1c5f0a70b5ab' });
   });
 
   it('opens an episode in each podcast app as well as that app allows', () => {
@@ -80,6 +81,19 @@ describe('podcast links', () => {
     expect(episodeLinkFor('youtube', ep).url).toBe('https://www.youtube.com/results?search_query=Radiolab%20Bliss');
     // Not in the Apple catalog: Overcast falls back to the audio file.
     expect(episodeLinkFor('overcast', { ...ep, showId: null }).url).toBe('https://audio.example/bliss.mp3');
+  });
+
+  it('opens the exact episode in Pocket Casts or Overcast when its link is known, and says how to find it when not', () => {
+    const ep = { title: 'Bliss', artist: 'Radiolab', showId: '152249110', links: {} as AlbumLinks };
+    expect(episodeLinkFor('overcast', ep).hint).toBe("Overcast can't open a single episode from a link. Open the show and look for \u201cBliss\u201d in its list.");
+    expect(episodeLinkFor('pocketCasts', ep).hint).toBe("Pocket Casts doesn't have a link to this episode yet. Open the show and look for \u201cBliss\u201d in its list.");
+    const pc = 'https://pca.st/episode/af8af36d-609a-4757-8831-1c5f0a70b5ab';
+    expect(episodeLinkFor('pocketCasts', { ...ep, links: { pocketCasts: pc } })).toEqual({ service: 'pocketCasts', url: pc, exact: true });
+    // A link saved before Pocket Casts and Overcast had a field of their own is in `other`.
+    expect(episodeLinkFor('pocketCasts', { ...ep, links: { other: pc } })).toMatchObject({ exact: true, url: pc });
+    expect(episodeLinkFor('overcast', { ...ep, links: { overcast: 'https://overcast.fm/+AbCdEfG' } })).toMatchObject({ exact: true, url: 'https://overcast.fm/+AbCdEfG' });
+    // A pasted link from another app doesn't open in this one.
+    expect(episodeLinkFor('overcast', { ...ep, links: { other: pc } })).toMatchObject({ showOnly: true });
   });
 
   it('picks a podcast app to match the music service', () => {

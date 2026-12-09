@@ -60,6 +60,30 @@ export function OpenButtons({ album, me }: { album: Album; me: Pick<Me, 'service
   return (
     <View style={{ gap: space.lg }}>
       <Button label={`${mine.exact ? 'Open' : mine.showOnly ? 'Open the show' : 'Find it'} in ${name}`} icon="play" onPress={() => void openLink(mine.url)} />
+<<<<<<< HEAD
+      {mine.hint ? (
+        <T v="small" soft>
+          {mine.hint}
+        </T>
+      ) : null}
+      <Row gap={space.lg} wrap style={{ justifyContent: 'center' }}>
+        {[...others, ...extra].map((o) => (
+          <Pressable
+            key={o.label}
+            accessibilityRole="link"
+            onPress={() => {
+              tap();
+              void openLink(o.url);
+            }}
+            hitSlop={6}
+          >
+            <T v="small" color={c.accent} style={{ fontFamily: font.semi }}>
+              {o.label}
+            </T>
+          </Pressable>
+        ))}
+      </Row>
+=======
       {others.length ? (
         <View style={{ gap: space.sm, alignItems: 'center' }}>
           <T v="label">Also open in</T>
@@ -77,6 +101,7 @@ export function OpenButtons({ album, me }: { album: Album; me: Pick<Me, 'service
           ))}
         </Row>
       ) : null}
+>>>>>>> origin/master
     </View>
   );
 }

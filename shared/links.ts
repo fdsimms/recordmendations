@@ -110,7 +110,9 @@ export function parseMusicLink(text: string): ParsedLink | null {
   }
   if (host === 'pca.st' || host === 'pocketcasts.com' || host === 'play.pocketcasts.com') {
     const kind = path.includes('/podcast/') && !path.includes('/episode/') ? 'show' : 'episode';
-    return { service: 'pocketCasts', kind, id: null, url };
+    // A share link ends in the episode's Pocket Casts id (pca.st/episode/<id>).
+    const id = kind === 'episode' ? (/\/episode\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/i.exec(path)?.[1]?.toLowerCase() ?? null) : null;
+    return { service: 'pocketCasts', kind, id, url };
   }
   if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtu.be') {
     const list = u.searchParams.get('list');
@@ -190,6 +192,10 @@ export interface AlbumLinks {
   youtubeMusic?: string | null;
   /** An episode's page in Apple Podcasts. */
   applePodcasts?: string | null;
+  /** An episode's page in Pocket Casts (pca.st/episode/<id>). */
+  pocketCasts?: string | null;
+  /** An episode's page in Overcast (overcast.fm/+<id>), which only Overcast's own share button gives. */
+  overcast?: string | null;
   /** An episode's audio file, which any browser plays. */
   audio?: string | null;
   /** The link someone pasted from a service the app doesn't open directly (Bandcamp, Tidal...). */
@@ -203,6 +209,24 @@ export interface OpenLink {
   exact: boolean;
   /** True when it opens the episode's show rather than the episode (Overcast, Pocket Casts). */
   showOnly?: boolean;
+  /** For a show-only link: how to find the episode once the show is open. */
+  hint?: string;
+}
+
+/** An episode link someone pasted from that app, kept in its own field, or in `other` before there was one. */
+function pastedEpisodeLink(service: 'overcast' | 'pocketCasts', links: AlbumLinks): string | null {
+  for (const url of [links[service], links.other]) {
+    if (!url) continue;
+    const p = parseMusicLink(url);
+    if (p?.service === service && p.kind === 'episode') return url;
+  }
+  return null;
+}
+
+/** What to tell someone whose app can only open the show: the one thing that gets them to the episode. */
+export function showOnlyHint(service: 'overcast' | 'pocketCasts', title: string): string {
+  const why = service === 'overcast' ? "Overcast can't open a single episode from a link." : "Pocket Casts doesn't have a link to this episode yet.";
+  return `${why} Open the show and look for \u201c${title}\u201d in its list.`;
 }
 
 /** Where "Open in <service>" goes for an album, in each supported service. */
@@ -221,8 +245,9 @@ export function linkFor(service: Service, album: { title: string; artist: string
 
 /**
  * Where "Open in <podcast app>" goes for an episode. Apple Podcasts and Spotify open the episode when
- * its exact link is known; Overcast and Pocket Casts can only open its show (from the Apple id, which
- * both understand); otherwise it's a search, or failing everything, the episode's audio file.
+ * its exact link is known. Pocket Casts has one when the server found the episode in its catalog, and
+ * Overcast only when someone pasted one from its share button; without that they open the show (from
+ * the Apple id, which both understand) with a hint for finding the episode. Otherwise it's a search, or failing everything, the episode's audio file.
  */
 export function episodeLinkFor(
   service: PodcastService,
@@ -237,12 +262,18 @@ export function episodeLinkFor(
     case 'spotify':
       if (ep.links.spotify) return { service, url: ep.links.spotify, exact: true };
       return { service, url: `https://open.spotify.com/search/${q}/episodes`, exact: false };
-    case 'overcast':
-      if (ep.showId) return { service, url: `https://overcast.fm/itunes${ep.showId}`, exact: false, showOnly: true };
+    case 'overcast': {
+      const own = pastedEpisodeLink('overcast', ep.links);
+      if (own) return { service, url: own, exact: true };
+      if (ep.showId) return { service, url: `https://overcast.fm/itunes${ep.showId}`, exact: false, showOnly: true, hint: showOnlyHint(service, ep.title) };
       return { service, url: fallback ?? `https://overcast.fm/`, exact: false };
-    case 'pocketCasts':
-      if (ep.showId) return { service, url: `https://pca.st/itunes/${ep.showId}`, exact: false, showOnly: true };
+    }
+    case 'pocketCasts': {
+      const own = pastedEpisodeLink('pocketCasts', ep.links);
+      if (own) return { service, url: own, exact: true };
+      if (ep.showId) return { service, url: `https://pca.st/itunes/${ep.showId}`, exact: false, showOnly: true, hint: showOnlyHint(service, ep.title) };
       return { service, url: fallback ?? `https://pocketcasts.com/`, exact: false };
+    }
     case 'youtube':
       return { service, url: `https://www.youtube.com/results?search_query=${q}`, exact: false };
   }
