@@ -342,3 +342,48 @@ export interface StatusGroup {
   /** Set when a pick is theirs to line up for the next album day and nothing is lined up yet. */
   pick: { forName: string | null; club: boolean; dayKey: string } | null;
 }
+
+// ==== Profiles ====
+
+/** One pick on a profile or a group's page, with what the ratings it got average to (when the viewer may see them). */
+export interface ProfilePick {
+  recId: string;
+  groupId: string;
+  groupName: string;
+  album: Pick<Album, 'id' | 'kind' | 'title' | 'artist' | 'artworkUrl' | 'year'>;
+  /** Null when nobody has rated it, the group has ratings off, or the viewer can't see the ratings yet. */
+  average: number | null;
+}
+
+/**
+ * What one person has sent, as the reader may see it: only picks that have reached the reader (or
+ * the person, on their own profile), in groups the reader is in. Nothing lined up ever appears.
+ */
+export interface PersonProfile {
+  person: Person;
+  isMe: boolean;
+  /** The month they joined the first group the two share (YYYY-MM-DD). */
+  since: string | null;
+  /** The groups the reader and this person are both in. */
+  groups: { id: string; name: string }[];
+  /** Picks that have reached the reader (everything they've sent, on one's own profile). */
+  sent: number;
+  /** The average of the ratings those picks got, or null. */
+  average: number | null;
+  /** The picks the reader sent them. Null on one's own profile. */
+  sentToThem: number | null;
+  /** The reader's own average rating of this person's picks. Null on one's own profile or with none rated. */
+  myAverage: number | null;
+  /** The genres they send most, most first. */
+  genres: string[];
+  /** Newest first. */
+  picks: ProfilePick[];
+}
+
+/** A group's page for one of its members: the picks the member can see. */
+export interface GroupProfile {
+  albums: number;
+  average: number | null;
+  /** The best rated picks, best first. */
+  topPicks: ProfilePick[];
+}

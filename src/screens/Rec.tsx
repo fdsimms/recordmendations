@@ -12,18 +12,17 @@ import { del, messageOf, patch, post } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
-import { AlbumTitle, OpenButtons, SenderNote, albumFacts } from '../ui/Album';
+import { AlbumTitle, OpenButtons, SenderNote, albumFactLines, duration } from '../ui/Album';
 import { MediaPlayer, hasInAppPlayer } from '../ui/MediaPlayer';
 import { AlbumArt } from '../ui/AlbumArt';
 import { ArtGlow } from '../ui/ArtGlow';
 import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Columns, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, tap } from '../ui/kit';
 import { ReportButton } from '../ui/Moderation';
+import { FavoriteTracks, SenderChip } from '../ui/SenderChip';
 import { Stars, ratingWord } from '../ui/Stars';
 import { TrackPicker } from '../ui/TrackPicker';
 import { font, space, useColors, useIsWide } from '../ui/theme';
-
-const duration = (ms: number | null) => (ms ? `${Math.floor(ms / 60000)}:${String(Math.round((ms % 60000) / 1000)).padStart(2, '0')}` : '');
 
 export function RecScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -68,26 +67,22 @@ export function RecScreen() {
           record={data.album.kind === 'album' && !!mine && mine.dayKey === todayKey}
         />
       </View>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <SenderChip rec={data} meId={me.id} />
+        {!isSender ? <ReportButton target={{ kind: 'rec', id: data.id }} who={data.from} onBlocked={() => router.back()} /> : null}
+      </Row>
       <View style={{ gap: space.md }}>
         <AlbumTitle album={data.album} big />
-        <T v="small" soft>
-          {albumFacts(data.album)}
-        </T>
-        <Row style={{ justifyContent: 'space-between' }}>
-        <T v="small" soft style={{ flex: 1 }}>
-          {club
-            ? isSender
-              ? `Your pick for ${data.groupName}`
-              : `${data.from.name}'s pick for ${data.groupName}`
-            : isSender
-              ? `You sent it ${data.to ? `to ${data.to.name}` : 'to everyone'} in ${data.groupName}`
-              : `From ${data.from.name}`}
-          {mine ? ` · ${dayLabel(mine.dayKey, todayKey)}` : ''}
-        </T>
-        {!isSender ? <ReportButton target={{ kind: 'rec', id: data.id }} who={data.from} onBlocked={() => router.back()} /> : null}
-        </Row>
+        <View style={{ gap: 2 }}>
+          {[...albumFactLines(data.album), ...(mine ? [dayLabel(mine.dayKey, todayKey)] : [])].map((fact) => (
+            <T key={fact} v="small" soft>
+              {fact}
+            </T>
+          ))}
+        </View>
       </View>
-      {isSender ? <SenderTools rec={data} onChanged={reload} /> : <SenderNote note={data.note} from={data.from.name} meaning={data.meaning} />}
+      {isSender ? <SenderTools rec={data} onChanged={reload} /> : <SenderNote featured note={data.note} from={data.from.name} meaning={data.meaning} />}
+      {!isSender ? <FavoriteTracks name={data.from.name} tracks={data.album.tracks} keys={data.favoriteTracks} /> : null}
       <MediaPlayer recId={data.id} album={data.album} me={me} />
       <OpenButtons album={data.album} me={me} hasPlayer={hasInAppPlayer(data.album, me)} />
     </>

@@ -67,6 +67,7 @@ function RootStack() {
         <Stack.Screen name="rec/[id]" options={{ title: '' }} />
         <Stack.Screen name="compose" options={{ presentation: 'modal', title: 'New recordmendation', headerLeft: CloseButton }} />
         <Stack.Screen name="group/[id]" options={{ title: 'Group' }} />
+        <Stack.Screen name="person/[id]" options={{ title: '' }} />
         <Stack.Screen name="invite-sheet/[id]" options={{ title: 'Print an invite' }} />
         <Stack.Screen name="group-new" options={{ presentation: 'modal', title: 'Start a group', headerLeft: CloseButton }} />
       </Stack.Protected>

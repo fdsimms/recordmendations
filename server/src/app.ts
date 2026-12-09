@@ -5,6 +5,7 @@ import { HttpError } from './errors.ts';
 import { CODE_MINUTES, endSession, issueCode, makeStatusKey, mayRequestCode, normalizeEmail, revokeStatusKey, userForSession, userForStatusKey, verifyCode, verifyToken, type UserRow } from './auth.ts';
 import * as act from './actions.ts';
 import { blockedPeople, blockUser, groupReports, reportContent, resolveReport, unblockUser, type ReportInput } from './moderation.ts';
+import { groupProfile, personProfile } from './profiles.ts';
 import * as views from './views.ts';
 import { statusView } from './status.ts';
 import { addAlbumLink, albumRow, cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
@@ -251,6 +252,8 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     act.markActivitySeen(db, c.get('user'), ctx.now());
     return c.json({ ok: true });
   });
+  app.get('/people/:id/profile', (c) => c.json(personProfile(db, c.get('user').id, c.req.param('id'))));
+  app.get('/groups/:id/profile', (c) => c.json(groupProfile(db, c.get('user').id, c.req.param('id'))));
   app.get('/queue', (c) => c.json(views.queueView(db, c.get('user').id)));
   app.get('/history', (c) => c.json(views.historyView(db, c.get('user').id, { groupId: c.req.query('groupId'), personId: c.req.query('personId') })));
 

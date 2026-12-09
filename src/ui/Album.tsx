@@ -7,7 +7,7 @@ import { episodeLinkFor, linkFor, PODCAST_SERVICE_NAMES, PODCAST_SERVICES, SERVI
 import { openLink } from '../lib/open';
 import { Icon } from './Icon';
 import { Button, Highlight, Row, T } from './kit';
-import { space, useColors } from './theme';
+import { radius, space, useColors } from './theme';
 
 /** "1 hr 12 min" or "48 min". */
 export function lengthLabel(ms: number | null): string | null {
@@ -16,13 +16,19 @@ export function lengthLabel(ms: number | null): string | null {
   return minutes >= 60 ? `${Math.floor(minutes / 60)} hr ${minutes % 60} min` : `${minutes} min`;
 }
 
-export function albumFacts(a: Pick<Album, 'kind' | 'year' | 'genre' | 'trackCount' | 'tracks' | 'released' | 'durationMs'>): string {
-  if (a.kind === 'episode') return ['Podcast episode', a.released ? shortDate(a.released) : null, lengthLabel(a.durationMs)].filter(Boolean).join(' · ');
-  if (a.kind === 'video') return 'Video';
-  if (a.kind === 'mix') return 'Mix';
+/** "3:42" for a track's length, or nothing when it isn't known. */
+export const duration = (ms: number | null) => (ms ? `${Math.floor(ms / 60000)}:${String(Math.round((ms % 60000) / 1000)).padStart(2, '0')}` : '');
+
+/** The small facts about an album, one per line (an album page gives each its own line; a phone wraps a joined one mid-phrase). */
+export function albumFactLines(a: Pick<Album, 'kind' | 'year' | 'genre' | 'trackCount' | 'tracks' | 'released' | 'durationMs'>): string[] {
+  if (a.kind === 'episode') return ['Podcast episode', a.released ? shortDate(a.released) : null, lengthLabel(a.durationMs)].filter((x): x is string => !!x);
+  if (a.kind === 'video') return ['Video'];
+  if (a.kind === 'mix') return ['Mix'];
   const minutes = a.tracks.reduce((n, t) => n + (t.ms ?? 0), 0);
-  return [a.year, a.genre, a.trackCount ? `${a.trackCount} songs` : null, lengthLabel(minutes)].filter(Boolean).join(' · ');
+  return [a.year ? String(a.year) : null, a.genre, a.trackCount ? `${a.trackCount} songs` : null, lengthLabel(minutes)].filter((x): x is string => !!x);
 }
+
+export const albumFacts = (a: Parameters<typeof albumFactLines>[0]): string => albumFactLines(a).join(' · ');
 
 export function AlbumTitle({ album, big }: { album: Pick<Album, 'title' | 'artist'>; big?: boolean }) {
   return (
@@ -90,9 +96,32 @@ export function OpenButtons({ album, me, hasPlayer }: { album: Album; me: Pick<M
  * What the sender said about it, as a quote with their name, then what it means to them. Their
  * favorite tracks are hearts in the tracklist, not text here.
  */
-export function SenderNote({ note, from, own, meaning = '' }: { note: string; from: string; own?: boolean; meaning?: string }) {
+export function SenderNote({ note, from, own, meaning = '', featured }: { note: string; from: string; own?: boolean; meaning?: string; featured?: boolean }) {
   const c = useColors();
   if (!note && !meaning) return null;
+  // On the album's own page the note is the pick's liner note: a card, labeled with whose it is.
+  if (featured) {
+    return (
+      <View style={{ gap: space.md, padding: space.xl, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceOverArt }}>
+        {note ? (
+          <>
+            <T v="label" color={c.accent}>
+              {own ? 'Your note' : `${from}'s note`}
+            </T>
+            <T v="heading" style={{ fontStyle: 'italic' }}>
+              “{note}”
+            </T>
+          </>
+        ) : null}
+        {meaning ? (
+          <View style={{ gap: 2 }}>
+            <T v="label">What it means to {own ? 'you' : from}</T>
+            <T selectable>{meaning}</T>
+          </View>
+        ) : null}
+      </View>
+    );
+  }
   return (
     <View style={{ gap: space.md }}>
       {note ? (
