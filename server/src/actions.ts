@@ -10,6 +10,7 @@ import { HttpError, notFound } from './errors.ts';
 import { isWebToken, parseWebToken, pushTo } from './push.ts';
 import { getAlbum } from './albums.ts';
 import { hasBlocked } from './blocks.ts';
+import { clearListening } from './listening.ts';
 import { canSeeRec, deliveryRow, displayName, groupShares, isAdmin, isMember, recRow, usesRatings } from './views.ts';
 
 const text = (v: unknown, max: number, what: string) => {
@@ -78,6 +79,7 @@ export function updateMe(db: DB, user: UserRow, body: Record<string, unknown>) {
     ['pushActivity', 'push_activity'],
     ['emailDrops', 'email_drops'],
     ['nudges', 'nudges'],
+    ['shareListening', 'share_listening'],
   ] as const) {
     if (key in body) {
       sets.push(`${col} = ?`);
@@ -85,6 +87,8 @@ export function updateMe(db: DB, user: UserRow, body: Record<string, unknown>) {
     }
   }
   if (sets.length) db.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).run(...vals, user.id);
+  // Turning sharing off takes back what was already sent, not only what's sent from now on.
+  if ('shareListening' in body && !body.shareListening) clearListening(db, user.id);
   return db.prepare('SELECT * FROM users WHERE id = ?').get(user.id) as unknown as UserRow;
 }
 

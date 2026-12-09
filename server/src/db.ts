@@ -223,6 +223,16 @@ export const MIGRATIONS = [
   ALTER TABLE reports ADD COLUMN resolved_at TEXT;
   CREATE INDEX reports_group ON reports(group_id) WHERE resolved_at IS NULL;
   `,
+  `
+  -- What someone has been playing in Apple Music, kept only while share_listening is on (listening.ts).
+  -- albums is a JSON list of ListeningAlbum; turning sharing off deletes the row.
+  ALTER TABLE users ADD COLUMN share_listening INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE listening (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    albums TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {

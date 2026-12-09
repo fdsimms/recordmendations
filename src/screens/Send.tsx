@@ -14,7 +14,9 @@ import { get, messageOf, post, put } from '../lib/api';
 import { invalidate, useApi } from '../lib/useApi';
 import { lengthLabel } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
-import { Icon } from '../ui/Icon';
+import { AppleMusicPicks } from '../ui/AppleMusicPicks';
+import { ListeningHints } from '../ui/ListeningHints';
+import { ResultRow } from '../ui/ResultRow';
 import { Button, Card, Choice, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { font, space, useColors } from '../ui/theme';
 
@@ -223,6 +225,12 @@ export function SendScreen() {
           </>
         )
       ) : null}
+      {mode === 'albums' && !q ? (
+        <>
+          <AppleMusicPicks onPick={(appleId) => void choose({ appleId }, appleId)} busyKey={opening} />
+          <ListeningHints groupId={groupId || undefined} onPick={(appleId) => void choose({ appleId }, appleId)} busyKey={opening} />
+        </>
+      ) : null}
       {!q ? <Queue /> : null}
     </Screen>
   );
@@ -261,24 +269,6 @@ function describeLink(p: ParsedLink) {
   if (p.kind === 'show') return `a whole show on ${where}. Search for the show under Podcasts and pick an episode`;
   if (p.kind === 'episode' || isPodcastLink(p)) return `an episode on ${where}`;
   return `${p.kind === 'album' ? 'an album' : 'something'} on ${where}`;
-}
-
-function ResultRow({ art, title, detail, onPress, busy }: { art: string | null; title: string; detail: string; onPress: () => void; busy: boolean }) {
-  const c = useColors();
-  return (
-    <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', gap: space.md, alignItems: 'center', paddingVertical: 4, opacity: pressed || busy ? 0.6 : 1 })}>
-      <AlbumArt uri={art} size={56} radius={6} />
-      <View style={{ flex: 1 }}>
-        <T numberOfLines={1} style={{ fontFamily: font.semi }}>
-          {title}
-        </T>
-        <T v="small" soft numberOfLines={1}>
-          {detail}
-        </T>
-      </View>
-      <Icon name="chevronRight" size={18} color={c.inkFaint} />
-    </Pressable>
-  );
 }
 
 function EpisodeRow({ e, withShow, onPress, busy }: { e: EpisodeCandidate; withShow: boolean; onPress: () => void; busy: boolean }) {

@@ -10,6 +10,7 @@ import { pushCopy, pushPermission, pushSupported, registerForPush } from '../lib
 import { useMe, useSession } from '../lib/session';
 import { useApi } from '../lib/useApi';
 import { AboutLinks } from './AboutLinks';
+import { AppleMusicSettings } from './AppleMusicSettings';
 import { BlockedPeople } from './BlockedPeople';
 import { Avatar, Button, Card, Choice, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
 import { useAppearance, type AppearanceChoice } from '../ui/appearance';
@@ -88,6 +89,8 @@ export function SettingsScreen() {
           </View>
         </Card>
       </Section>
+
+      <AppleMusicSettings />
 
       <Section title="Notifications">
         <Card style={{ gap: space.lg }}>

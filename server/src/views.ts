@@ -32,6 +32,7 @@ export function meView(u: UserRow): Me {
     emailDrops: !!u.email_drops,
     nudges: !!u.nudges,
     statusKey: !!u.status_key_hash,
+    shareListening: !!u.share_listening,
     needsSetup: !u.name,
   };
 }
