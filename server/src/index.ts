@@ -23,6 +23,13 @@ const vapid =
     ? { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT ?? env.WEB_URL ?? 'https://recordmendations.com/' }
     : null;
 
+// App Review's account (review.ts): both settings or neither.
+const reviewEmail = env.REVIEW_EMAIL?.trim().toLowerCase();
+const reviewCode = env.REVIEW_CODE?.trim();
+if (!!reviewEmail !== !!reviewCode) console.warn('REVIEW_EMAIL and REVIEW_CODE go together: the review account is off until both are set.');
+if (reviewCode && !/^\d{6}$/.test(reviewCode)) console.warn('REVIEW_CODE must be six digits: the review account is off.');
+const reviewAccount = reviewEmail && reviewCode && /^\d{6}$/.test(reviewCode) ? { email: reviewEmail, code: reviewCode } : null;
+
 const ctx: Ctx = {
   db,
   mailer: env.RESEND_API_KEY ? new ResendMailer(env.RESEND_API_KEY, env.MAIL_FROM ?? 'Recordmendations <hello@recordmendations.com>') : new LogMailer(),
@@ -35,6 +42,7 @@ const ctx: Ctx = {
     inviteOnly: env.SIGNUPS === 'invite',
     allowed: (env.SIGNUP_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
   },
+  review: reviewAccount,
   reportsTo: env.REPORTS_EMAIL?.trim() || null,
   webUrl: (env.WEB_URL ?? 'http://localhost:8081/').replace(/\/?$/, '/'),
   now: () => new Date(),

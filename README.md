@@ -56,6 +56,12 @@ other, and every morning the next one arrives. It also works for a small group o
   (and stops their notifications and deliveries); they aren't told. Blocked people are listed in
   Settings, where they can be unblocked. A group's admins also see its open reports on the group's page
   (never who reported) and can mark them handled.
+- **App Review account.** Apple's reviewers can't read an email or follow an invite, so one email
+  (`REVIEW_EMAIL`) signs in with one fixed six-digit code (`REVIEW_CODE`) and no email is sent. The account
+  gets a "Demo group" with made-up members, an album that arrived today, another from yesterday, notes and
+  comments to report or block. It's rebuilt on every sign-in, so deleting the account (which reviewers
+  check) leaves nothing broken. It opens only that account and does nothing until both are set. Put the
+  email and code in App Store Connect, under App Review Information, "Sign-in required".
 - **Printed invites.** "Print an invite" on a group's page makes a page to give someone: their name,
   a note, and a QR code that opens the invite, with the link and code written out.
 
@@ -102,7 +108,8 @@ Once:
    `SPOTIFY_CLIENT_SECRET` from a Spotify developer app, for exact Spotify links. Spotify blocks the
    Web API for an app whose owner has no Premium subscription, so skip these without one. Sign-ups are
    invite-only (`SIGNUPS = "invite"` in `fly.toml`), so the first account needs to be allowed in:
-   `fly secrets set SIGNUP_EMAILS=you@example.com` (a comma-separated list). Reports from the app are
+   `fly secrets set SIGNUP_EMAILS=you@example.com` (a comma-separated list). For App Store review, `fly secrets set REVIEW_EMAIL=review@recordmendations.com REVIEW_CODE=123456` (pick your
+   own six digits). Reports from the app are
    emailed to `fly secrets set REPORTS_EMAIL=you@example.com`; without it they're only saved in the
    database. Deploy with
    `fly deploy --ha=false`, then `fly certs add api.recordmendations.com` for the API's own address, or add a `FLY_API_TOKEN` repo secret (`fly tokens create deploy`) and every

@@ -9,6 +9,7 @@ import * as views from './views.ts';
 import { statusView } from './status.ts';
 import { albumRow, cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
 import { announce, deliverDue, deliverForRec } from './drops.ts';
+import { isReviewEmail, reviewSignIn } from './review.ts';
 import { layout } from './mail.ts';
 import { parseMusicLink, webItemKey } from '../../shared/links.ts';
 
@@ -48,6 +49,8 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   app.post('/auth/code', async (c) => {
     const b = await body(c);
     const email = normalizeEmail(b.email);
+    // App Review's account has a fixed code and gets no email (review.ts).
+    if (isReviewEmail(ctx.review, email)) return c.json({ ok: true });
     mayRequestCode(db, ctx.signups, email, b.invite);
     const { code, token } = issueCode(db, email, ctx.now());
     const link = `${ctx.webUrl}signin?token=${encodeURIComponent(token)}`;
@@ -67,6 +70,8 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
 
   app.post('/auth/verify', async (c) => {
     const b = await body(c);
+    const review = b.token ? null : await reviewSignIn(ctx, String(b.email ?? '').trim().toLowerCase(), b.code, b.timeZone);
+    if (review) return c.json({ session: review.session, me: views.meView(review.user) });
     const { session, user } = b.token ? verifyToken(db, b.token, ctx.now(), b.timeZone) : verifyCode(db, b.email, b.code, ctx.now(), b.timeZone);
     return c.json({ session, me: views.meView(user) });
   });

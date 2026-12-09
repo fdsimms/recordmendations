@@ -85,13 +85,13 @@ export class Clock {
   }
 }
 
-export function setup(opts: { signups?: Ctx['signups'] } = {}) {
+export function setup(opts: { signups?: Ctx['signups']; review?: Ctx['review'] } = {}) {
   const db = openDb();
   const clock = new Clock();
   const mailer = new LogMailer(true);
   const pusher = new LogPusher(true);
   const music = new FakeMusic();
-  const ctx: Ctx = { db, mailer, pusher, vapidPublicKey: null, music, webUrl: 'https://app.example/', signups: opts.signups ?? { inviteOnly: false, allowed: [] }, reportsTo: 'reports@example.com', now: clock.now };
+  const ctx: Ctx = { db, mailer, pusher, vapidPublicKey: null, music, webUrl: 'https://app.example/', signups: opts.signups ?? { inviteOnly: false, allowed: [] }, review: opts.review ?? null, reportsTo: 'reports@example.com', now: clock.now };
   const app = createApp(ctx);
 
   async function call<T = any>(method: string, path: string, session?: string, body?: unknown): Promise<{ status: number; body: T }> {
