@@ -4,6 +4,7 @@ import type { Ctx } from './context.ts';
 import { HttpError } from './errors.ts';
 import { CODE_MINUTES, endSession, issueCode, makeStatusKey, mayRequestCode, normalizeEmail, revokeStatusKey, userForSession, userForStatusKey, verifyCode, verifyToken, type UserRow } from './auth.ts';
 import * as act from './actions.ts';
+import { blockedPeople, blockUser, reportContent, unblockUser, type ReportInput } from './moderation.ts';
 import * as views from './views.ts';
 import { statusView } from './status.ts';
 import { albumRow, cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
@@ -111,6 +112,19 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     return c.json({ ok: true });
   });
   app.get('/push/web-key', (c) => c.json({ key: ctx.vapidPublicKey }));
+  app.get('/me/blocks', (c) => c.json(blockedPeople(db, c.get('user').id)));
+  app.put('/blocks/:userId', (c) => {
+    blockUser(db, c.get('user'), c.req.param('userId'), ctx.now());
+    return c.json(blockedPeople(db, c.get('user').id));
+  });
+  app.delete('/blocks/:userId', (c) => {
+    unblockUser(db, c.get('user'), c.req.param('userId'));
+    return c.json(blockedPeople(db, c.get('user').id));
+  });
+  app.post('/reports', async (c) => {
+    await reportContent(ctx, c.get('user'), await body(c));
+    return c.json({ ok: true });
+  });
   app.post('/push-tokens', async (c) => {
     act.addPushToken(db, c.get('user'), (await body(c)).token, ctx.now());
     return c.json({ ok: true });

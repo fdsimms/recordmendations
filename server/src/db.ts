@@ -193,6 +193,30 @@ export const MIGRATIONS = [
   ALTER TABLE users ADD COLUMN status_key_hash TEXT;
   CREATE UNIQUE INDEX users_status_key ON users(status_key_hash) WHERE status_key_hash IS NOT NULL;
   `,
+  `
+  -- Blocking someone hides what they write and send from the person who blocked them (moderation.ts).
+  -- The blocked person isn't told.
+  CREATE TABLE blocks (
+    blocker_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    blocked_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (blocker_id, blocked_id)
+  );
+  CREATE INDEX blocks_blocked ON blocks(blocked_id);
+  -- What someone reported. No foreign keys: a report outlives the account it names, with the words
+  -- it was about copied into excerpt, since the comment may be deleted afterward.
+  CREATE TABLE reports (
+    id TEXT PRIMARY KEY,
+    reporter_id TEXT NOT NULL,
+    subject_id TEXT,
+    kind TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    details TEXT NOT NULL DEFAULT '',
+    excerpt TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {

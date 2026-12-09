@@ -22,5 +22,7 @@ export interface Ctx {
   webUrl: string;
   /** Who may make an account (auth.ts, `mayRequestCode`). */
   signups: Signups;
+  /** Where a report is emailed (REPORTS_EMAIL); null keeps reports in the database only. */
+  reportsTo: string | null;
   now: () => Date;
 }

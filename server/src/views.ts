@@ -13,6 +13,7 @@ import type { UserRow } from './auth.ts';
 import type { DB } from './db.ts';
 import { notFound } from './errors.ts';
 import { albumFromRow, getAlbum, type AlbumRow } from './albums.ts';
+import { blockedBy, hasBlocked, notBlockedSql, recNotBlockedSql } from './blocks.ts';
 import { clubPending, pendingFor } from './drops.ts';
 
 export const displayName = (u: { name: string | null; email?: string }) => u.name?.trim() || (u.email ? u.email.split('@')[0] : 'Someone');
@@ -135,8 +136,8 @@ export function deliveryView(db: DB, d: DeliveryRow): Delivery {
     group_name: string;
   };
   const counts = db
-    .prepare('SELECT COUNT(*) AS n, SUM(CASE WHEN created_at > ? AND user_id != ? THEN 1 ELSE 0 END) AS unread FROM comments WHERE rec_id = ?')
-    .get(d.comments_read_at ?? '', d.user_id, d.rec_id) as { n: number; unread: number | null };
+    .prepare(`SELECT COUNT(*) AS n, SUM(CASE WHEN created_at > ? AND user_id != ? THEN 1 ELSE 0 END) AS unread FROM comments WHERE rec_id = ? AND ${notBlockedSql('user_id', '?')}`)
+    .get(d.comments_read_at ?? '', d.user_id, d.rec_id, d.user_id) as { n: number; unread: number | null };
   return {
     id: d.id,
     recId: d.rec_id,
@@ -164,9 +165,11 @@ export function deliveryRow(db: DB, id: string): DeliveryRow | undefined {
 export function todayView(db: DB, user: UserRow, now: Date): TodayView {
   const dayKey = albumDayKey(now, user.time_zone, user.drop_hour);
   const groups = groupsFor(db, user.id).map((g) => {
-    const today = db.prepare('SELECT * FROM deliveries WHERE group_id = ? AND user_id = ? AND day_key = ? AND imported = 0').get(g.id, user.id, dayKey) as DeliveryRow | undefined;
+    const today = db
+      .prepare(`SELECT * FROM deliveries WHERE group_id = ? AND user_id = ? AND day_key = ? AND imported = 0 AND ${recNotBlockedSql('rec_id', '?')}`)
+      .get(g.id, user.id, dayKey, user.id) as DeliveryRow | undefined;
     const bySender = new Map<string, number>();
-    const pending = g.mode === 'club' ? clubPending(db, g.id).filter((p) => p.senderId !== user.id) : pendingFor(db, g.id, user.id);
+    const pending = g.mode === 'club' ? clubPending(db, g.id).filter((p) => p.senderId !== user.id && !hasBlocked(db, user.id, p.senderId)) : pendingFor(db, g.id, user.id);
     for (const p of pending) bySender.set(p.senderId, (bySender.get(p.senderId) ?? 0) + 1);
     return {
       group: { id: g.id, name: g.name, mode: g.mode, cadence: g.cadence, weeklyDay: g.weeklyDay, shares: g.shares, paused: g.paused },
@@ -186,8 +189,8 @@ export function todayView(db: DB, user: UserRow, now: Date): TodayView {
   });
   const backlog = (
     db
-      .prepare('SELECT * FROM deliveries WHERE user_id = ? AND listened_at IS NULL AND day_key < ? AND imported = 0 ORDER BY day_key DESC LIMIT 30')
-      .all(user.id, dayKey) as unknown as DeliveryRow[]
+      .prepare(`SELECT * FROM deliveries WHERE user_id = ? AND listened_at IS NULL AND day_key < ? AND imported = 0 AND ${recNotBlockedSql('rec_id', '?')} ORDER BY day_key DESC LIMIT 30`)
+      .all(user.id, dayKey, user.id) as unknown as DeliveryRow[]
   ).map((d) => deliveryView(db, d));
   const albums = (db.prepare('SELECT day_key, listened_at FROM deliveries WHERE user_id = ? AND imported = 0').all(user.id) as { day_key: string; listened_at: string | null }[]).map(
     (r) => ({ dayKey: r.day_key, listened: !!r.listened_at }),
@@ -217,6 +220,8 @@ export function activityFor(db: DB, user: UserRow, now: Date): Activity[] {
        WHERE d.user_id != $me AND d.reviewed_at > $since AND ${visible}
          -- A rating alone in a group without ratings is nothing to show.
          AND (g.ratings OR d.review != '')
+         -- Nothing from someone they blocked, nor on an album a blocked person sent.
+         AND ${notBlockedSql('d.user_id', '$me')} AND ${notBlockedSql('r.sender_id', '$me')}
          -- reviewsHiddenFrom, as SQL: a club pick's reviews wait until they've rated it (or listened).
          AND (r.sender_id = $me
            OR NOT EXISTS (SELECT 1 FROM club_days cd WHERE cd.rec_id = r.id)
@@ -230,6 +235,7 @@ export function activityFor(db: DB, user: UserRow, now: Date): Activity[] {
       `SELECT c.rec_id, c.user_id, c.body, c.created_at, a.title, a.artist, a.artwork_url
        FROM comments c JOIN recs r ON r.id = c.rec_id JOIN albums a ON a.id = r.album_id
        WHERE c.user_id != $me AND c.created_at > $since AND ${visible}
+         AND ${notBlockedSql('c.user_id', '$me')} AND ${notBlockedSql('r.sender_id', '$me')}
        ORDER BY c.created_at DESC LIMIT 20`,
     )
     .all({ $me: user.id, $since: since }) as { rec_id: string; user_id: string; body: string; created_at: string; title: string; artist: string; artwork_url: string | null }[];
@@ -291,6 +297,7 @@ export function waitingFor(db: DB, rec: RecRow): Person[] {
 }
 
 export function canSeeRec(db: DB, rec: RecRow, userId: string) {
+  if (hasBlocked(db, userId, rec.sender_id)) return false;
   return rec.sender_id === userId || !!db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ? AND user_id = ?').get(rec.id, userId);
 }
 
@@ -356,9 +363,12 @@ export function recDetail(db: DB, recId: string, viewer: string): RecDetail {
   const deliveries = db.prepare('SELECT * FROM deliveries WHERE rec_id = ? ORDER BY day_key, delivered_at').all(rec.id) as unknown as DeliveryRow[];
   const mine = deliveries.find((d) => d.user_id === viewer);
   const hidden = reviewsHiddenFrom(db, rec, viewer);
+  const blocked = blockedBy(db, viewer);
   const comments: Comment[] = (
     db.prepare('SELECT * FROM comments WHERE rec_id = ? ORDER BY created_at').all(rec.id) as { id: string; user_id: string; body: string; created_at: string }[]
-  ).map((c) => ({ id: c.id, userId: c.user_id, name: person(db, c.user_id).name, body: c.body, createdAt: c.created_at }));
+  )
+    .filter((c) => !blocked.has(c.user_id))
+    .map((c) => ({ id: c.id, userId: c.user_id, name: person(db, c.user_id).name, body: c.body, createdAt: c.created_at }));
   return {
     id: rec.id,
     groupId: rec.group_id,
@@ -373,8 +383,8 @@ export function recDetail(db: DB, recId: string, viewer: string): RecDetail {
     withdrawn: !!rec.withdrawn_at,
     club: picked || (group.mode === 'club' && deliveries.length === 0),
     myDelivery: mine ? deliveryView(db, mine) : null,
-    reviews: (hidden ? deliveries.filter((d) => d.user_id === viewer) : deliveries).map((d) => reviewFrom(db, d)),
-    hiddenReviews: hidden ? deliveries.filter((d) => d.user_id !== viewer && d.reviewed_at !== null).length : 0,
+    reviews: (hidden ? deliveries.filter((d) => d.user_id === viewer) : deliveries.filter((d) => !blocked.has(d.user_id))).map((d) => reviewFrom(db, d)),
+    hiddenReviews: hidden ? deliveries.filter((d) => d.user_id !== viewer && d.reviewed_at !== null && !blocked.has(d.user_id)).length : 0,
     ratings: usesRatings(db, rec.group_id),
     waitingFor: rec.sender_id === viewer && !rec.withdrawn_at ? waitingFor(db, rec) : [],
     comments,
@@ -386,7 +396,8 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
   const groupFilter = opts.groupId ? 'AND r.group_id = $group' : '';
   const params: Record<string, string> = { $me: userId };
   if (opts.groupId) params.$group = opts.groupId;
-  const commentCount = (recId: string) => (db.prepare('SELECT COUNT(*) AS n FROM comments WHERE rec_id = ?').get(recId) as { n: number }).n;
+  const blocked = blockedBy(db, userId);
+  const commentCount = (recId: string) => (db.prepare(`SELECT COUNT(*) AS n FROM comments WHERE rec_id = ? AND ${notBlockedSql('user_id', '?')}`).get(recId, userId) as { n: number }).n;
   const received = db
     .prepare(
       `SELECT d.*, r.sender_id, r.to_user_id, r.album_id, g.name AS group_name FROM deliveries d
@@ -396,6 +407,7 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
     .all(params) as unknown as (DeliveryRow & { sender_id: string; to_user_id: string | null; album_id: string; group_name: string })[];
   for (const d of received) {
     if (opts.personId && d.sender_id !== opts.personId) continue;
+    if (blocked.has(d.sender_id)) continue;
     const a = albumFromRow(db.prepare('SELECT * FROM albums WHERE id = ?').get(d.album_id) as unknown as AlbumRow);
     items.push({
       recId: d.rec_id,
@@ -420,6 +432,7 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
   for (const r of sent) {
     const ds = db.prepare('SELECT user_id, rating, listened_at FROM deliveries WHERE rec_id = ? ORDER BY day_key').all(r.id) as { user_id: string; rating: number | null; listened_at: string | null }[];
     if (opts.personId && !ds.some((d) => d.user_id === opts.personId)) continue;
+    const visibleDs = ds.filter((d) => !blocked.has(d.user_id));
     const a = getAlbum(db, r.album_id);
     items.push({
       recId: r.id,
@@ -430,7 +443,7 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
       album: { id: a.id, kind: a.kind, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, year: a.year },
       from: person(db, userId),
       to: r.to_user_id ? person(db, r.to_user_id) : null,
-      ratings: ds.map((d) => ({ who: person(db, d.user_id), rating: usesRatings(db, r.group_id) ? d.rating : null, listened: !!d.listened_at })),
+      ratings: visibleDs.map((d) => ({ who: person(db, d.user_id), rating: usesRatings(db, r.group_id) ? d.rating : null, listened: !!d.listened_at })),
       commentCount: commentCount(r.id),
     });
   }

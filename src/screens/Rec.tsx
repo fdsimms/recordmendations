@@ -17,6 +17,7 @@ import { AlbumArt } from '../ui/AlbumArt';
 import { ArtGlow } from '../ui/ArtGlow';
 import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Columns, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, tap } from '../ui/kit';
+import { ReportButton } from '../ui/Moderation';
 import { Stars, ratingWord } from '../ui/Stars';
 import { TrackPicker } from '../ui/TrackPicker';
 import { font, space, useColors, useIsWide } from '../ui/theme';
@@ -71,7 +72,8 @@ export function RecScreen() {
         <T v="small" soft>
           {albumFacts(data.album)}
         </T>
-        <T v="small" soft>
+        <Row style={{ justifyContent: 'space-between' }}>
+        <T v="small" soft style={{ flex: 1 }}>
           {club
             ? isSender
               ? `Your pick for ${data.groupName}`
@@ -81,6 +83,8 @@ export function RecScreen() {
               : `From ${data.from.name}`}
           {mine ? ` · ${dayLabel(mine.dayKey, todayKey)}` : ''}
         </T>
+        {!isSender ? <ReportButton target={{ kind: 'rec', id: data.id }} who={data.from} onBlocked={() => router.back()} /> : null}
+        </Row>
       </View>
       {isSender ? <SenderTools rec={data} onChanged={reload} /> : <SenderNote note={data.note} from={data.from.name} meaning={data.meaning} />}
       <OpenButtons album={data.album} me={me} />
@@ -124,7 +128,7 @@ export function RecScreen() {
             </T>
           ) : null}
           {others.map((r) => (
-            <ReviewCard key={r.userId} r={r} todayKey={todayKey} />
+            <ReviewCard key={r.userId} r={r} todayKey={todayKey} recId={data.id} />
           ))}
         </Section>
       ) : null}
@@ -321,7 +325,7 @@ function Tracklist({ tracks, mine, reviews, pickedBy, onChange }: { tracks: Trac
   );
 }
 
-function ReviewCard({ r, todayKey }: { r: Review; todayKey: string }) {
+function ReviewCard({ r, todayKey, recId }: { r: Review; todayKey: string; recId: string }) {
   const nothing = !r.rating && !r.note && !r.listenedAt;
   return (
     <Card>
@@ -330,9 +334,12 @@ function ReviewCard({ r, todayKey }: { r: Review; todayKey: string }) {
           <Avatar name={r.name} size={28} />
           <T style={{ fontFamily: font.semi }}>{r.name}</T>
         </Row>
-        <T v="small" soft>
-          {dayLabel(r.dayKey, todayKey)}
-        </T>
+        <Row gap={space.sm}>
+          <T v="small" soft>
+            {dayLabel(r.dayKey, todayKey)}
+          </T>
+          {r.note ? <ReportButton target={{ kind: 'review', id: recId, userId: r.userId }} who={{ id: r.userId, name: r.name }} /> : null}
+        </Row>
       </Row>
       {r.rating ? <Stars value={r.rating} size={18} /> : null}
       {r.note ? <T selectable>{r.note}</T> : null}
@@ -466,6 +473,7 @@ function Comments({ rec, onChange }: { rec: RecDetail; onChange: (r: RecDetail) 
                     <T v="small" style={{ fontFamily: font.semi }}>
                       {cm.name}
                     </T>
+                    {!own ? <ReportButton target={{ kind: 'comment', id: cm.id }} who={{ id: cm.userId, name: cm.name }} onBlocked={cm.userId === rec.from.id ? () => router.back() : undefined} /> : null}
                     {own ? (
                       <IconButton
                         icon="trash"
