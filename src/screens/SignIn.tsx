@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { View } from 'react-native';
 import type { Me } from '../../shared/types';
 import { messageOf, post } from '../lib/api';
 import { pendingInvite } from '../lib/pendingInvite';
@@ -56,65 +56,65 @@ export function SignInScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen topInset keyboard contentStyle={{ paddingTop: 72, gap: space.xxl }}>
-        <View style={{ gap: space.xl }}>
-          <Record size={88} />
-          <Wordmark size={40} />
-          <T v="heading" soft>
-            One album a day, picked by someone who knows you.
+    // Screen's `keyboard` already insets its scroll view for the keyboard; wrapping it in a
+    // KeyboardAvoidingView as well moved the content up twice.
+    <Screen topInset keyboard contentStyle={{ paddingTop: 72, gap: space.xxl }}>
+      <View style={{ gap: space.xl }}>
+        <Record size={88} />
+        <Wordmark size={40} />
+        <T v="heading" soft>
+          One album a day, picked by someone who knows you.
+        </T>
+      </View>
+      {sentTo ? (
+        <View style={{ gap: space.lg }}>
+          <T>
+            We emailed a code to <T style={{ fontWeight: '700' }}>{sentTo}</T>. Type it here, or tap the button in the email.
+          </T>
+          <Field
+            label="Code"
+            value={code}
+            onChangeText={(t) => {
+              const digits = t.replace(/\D/g, '').slice(0, 6);
+              setCode(digits);
+              if (digits.length === 6) void verify(digits);
+            }}
+            keyboardType="number-pad"
+            textContentType="oneTimeCode"
+            autoComplete="one-time-code"
+            placeholder="123456"
+            autoFocus
+            style={{ fontSize: 24, letterSpacing: 8 }}
+          />
+          {error ? <ErrorNote message={error} /> : null}
+          <Button label="Sign in" onPress={() => void verify()} busy={busy} disabled={code.length !== 6} />
+          <Button label="Use a different email" kind="ghost" onPress={() => setSentTo(null)} />
+        </View>
+      ) : (
+        <View style={{ gap: space.lg }}>
+          <Field
+            label="Your email"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            textContentType="emailAddress"
+            placeholder="you@example.com"
+            returnKeyType="send"
+            onSubmitEditing={() => void sendCode()}
+          />
+          {error ? <ErrorNote message={error} /> : null}
+          <Button label="Email me a code" onPress={() => void sendCode()} busy={busy} disabled={!email.includes('@')} />
+          <T v="small" soft>
+            {invited
+              ? "New here? Enter your email and we'll make your account."
+              : 'Recordmendations is invite-only for now. New here? Ask someone in a group for their invite link, open it, and then sign up.'}
           </T>
         </View>
-        {sentTo ? (
-          <View style={{ gap: space.lg }}>
-            <T>
-              We emailed a code to <T style={{ fontWeight: '700' }}>{sentTo}</T>. Type it here, or tap the button in the email.
-            </T>
-            <Field
-              label="Code"
-              value={code}
-              onChangeText={(t) => {
-                const digits = t.replace(/\D/g, '').slice(0, 6);
-                setCode(digits);
-                if (digits.length === 6) void verify(digits);
-              }}
-              keyboardType="number-pad"
-              textContentType="oneTimeCode"
-              autoComplete="one-time-code"
-              placeholder="123456"
-              autoFocus
-              style={{ fontSize: 24, letterSpacing: 8 }}
-            />
-            {error ? <ErrorNote message={error} /> : null}
-            <Button label="Sign in" onPress={() => void verify()} busy={busy} disabled={code.length !== 6} />
-            <Button label="Use a different email" kind="ghost" onPress={() => setSentTo(null)} />
-          </View>
-        ) : (
-          <View style={{ gap: space.lg }}>
-            <Field
-              label="Your email"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              textContentType="emailAddress"
-              placeholder="you@example.com"
-              returnKeyType="send"
-              onSubmitEditing={() => void sendCode()}
-            />
-            {error ? <ErrorNote message={error} /> : null}
-            <Button label="Email me a code" onPress={() => void sendCode()} busy={busy} disabled={!email.includes('@')} />
-            <T v="small" soft>
-              {invited
-                ? "New here? Enter your email and we'll make your account."
-                : 'Recordmendations is invite-only for now. New here? Ask someone in a group for their invite link, open it, and then sign up.'}
-            </T>
-          </View>
-        )}
-        <AboutLinks />
-      </Screen>
-    </KeyboardAvoidingView>
+      )}
+      <AboutLinks />
+    </Screen>
   );
 }
 
