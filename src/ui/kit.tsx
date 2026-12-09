@@ -126,7 +126,9 @@ export function Screen({
   const page = (
     <ScrollView
       style={{ flex: 1, backgroundColor: backdrop ? 'transparent' : c.bg }}
-      contentInsetAdjustmentBehavior="automatic"
+      // A screen with no header pads its own top by the safe area (`topInset`), so iOS adding the
+      // same inset again is what left a gap the height of the status bar above the title.
+      contentInsetAdjustmentBehavior={topInset ? 'never' : 'automatic'}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode={keyboard ? 'interactive' : 'on-drag'}
       automaticallyAdjustKeyboardInsets={keyboard}
