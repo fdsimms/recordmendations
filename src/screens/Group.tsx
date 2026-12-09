@@ -6,7 +6,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { CADENCES, hourLabel, WEEKDAY_NAMES, type Cadence } from '../../shared/day';
 import { SHARE_KINDS, type Group, type ShareKind } from '../../shared/types';
 import { del, messageOf, patch, post, put } from '../lib/api';
@@ -17,6 +17,7 @@ import { inviteMessage } from '../lib/inviteText';
 import { MODE_HINT, MODE_TITLE, ModeOptions } from './ModeOptions';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
+import { GroupProfile } from './GroupProfile';
 import { GroupReports } from './GroupReports';
 import { ReportButton } from '../ui/Moderation';
 import { Avatar, Button, Card, Choice, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, Toggle } from '../ui/kit';
@@ -49,6 +50,7 @@ export function GroupScreen() {
   return (
     <Screen keyboard>
       <Stack.Screen options={{ title: g.name }} />
+      <GroupProfile groupId={g.id} memberCount={g.members.length} />
       {admin ? (
       <Section title="Club name">
         <Field
@@ -123,12 +125,16 @@ export function GroupScreen() {
             <View key={m.id} style={{ gap: space.md }}>
               {i > 0 ? <Divider /> : null}
               <Row>
-                <Avatar name={m.name} size={32} />
+                <Pressable onPress={() => router.push(`/person/${m.id}`)} accessibilityRole="button" accessibilityLabel={`${m.name}'s profile`}>
+                  <Avatar name={m.name} size={32} />
+                </Pressable>
                 <Row gap={space.sm} style={{ flex: 1 }}>
-                  <T style={{ flexShrink: 1 }} numberOfLines={1}>
-                    {m.name}
-                    {m.id === me.id ? ' (you)' : ''}
-                  </T>
+                  <Pressable onPress={() => router.push(`/person/${m.id}`)} accessibilityRole="button" style={{ flexShrink: 1 }}>
+                    <T style={{ flexShrink: 1 }} numberOfLines={1}>
+                      {m.name}
+                      {m.id === me.id ? ' (you)' : ''}
+                    </T>
+                  </Pressable>
                   {isAdmin ? (
                     <View style={{ backgroundColor: c.fill, borderRadius: radius.pill, paddingVertical: 2, paddingHorizontal: space.sm }}>
                       <T v="label" color={c.accent} style={{ letterSpacing: 0.8 }}>

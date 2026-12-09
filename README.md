@@ -49,6 +49,7 @@ other, and every morning the next one arrives. It also works for a small group o
   fallback for a browser that can't.
 - **dundundun.** Settings can make a key that opens `GET /status` and nothing else: today's album per group, whether you've rated or noted it, and whether a pick is yours to line up. The dundundun app reads it and turns them into tasks. Only a hash of the key is stored, and it can't send albums or write reviews.
 - **Light or dark**, or matching the device (the default), chosen in Settings and kept on that device.
+- **Profiles.** Tap a sender on an album's page, a person in a group, or "Your profile" in Settings to see what someone has sent: their picks, the groups you share, an average rating and what is between you. A group's page shows its totals and best rated picks. Only picks that have reached you appear (never ones lined up), only from groups you're both in, and ratings follow the same hiding rules as the album page.
 - **The shelf**: everything you've sent and been sent, by month, with what everyone thought.
 - **Admins.** Whoever starts a group is its admin, and can make others admins too. Admins can pause an album club (nothing goes out and the queue waits), change how
   the group works, rename it, make new invite links and remove people; everyone can share the link and

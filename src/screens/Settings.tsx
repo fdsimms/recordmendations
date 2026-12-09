@@ -51,6 +51,7 @@ export function SettingsScreen() {
             </T>
           </View>
         </View>
+        <ListRow title="Your profile" subtitle="What you've sent and the groups you're in" onPress={() => router.push(`/person/${me.id}`)} />
         <Field
           label="Your name"
           value={name}
