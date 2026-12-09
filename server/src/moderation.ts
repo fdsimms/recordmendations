@@ -4,8 +4,9 @@
  * someone else's words or albums to a viewer goes through `blockedBy` (or `NOT_BLOCKED_SQL`), so a
  * new view needs a case in server/test/moderation.test.ts.
  */
-import { REPORT_DETAILS_MAX, REPORT_KINDS, REPORT_REASONS, type Person, type ReportKind, type ReportReason } from '../../shared/types.ts';
+import { REPORT_DETAILS_MAX, REPORT_KINDS, REPORT_REASONS, type GroupReport, type Person, type ReportKind, type ReportReason } from '../../shared/types.ts';
 import type { UserRow } from './auth.ts';
+import { isAdmin } from './views.ts';
 import type { Ctx } from './context.ts';
 import { type DB, iso, newId } from './db.ts';
 import { HttpError, notFound } from './errors.ts';
@@ -57,20 +58,27 @@ export async function reportContent(ctx: Ctx, user: UserRow, input: ReportInput)
   let subjectId: string | null = null;
   let excerpt = '';
   let where = '';
+  let groupId: string | null = null;
   if (kind === 'person') {
-    if (!sharesGroup(db, user.id, id)) throw notFound('That person');
+    // The group they were reported from, when the app says and both are in it; otherwise one they share.
+    const asked = str(input.groupId);
+    const shared = (db.prepare('SELECT x.group_id FROM members x JOIN members y ON y.group_id = x.group_id WHERE x.user_id = ? AND y.user_id = ? ORDER BY x.group_id').all(user.id, id) as { group_id: string }[]).map((r) => r.group_id);
+    if (!shared.length) throw notFound('That person');
+    groupId = shared.includes(asked) ? asked : shared[0];
     subjectId = id;
   } else if (kind === 'comment') {
     const c = db.prepare('SELECT user_id, rec_id, body FROM comments WHERE id = ?').get(id) as { user_id: string; rec_id: string; body: string } | undefined;
     const rec = c && recRow(db, c.rec_id);
     if (!c || !rec || !canSeeRec(db, rec, user.id)) throw notFound('That comment');
     subjectId = c.user_id;
+    groupId = rec.group_id;
     excerpt = c.body;
     where = `/rec/${c.rec_id}`;
   } else {
     const rec = recRow(db, id);
     if (!rec || !canSeeRec(db, rec, user.id)) throw notFound('That album');
     where = `/rec/${rec.id}`;
+    groupId = rec.group_id;
     if (kind === 'rec') {
       subjectId = rec.sender_id;
       excerpt = [rec.note, rec.meaning].filter(Boolean).join('\n');
@@ -84,7 +92,7 @@ export async function reportContent(ctx: Ctx, user: UserRow, input: ReportInput)
   if (subjectId === user.id) throw new HttpError(400, "You can't report yourself.");
 
   const now = ctx.now();
-  db.prepare('INSERT INTO reports (id, reporter_id, subject_id, kind, target_id, reason, details, excerpt, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+  db.prepare('INSERT INTO reports (id, reporter_id, subject_id, kind, target_id, reason, details, excerpt, created_at, group_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
     newId(),
     user.id,
     subjectId,
@@ -94,6 +102,7 @@ export async function reportContent(ctx: Ctx, user: UserRow, input: ReportInput)
     details,
     excerpt,
     iso(now),
+    groupId,
   );
   if (!ctx.reportsTo) return;
   const subject = subjectId ? (db.prepare('SELECT name, email FROM users WHERE id = ?').get(subjectId) as { name: string | null; email: string } | undefined) : undefined;
@@ -116,4 +125,37 @@ export async function reportContent(ctx: Ctx, user: UserRow, input: ReportInput)
     // The report is saved either way; a mail failure shouldn't tell the reporter it didn't go through.
     console.error('report email failed', e);
   }
+}
+
+/**
+ * The open reports for a group, for its admins. The reporter is left out, and so is anything about
+ * the admin looking (they can't review a report about themselves; it still reaches the owner's email).
+ */
+export function groupReports(db: DB, user: UserRow, groupId: string): GroupReport[] {
+  if (!isAdmin(db, groupId, user.id)) throw new HttpError(403, "Only the group's admins can see reports.");
+  const rows = db
+    .prepare(
+      `SELECT id, kind, reason, details, excerpt, subject_id, created_at, target_id FROM reports
+       WHERE group_id = ? AND resolved_at IS NULL AND (subject_id IS NULL OR subject_id != ?) ORDER BY created_at DESC LIMIT 50`,
+    )
+    .all(groupId, user.id) as { id: string; kind: ReportKind; reason: ReportReason; details: string; excerpt: string; subject_id: string | null; created_at: string; target_id: string }[];
+  return rows.map((r) => {
+    const u = r.subject_id ? (db.prepare('SELECT id, name, email FROM users WHERE id = ?').get(r.subject_id) as { id: string; name: string | null; email: string } | undefined) : undefined;
+    return {
+      id: r.id,
+      kind: r.kind,
+      reason: r.reason,
+      details: r.details,
+      excerpt: r.excerpt,
+      about: u ? { id: u.id, name: displayName(u) } : null,
+      createdAt: r.created_at,
+      recId: r.kind === 'rec' || r.kind === 'review' ? r.target_id : null,
+    };
+  });
+}
+
+export function resolveReport(db: DB, user: UserRow, groupId: string, reportId: string, now: Date) {
+  if (!isAdmin(db, groupId, user.id)) throw new HttpError(403, "Only the group's admins can handle reports.");
+  const res = db.prepare('UPDATE reports SET resolved_at = ? WHERE id = ? AND group_id = ? AND resolved_at IS NULL').run(iso(now), reportId, groupId);
+  if (!res.changes) throw notFound('That report');
 }

@@ -4,7 +4,7 @@ import type { Ctx } from './context.ts';
 import { HttpError } from './errors.ts';
 import { CODE_MINUTES, endSession, issueCode, makeStatusKey, mayRequestCode, normalizeEmail, revokeStatusKey, userForSession, userForStatusKey, verifyCode, verifyToken, type UserRow } from './auth.ts';
 import * as act from './actions.ts';
-import { blockedPeople, blockUser, reportContent, unblockUser, type ReportInput } from './moderation.ts';
+import { blockedPeople, blockUser, groupReports, reportContent, resolveReport, unblockUser, type ReportInput } from './moderation.ts';
 import * as views from './views.ts';
 import { statusView } from './status.ts';
 import { albumRow, cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
@@ -149,6 +149,11 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   app.post('/groups/:id/invite', (c) => {
     act.resetInvite(db, c.get('user'), c.req.param('id'));
     return c.json(views.groupsFor(db, c.get('user').id).find((g) => g.id === c.req.param('id')));
+  });
+  app.get('/groups/:id/reports', (c) => c.json(groupReports(db, c.get('user'), c.req.param('id'))));
+  app.post('/groups/:id/reports/:reportId/resolve', (c) => {
+    resolveReport(db, c.get('user'), c.req.param('id'), c.req.param('reportId'), ctx.now());
+    return c.json(groupReports(db, c.get('user'), c.req.param('id')));
   });
   app.delete('/groups/:id/members/:userId', (c) => {
     act.removeMember(db, c.get('user'), c.req.param('id'), c.req.param('userId'));

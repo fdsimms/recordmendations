@@ -17,6 +17,7 @@ import { inviteMessage } from '../lib/inviteText';
 import { MODE_HINT, MODE_TITLE, ModeOptions } from './ModeOptions';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
+import { GroupReports } from './GroupReports';
 import { ReportButton } from '../ui/Moderation';
 import { Avatar, Button, Card, Choice, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, Toggle } from '../ui/kit';
 import { radius, space, useColors } from '../ui/theme';
@@ -179,6 +180,8 @@ export function GroupScreen() {
           </T>
         )}
       </Section>
+
+      {admin ? <GroupReports groupId={g.id} /> : null}
 
       <GroupSettings g={g} admin={admin} adminNames={adminNames} />
 

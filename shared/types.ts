@@ -305,6 +305,20 @@ export type ReportReason = (typeof REPORT_REASONS)[number]['value'];
 export const REPORT_KINDS = ['comment', 'review', 'rec', 'person'] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
+/** A report an admin sees for their group. Who reported it is left out on purpose. */
+export interface GroupReport {
+  id: string;
+  kind: ReportKind;
+  reason: ReportReason;
+  details: string;
+  /** What was written, copied when it was reported. */
+  excerpt: string;
+  /** The person it's about; null when they've since left the app. */
+  about: Person | null;
+  createdAt: string;
+  recId: string | null;
+}
+
 /** What another app (dundundun) reads from GET /status: today's listening and picks owed, per group. */
 export interface StatusView {
   dayKey: string;
