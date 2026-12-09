@@ -31,9 +31,16 @@ export interface PinProps {
 
 export function MediaPlayer({ recId, album, me, pin }: { recId: string; album: Pick<Album, 'kind' | 'title' | 'artist' | 'artworkUrl' | 'links'>; me: Pick<Me, 'service' | 'podcastService' | 'showTranscripts'>; pin?: PinProps }) {
   const player = playerFor(album, me);
-  if (!player) return null;
-  if (player.type === 'audio') return <EpisodePlayer recId={recId} url={player.url} album={album} transcripts={me.showTranscripts} pin={pin} />;
-  return <EmbedBlock player={player} />;
+  if (player?.type === 'audio') return <EpisodePlayer recId={recId} url={player.url} album={album} transcripts={me.showTranscripts} pin={pin} />;
+  // An episode that only plays in a service's own player can't be followed or jumped in, but its transcript can still be read and pinned from.
+  const reading = album.kind === 'episode' && me.showTranscripts ? <Transcript recId={recId} track={null} mine={false} pin={pin} /> : null;
+  if (!player) return reading;
+  return (
+    <View style={{ gap: space.lg }}>
+      <EmbedBlock player={player} />
+      {reading}
+    </View>
+  );
 }
 
 function EmbedBlock({ player }: { player: Extract<Player, { type: 'embed' }> }) {
@@ -59,7 +66,7 @@ function EpisodePlayer({ recId, url, album, transcripts, pin }: { recId: string;
   const track = { recId, url, title: album.title, artist: album.artist, artworkUrl: album.artworkUrl };
   const start = () => p.load(track);
   // Shown whether or not it is playing: a line can be tapped to start there.
-  const transcript = transcripts ? <Transcript track={track} mine={mine} pin={pin} /> : null;
+  const transcript = transcripts ? <Transcript recId={recId} track={track} mine={mine} pin={pin} /> : null;
   if (!mine) {
     return (
       <View style={{ gap: space.lg }}>

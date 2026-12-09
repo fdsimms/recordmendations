@@ -20,8 +20,9 @@ export interface TranscriptResponse {
 
 const HEIGHT = 320;
 
-export function Transcript({ track, mine, pin }: { track: PlayerTrack; mine: boolean; pin?: PinProps }) {
-  const { data } = useApi<TranscriptResponse>(`/recs/${track.recId}/transcript`);
+/** `track` is null for an episode that doesn't play in the app's own player: the lines can be read and pinned, not played from. */
+export function Transcript({ recId, track, mine, pin }: { recId: string; track: PlayerTrack | null; mine: boolean; pin?: PinProps }) {
+  const { data } = useApi<TranscriptResponse>(`/recs/${recId}/transcript`);
   const p = usePlayer();
   const c = useColors();
   const scroll = useRef<ScrollViewInstance>(null);
@@ -74,15 +75,17 @@ export function Transcript({ track, mine, pin }: { track: PlayerTrack; mine: boo
                 <T color={playing ? c.highlightInk : undefined}>{line.text}</T>
                 {open ? (
                   <Row style={{ marginTop: space.xs }}>
-                    <Button
-                      small
-                      kind="secondary"
-                      label="Play from here"
-                      onPress={() => {
-                        setFollow(true);
-                        p.load(track, line.at);
-                      }}
-                    />
+                    {track ? (
+                      <Button
+                        small
+                        kind="secondary"
+                        label="Play from here"
+                        onPress={() => {
+                          setFollow(true);
+                          p.load(track, line.at);
+                        }}
+                      />
+                    ) : null}
                     {pin ? (
                       <Button
                         small
