@@ -217,6 +217,12 @@ export const MIGRATIONS = [
     created_at TEXT NOT NULL
   );
   `,
+  `
+  -- Reports go to the admins of the group they came from, who can mark one handled.
+  ALTER TABLE reports ADD COLUMN group_id TEXT;
+  ALTER TABLE reports ADD COLUMN resolved_at TEXT;
+  CREATE INDEX reports_group ON reports(group_id) WHERE resolved_at IS NULL;
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {

@@ -117,3 +117,30 @@ describe('reporting', () => {
     expect(t.db.prepare('SELECT COUNT(*) AS n FROM reports').get()).toEqual({ n: 1 });
   });
 });
+
+describe('reports for a group’s admins', () => {
+  it('shows an admin the open reports about their group, without who reported, and lets them mark one handled', async () => {
+    const { t, a, b, c, g } = await trio();
+    const rec = (await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1000') })).body.id;
+    const cm = (await t.call('POST', `/recs/${rec}/comments`, b.session, { body: 'something nasty' })).body.comments[0].id;
+    await t.call('POST', '/reports', c.session, { kind: 'comment', id: cm, reason: 'spam' });
+    const open = (await t.call('GET', `/groups/${g}/reports`, a.session)).body;
+    expect(open).toHaveLength(1);
+    expect(open[0]).toMatchObject({ kind: 'comment', reason: 'spam', excerpt: 'something nasty', about: { name: 'Ben' } });
+    expect(JSON.stringify(open)).not.toContain('Cy');
+    expect((await t.call('POST', `/groups/${g}/reports/${open[0].id}/resolve`, a.session)).body).toEqual([]);
+    expect((await t.call('GET', `/groups/${g}/reports`, a.session)).body).toEqual([]);
+  });
+
+  it('keeps reports from members who aren’t admins, and from the person reported', async () => {
+    const { t, a, b, c, g } = await trio();
+    await t.call('POST', '/reports', c.session, { kind: 'person', id: b.id, reason: 'harassment', groupId: g });
+    expect((await t.call('GET', `/groups/${g}/reports`, c.session)).status).toBe(403);
+    await t.call('PUT', `/groups/${g}/admins/${b.id}`, a.session, { admin: true });
+    // Ben is an admin now, but a report about him isn't his to review.
+    expect((await t.call('GET', `/groups/${g}/reports`, b.session)).body).toEqual([]);
+    expect((await t.call('GET', `/groups/${g}/reports`, a.session)).body).toHaveLength(1);
+    const id = (await t.call('GET', `/groups/${g}/reports`, a.session)).body[0].id;
+    expect((await t.call('POST', `/groups/${g}/reports/${id}/resolve`, c.session)).status).toBe(403);
+  });
+});

@@ -54,7 +54,8 @@ other, and every morning the next one arrives. It also works for a small group o
   sheet to report it, block them, or both. A report is saved and emailed to `REPORTS_EMAIL` with what
   was written. Blocking hides that person's comments, notes and albums from the person who blocked them
   (and stops their notifications and deliveries); they aren't told. Blocked people are listed in
-  Settings, where they can be unblocked.
+  Settings, where they can be unblocked. A group's admins also see its open reports on the group's page
+  (never who reported) and can mark them handled.
 - **Printed invites.** "Print an invite" on a group's page makes a page to give someone: their name,
   a note, and a QR code that opens the invite, with the link and code written out.
 
