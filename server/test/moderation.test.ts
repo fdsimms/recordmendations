@@ -127,7 +127,9 @@ describe('reports for a group’s admins', () => {
     const open = (await t.call('GET', `/groups/${g}/reports`, a.session)).body;
     expect(open).toHaveLength(1);
     expect(open[0]).toMatchObject({ kind: 'comment', reason: 'spam', excerpt: 'something nasty', about: { name: 'Ben' } });
-    expect(JSON.stringify(open)).not.toContain('Cy');
+    // The reporter's id or name as a whole value: a bare 'Cy' can turn up inside a random id.
+    expect(JSON.stringify(open)).not.toContain(c.id);
+    expect(JSON.stringify(open)).not.toContain('"Cy"');
     expect((await t.call('POST', `/groups/${g}/reports/${open[0].id}/resolve`, a.session)).body).toEqual([]);
     expect((await t.call('GET', `/groups/${g}/reports`, a.session)).body).toEqual([]);
   });
