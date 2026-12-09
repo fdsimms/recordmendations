@@ -291,6 +291,19 @@ export const COMMENT_MAX = 1000;
 export const NAME_MAX = 40;
 export const GROUP_NAME_MAX = 40;
 export const GROUP_MEMBERS_MAX = 12;
+export const REPORT_DETAILS_MAX = 500;
+
+/** Why someone reports a comment, a note, an album or a person. The label is what the report sheet shows. */
+export const REPORT_REASONS = [
+  { value: 'harassment', label: 'Harassment or hate' },
+  { value: 'inappropriate', label: 'Inappropriate or explicit' },
+  { value: 'spam', label: 'Spam' },
+  { value: 'other', label: 'Something else' },
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number]['value'];
+/** What can be reported: a comment, one person's note on an album, an album someone sent, or a person. */
+export const REPORT_KINDS = ['comment', 'review', 'rec', 'person'] as const;
+export type ReportKind = (typeof REPORT_KINDS)[number];
 
 /** What another app (dundundun) reads from GET /status: today's listening and picks owed, per group. */
 export interface StatusView {

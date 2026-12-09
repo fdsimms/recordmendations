@@ -17,6 +17,7 @@ import { inviteMessage } from '../lib/inviteText';
 import { MODE_HINT, MODE_TITLE, ModeOptions } from './ModeOptions';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
+import { ReportButton } from '../ui/Moderation';
 import { Avatar, Button, Card, Choice, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, Toggle } from '../ui/kit';
 import { radius, space, useColors } from '../ui/theme';
 
@@ -135,6 +136,7 @@ export function GroupScreen() {
                     </View>
                   ) : null}
                 </Row>
+                {m.id !== me.id ? <ReportButton target={{ kind: 'person', id: m.id }} who={m} size={18} /> : null}
                 {admin && m.id !== me.id ? (
                   <IconButton
                     icon="close"

@@ -50,6 +50,11 @@ other, and every morning the next one arrives. It also works for a small group o
   leave. A group always has one: when the last admin leaves, whoever joined next takes over.
 - **Invite-only.** On the live server, a new email can only sign up after opening a group's invite
   link (or being on the `SIGNUP_EMAILS` list). Anyone with an account signs in as usual.
+- **Report and block.** A flag on a comment, a note, an album someone sent, or a person in a group opens a
+  sheet to report it, block them, or both. A report is saved and emailed to `REPORTS_EMAIL` with what
+  was written. Blocking hides that person's comments, notes and albums from the person who blocked them
+  (and stops their notifications and deliveries); they aren't told. Blocked people are listed in
+  Settings, where they can be unblocked.
 - **Printed invites.** "Print an invite" on a group's page makes a page to give someone: their name,
   a note, and a QR code that opens the invite, with the link and code written out.
 
@@ -96,7 +101,9 @@ Once:
    `SPOTIFY_CLIENT_SECRET` from a Spotify developer app, for exact Spotify links. Spotify blocks the
    Web API for an app whose owner has no Premium subscription, so skip these without one. Sign-ups are
    invite-only (`SIGNUPS = "invite"` in `fly.toml`), so the first account needs to be allowed in:
-   `fly secrets set SIGNUP_EMAILS=you@example.com` (a comma-separated list). Deploy with
+   `fly secrets set SIGNUP_EMAILS=you@example.com` (a comma-separated list). Reports from the app are
+   emailed to `fly secrets set REPORTS_EMAIL=you@example.com`; without it they're only saved in the
+   database. Deploy with
    `fly deploy --ha=false`, then `fly certs add api.recordmendations.com` for the API's own address, or add a `FLY_API_TOKEN` repo secret (`fly tokens create deploy`) and every
    push to master that touches the server deploys it. For notifications in the web app, make a key
    pair once, `npx web-push generate-vapid-keys`, then `fly secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=...`;

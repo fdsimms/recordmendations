@@ -9,6 +9,7 @@ import { type DB, iso, newId, tx } from './db.ts';
 import { HttpError, notFound } from './errors.ts';
 import { isWebToken, parseWebToken, pushTo } from './push.ts';
 import { getAlbum } from './albums.ts';
+import { hasBlocked } from './blocks.ts';
 import { canSeeRec, deliveryRow, displayName, groupShares, isAdmin, isMember, recRow, usesRatings } from './views.ts';
 
 const text = (v: unknown, max: number, what: string) => {
@@ -429,7 +430,7 @@ export async function reviewDelivery(ctx: Ctx, user: UserRow, deliveryId: string
     if (after.rating === null && !after.review) return;
     const rec = recRow(db, d.rec_id)!;
     const sender = db.prepare('SELECT * FROM users WHERE id = ?').get(rec.sender_id) as UserRow | undefined;
-    if (!sender?.push_activity) return;
+    if (!sender?.push_activity || hasBlocked(db, sender.id, user.id)) return;
     const album = getAlbum(db, rec.album_id);
     const stars = after.rating && usesRatings(db, d.group_id) ? ` ${'★'.repeat(after.rating)}${'☆'.repeat(5 - after.rating)}` : '';
     await pushTo(db, ctx.pusher, sender.id, {
@@ -455,7 +456,7 @@ export async function addComment(ctx: Ctx, user: UserRow, recId: string, body: u
   others.delete(user.id);
   for (const uid of others) {
     const u = db.prepare('SELECT push_activity FROM users WHERE id = ?').get(uid) as { push_activity: number } | undefined;
-    if (!u?.push_activity) continue;
+    if (!u?.push_activity || hasBlocked(db, uid, user.id)) continue;
     await pushTo(db, ctx.pusher, uid, { title: `${displayName(user)} on ${album.title}`, body: b, data: { path: `/rec/${recId}` } });
   }
   return id;

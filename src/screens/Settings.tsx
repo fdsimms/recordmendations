@@ -9,6 +9,7 @@ import { confirm, notify } from '../lib/confirm';
 import { pushCopy, pushPermission, pushSupported, registerForPush } from '../lib/push';
 import { useMe, useSession } from '../lib/session';
 import { useApi } from '../lib/useApi';
+import { BlockedPeople } from './BlockedPeople';
 import { Avatar, Button, Card, Choice, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
 import { useAppearance, type AppearanceChoice } from '../ui/appearance';
 import { space } from '../ui/theme';
@@ -130,6 +131,8 @@ export function SettingsScreen() {
           </T>
         </Card>
       </Section>
+
+      <BlockedPeople />
 
       <Section title="Groups">
         <Card style={{ gap: space.sm }}>

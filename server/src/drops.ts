@@ -8,6 +8,7 @@
  * to 6 PM by default). An album queued in the evening for someone who has nothing yet today waits
  * for the morning, instead of landing at 10 PM and leaving the next day empty.
  */
+import { hasBlocked, notBlockedSql } from './blocks.ts';
 import { albumDayKey, isDropDay, wallClock, type Cadence } from '../../shared/day.ts';
 import { kindNoun, type GroupMode } from '../../shared/types.ts';
 import { pickNextRec, type PendingRec } from '../../shared/rotation.ts';
@@ -39,9 +40,10 @@ export function pendingFor(db: DB, groupId: string, userId: string): PendingRec[
            AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.rec_id = r.id AND d.user_id = ?)
            AND NOT EXISTS (
              SELECT 1 FROM deliveries d2 JOIN recs r2 ON r2.id = d2.rec_id
-             WHERE d2.user_id = ? AND d2.group_id = r.group_id AND r2.album_id = r.album_id)`,
+             WHERE d2.user_id = ? AND d2.group_id = r.group_id AND r2.album_id = r.album_id)
+           AND ${notBlockedSql('r.sender_id', '?')}`,
       )
-      .all(groupId, userId, userId, userId, userId) as unknown as PendingRec[]
+      .all(groupId, userId, userId, userId, userId, userId) as unknown as PendingRec[]
   );
 }
 
@@ -114,7 +116,10 @@ export function deliverDue(db: DB, groupId: string, user: UserRow, now: Date): s
   if (settings.mode === 'club') {
     const pick = clubPick(db, groupId, dayKey);
     // The picker knows what they picked: today, the club album is theirs to hear about, not to get.
-    if (!pick || (db.prepare('SELECT sender_id FROM recs WHERE id = ?').get(pick) as { sender_id: string }).sender_id === user.id) return null;
+    if (!pick) return null;
+    const pickedBy = (db.prepare('SELECT sender_id FROM recs WHERE id = ?').get(pick) as { sender_id: string }).sender_id;
+    // Someone they blocked picked it: they get nothing today, and the others still get it.
+    if (pickedBy === user.id || hasBlocked(db, user.id, pickedBy)) return null;
     if (db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ? AND user_id = ?').get(pick, user.id)) return null;
     recId = pick;
   } else {

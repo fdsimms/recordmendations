@@ -13,6 +13,7 @@ const env = process.env;
 const dev = env.NODE_ENV !== 'production';
 const db = openDb(env.DATABASE_PATH ?? 'recordmendations.db');
 
+if (!dev && !env.REPORTS_EMAIL) console.warn('REPORTS_EMAIL is not set: reports are saved in the database but nobody is emailed about them.');
 if (!dev && !env.RESEND_API_KEY) console.warn('RESEND_API_KEY is not set: sign-in codes are only printed in these logs, nobody gets an email.');
 
 // Browser notifications need a VAPID key pair (README.md, "Notifications in the browser"); without one
@@ -34,6 +35,7 @@ const ctx: Ctx = {
     inviteOnly: env.SIGNUPS === 'invite',
     allowed: (env.SIGNUP_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
   },
+  reportsTo: env.REPORTS_EMAIL?.trim() || null,
   webUrl: (env.WEB_URL ?? 'http://localhost:8081/').replace(/\/?$/, '/'),
   now: () => new Date(),
 };
