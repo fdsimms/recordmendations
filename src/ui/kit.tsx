@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { font, personColor, radius, READABLE, size, space, useColors, useIsWide, WIDE } from './theme';
 import { Icon, type IconName } from './Icon';
+import { useMiniPlayerInset } from '../lib/player';
 
 // ==== Type ====
 
@@ -123,6 +124,7 @@ export function Screen({
 }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
+  const miniPlayerInset = useMiniPlayerInset();
   const page = (
     <ScrollView
       style={{ flex: 1, backgroundColor: backdrop ? 'transparent' : c.bg }}
@@ -137,7 +139,7 @@ export function Screen({
         {
           paddingHorizontal: space.xl - 4,
           paddingTop: (topInset ? insets.top : 0) + PAGE_TOP,
-          paddingBottom: insets.bottom + 96,
+          paddingBottom: insets.bottom + 96 + miniPlayerInset,
           width: '100%',
           maxWidth: wide ? WIDE : READABLE,
           alignSelf: 'center',

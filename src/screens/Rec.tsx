@@ -13,6 +13,7 @@ import { confirm, notify } from '../lib/confirm';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
 import { AlbumTitle, OpenButtons, SenderNote, albumFacts } from '../ui/Album';
+import { MediaPlayer, hasInAppPlayer } from '../ui/MediaPlayer';
 import { AlbumArt } from '../ui/AlbumArt';
 import { ArtGlow } from '../ui/ArtGlow';
 import { Icon } from '../ui/Icon';
@@ -87,7 +88,8 @@ export function RecScreen() {
         </Row>
       </View>
       {isSender ? <SenderTools rec={data} onChanged={reload} /> : <SenderNote note={data.note} from={data.from.name} meaning={data.meaning} />}
-      <OpenButtons album={data.album} me={me} />
+      <MediaPlayer recId={data.id} album={data.album} me={me} />
+      <OpenButtons album={data.album} me={me} hasPlayer={hasInAppPlayer(data.album, me)} />
     </>
   );
   const review = (
