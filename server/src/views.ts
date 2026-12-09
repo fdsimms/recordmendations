@@ -33,6 +33,7 @@ export function meView(u: UserRow): Me {
     nudges: !!u.nudges,
     statusKey: !!u.status_key_hash,
     shareListening: !!u.share_listening,
+    showTranscripts: !!u.show_transcripts,
     needsSetup: !u.name,
   };
 }
@@ -366,10 +367,10 @@ export function recDetail(db: DB, recId: string, viewer: string): RecDetail {
   const hidden = reviewsHiddenFrom(db, rec, viewer);
   const blocked = blockedBy(db, viewer);
   const comments: Comment[] = (
-    db.prepare('SELECT * FROM comments WHERE rec_id = ? ORDER BY created_at').all(rec.id) as { id: string; user_id: string; body: string; created_at: string }[]
+    db.prepare('SELECT * FROM comments WHERE rec_id = ? ORDER BY created_at').all(rec.id) as { id: string; user_id: string; body: string; created_at: string; moment_at: number | null; moment_text: string | null }[]
   )
     .filter((c) => !blocked.has(c.user_id))
-    .map((c) => ({ id: c.id, userId: c.user_id, name: person(db, c.user_id).name, body: c.body, createdAt: c.created_at }));
+    .map((c) => ({ id: c.id, userId: c.user_id, name: person(db, c.user_id).name, body: c.body, createdAt: c.created_at, moment: c.moment_at !== null && c.moment_text ? { at: c.moment_at, text: c.moment_text } : null }));
   return {
     id: rec.id,
     groupId: rec.group_id,

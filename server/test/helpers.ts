@@ -5,6 +5,7 @@ import { LogMailer } from '../src/mail.ts';
 import { LogPusher } from '../src/push.ts';
 import type { Music, ResolvedAlbum } from '../src/music.ts';
 import type { AlbumCandidate } from '../../shared/types.ts';
+import type { TranscriptLine } from '../../shared/transcript.ts';
 
 /** A catalog with a few made-up albums, so tests never reach the network. */
 export class FakeMusic implements Music {
@@ -52,6 +53,13 @@ export class FakeMusic implements Music {
       shows: q.toLowerCase().includes('radiolab') ? [{ showId: '152249110', title: 'Radiolab', artist: 'WNYC Studios', artworkUrl: null, episodeCount: 2 }] : [],
       episodes: eps.map((e) => ({ episodeId: e.appleEpisodeId!, showId: e.showId!, title: e.title, show: e.artist, released: e.released!, durationMs: e.durationMs!, artworkUrl: e.artworkUrl })),
     };
+  }
+  /** The transcripts the fake shows publish, by episode title, and how many times one was asked for. */
+  transcripts = new Map<string, TranscriptLine[]>();
+  transcriptCalls = 0;
+  async episodeTranscript(ep: { title: string }) {
+    this.transcriptCalls++;
+    return this.transcripts.get(ep.title) ?? [];
   }
   /** Episode titles that have a link in Pocket Casts' catalog. */
   pocketCasts = new Map<string, string>();

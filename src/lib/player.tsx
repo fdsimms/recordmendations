@@ -26,8 +26,11 @@ interface PlayerState {
   position: number;
   duration: number;
   rate: number;
-  /** Start this episode, picking up where it was left. Pass the one already loaded to just play it. */
-  load(track: PlayerTrack): void;
+  /**
+   * Start this episode, picking up where it was left, or at `startAt` seconds when given (a moment
+   * someone pinned, a line of the transcript). Pass the one already loaded to just play it.
+   */
+  load(track: PlayerTrack, startAt?: number): void;
   toggle(): void;
   skip(seconds: number): void;
   seek(seconds: number): void;
@@ -96,9 +99,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, [status.currentTime, status.playing, status.didJustFinish, stop]);
 
   const load = useCallback(
-    (next: PlayerTrack) => {
+    (next: PlayerTrack, startAt?: number) => {
       const current = trackRef.current;
       if (current && current.recId === next.recId && current.url === next.url) {
+        if (startAt !== undefined) void player.seekTo(Math.max(0, startAt)).catch(() => undefined);
         player.play();
         return;
       }
@@ -109,7 +113,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         // The person may have picked another episode while that was read.
         if (trackRef.current?.recId !== next.recId) return;
         // Duration isn't known before the file loads, so only the very start is ruled out here.
-        pendingSeek.current = resumeAt(saved, 0);
+        pendingSeek.current = startAt ?? resumeAt(saved, 0);
         player.replace(next.url);
         player.playbackRate = rate;
         player.play();

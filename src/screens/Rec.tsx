@@ -14,6 +14,7 @@ import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
 import { AlbumTitle, OpenButtons, SenderNote, albumFactLines, duration } from '../ui/Album';
 import { MediaPlayer, hasInAppPlayer } from '../ui/MediaPlayer';
+import { MomentQuote, PinnedMoment } from '../ui/MomentQuote';
 import { AlbumArt } from '../ui/AlbumArt';
 import { ArtGlow } from '../ui/ArtGlow';
 import { Icon } from '../ui/Icon';
@@ -30,6 +31,8 @@ export function RecScreen() {
   const me = useMe();
   const { data, error, reload, setData } = useApi<RecDetail>(`/recs/${id}`);
   const wide = useIsWide();
+  // The moment of an episode pinned from its transcript, waiting to go with the next comment.
+  const [pin, setPin] = useState<number | null>(null);
   // The page's own title is about 220 points down; once it is under the header, the header names the album.
   const { shown: titleShown, onScroll } = useTitleOnScroll(220);
 
@@ -86,7 +89,7 @@ export function RecScreen() {
       </View>
       {isSender ? <SenderTools rec={data} onChanged={reload} /> : <SenderNote featured note={data.note} from={data.from.name} meaning={data.meaning} />}
       {!isSender ? <FavoriteTracks name={data.from.name} tracks={data.album.tracks} keys={data.favoriteTracks} /> : null}
-      <MediaPlayer recId={data.id} album={data.album} me={me} />
+      <MediaPlayer recId={data.id} album={data.album} me={me} pin={{ onPin: setPin, pinnedAt: pin }} />
       <OpenButtons album={data.album} me={me} hasPlayer={hasInAppPlayer(data.album, me)} />
     </>
   );
@@ -137,7 +140,7 @@ export function RecScreen() {
           Still on its way to {data.waitingFor.map((p) => p.name).join(', ')}.
         </T>
       ) : null}
-      <Comments rec={data} onChange={(rec) => setData(rec)} />
+      <Comments rec={data} onChange={(rec) => setData(rec)} pin={pin} onClearPin={() => setPin(null)} />
     </>
   );
 
@@ -437,7 +440,7 @@ function SenderTools({ rec, onChanged }: { rec: RecDetail; onChanged: () => void
 
 // ==== Comments ====
 
-function Comments({ rec, onChange }: { rec: RecDetail; onChange: (r: RecDetail) => void }) {
+function Comments({ rec, onChange, pin, onClearPin }: { rec: RecDetail; onChange: (r: RecDetail) => void; pin: number | null; onClearPin: () => void }) {
   const me = useMe();
   const c = useColors();
   const [body, setBody] = useState('');
@@ -447,8 +450,9 @@ function Comments({ rec, onChange }: { rec: RecDetail; onChange: (r: RecDetail) 
     setBusy(true);
     setError(null);
     try {
-      onChange(await post<RecDetail>(`/recs/${rec.id}/comments`, { body }));
+      onChange(await post<RecDetail>(`/recs/${rec.id}/comments`, { body, moment: pin === null ? undefined : { at: pin } }));
       setBody('');
+      onClearPin();
     } catch (e) {
       setError(messageOf(e));
     } finally {
@@ -488,16 +492,18 @@ function Comments({ rec, onChange }: { rec: RecDetail; onChange: (r: RecDetail) 
                       />
                     ) : null}
                   </Row>
-                  <T selectable>{cm.body}</T>
+                  {cm.body ? <T selectable>{cm.body}</T> : null}
+                  {cm.moment ? <MomentQuote recId={rec.id} album={rec.album} me={me} moment={cm.moment} /> : null}
                 </View>
               </View>
             );
           })}
         </View>
       )}
+      {pin !== null ? <PinnedMoment recId={rec.id} at={pin} onRemove={onClearPin} /> : null}
       <Field value={body} onChangeText={setBody} placeholder={rec.from.id === me.id ? 'Ask what they thought' : `Say something to ${rec.from.name}`} multiline maxLength={COMMENT_MAX} error={error} style={{ minHeight: 56 }} />
       <Row>
-        <Button label="Send" small icon="send" onPress={() => void send()} busy={busy} disabled={!body.trim()} />
+        <Button label="Send" small icon="send" onPress={() => void send()} busy={busy} disabled={!body.trim() && pin === null} />
       </Row>
     </Section>
   );
