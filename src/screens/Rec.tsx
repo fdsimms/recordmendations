@@ -20,6 +20,7 @@ import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Columns, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, tap } from '../ui/kit';
 import { ReportButton } from '../ui/Moderation';
 import { FavoriteTracks, SenderChip } from '../ui/SenderChip';
+import { ScrolledTitle, useTitleOnScroll } from '../ui/ScrolledTitle';
 import { Stars, ratingWord } from '../ui/Stars';
 import { TrackPicker } from '../ui/TrackPicker';
 import { font, space, useColors, useIsWide } from '../ui/theme';
@@ -29,6 +30,8 @@ export function RecScreen() {
   const me = useMe();
   const { data, error, reload, setData } = useApi<RecDetail>(`/recs/${id}`);
   const wide = useIsWide();
+  // The page's own title is about 220 points down; once it is under the header, the header names the album.
+  const { shown: titleShown, onScroll } = useTitleOnScroll(220);
 
   useEffect(() => {
     void post(`/recs/${id}/read`).catch(() => undefined);
@@ -139,8 +142,8 @@ export function RecScreen() {
   );
 
   return (
-    <Screen keyboard wide backdrop={data.album.artworkUrl ? <ArtGlow uri={data.album.artworkUrl} /> : undefined}>
-      <Stack.Screen options={{ title: data.album.title }} />
+    <Screen keyboard wide onScroll={onScroll} backdrop={data.album.artworkUrl ? <ArtGlow uri={data.album.artworkUrl} /> : undefined}>
+      <Stack.Screen options={{ title: data.album.title, headerTitle: () => <ScrolledTitle title={data.album.title} subtitle={data.album.artist} shown={titleShown} /> }} />
       {wide ? (
         <Columns
           main={

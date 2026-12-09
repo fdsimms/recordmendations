@@ -110,8 +110,11 @@ export function Screen({
   keyboard,
   wide,
   backdrop,
+  onScroll,
 }: {
   children: React.ReactNode;
+  /** Called with the scroll offset as the page scrolls (a header that appears once a big title has left). */
+  onScroll?: (y: number) => void;
   /** Drawn behind the page and staying put while it scrolls (`ArtGlow`). */
   backdrop?: React.ReactNode;
   /** A page that uses the room on a desktop window (Today, Shelf); the rest stay a column. */
@@ -131,6 +134,8 @@ export function Screen({
       // A screen with no header pads its own top by the safe area (`topInset`), so iOS adding the
       // same inset again is what left a gap the height of the status bar above the title.
       contentInsetAdjustmentBehavior={topInset ? 'never' : 'automatic'}
+      onScroll={onScroll ? (e) => onScroll(e.nativeEvent.contentOffset.y) : undefined}
+      scrollEventThrottle={onScroll ? 16 : undefined}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode={keyboard ? 'interactive' : 'on-drag'}
       automaticallyAdjustKeyboardInsets={keyboard}
