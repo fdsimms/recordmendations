@@ -53,6 +53,11 @@ export class FakeMusic implements Music {
       episodes: eps.map((e) => ({ episodeId: e.appleEpisodeId!, showId: e.showId!, title: e.title, show: e.artist, released: e.released!, durationMs: e.durationMs!, artworkUrl: e.artworkUrl })),
     };
   }
+  /** Episode titles that have a link in Pocket Casts' catalog. */
+  pocketCasts = new Map<string, string>();
+  async pocketCastsLink(ep: { title: string }) {
+    return this.pocketCasts.get(ep.title) ?? null;
+  }
   async showEpisodes(showId: string) {
     return (await this.searchPodcasts('radiolab')).episodes.filter((e) => e.showId === showId);
   }

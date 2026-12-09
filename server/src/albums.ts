@@ -113,6 +113,13 @@ export function saveAlbum(db: DB, a: ResolvedAlbum, now: Date): string {
   return row.id;
 }
 
+/** Adds one link to an album that's already stored, keeping everything else on it. */
+export function addAlbumLink(db: DB, id: string, key: keyof AlbumLinks, url: string): void {
+  const row = albumRow(db, id);
+  if (!row) return;
+  db.prepare('UPDATE albums SET links = ? WHERE id = ?').run(JSON.stringify({ ...dropEmpty(JSON.parse(row.links)), [key]: url }), id);
+}
+
 function dropEmpty(links: AlbumLinks): AlbumLinks {
   return Object.fromEntries(Object.entries(links).filter(([, v]) => !!v)) as AlbumLinks;
 }

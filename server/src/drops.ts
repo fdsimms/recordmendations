@@ -203,7 +203,7 @@ export async function announce(ctx: Ctx, deliveryIds: string[], quietFor?: strin
     }
     if (user.email_drops) {
       const podcastService = (user.podcast_service as PodcastService | null) ?? defaultPodcastService(user.service as Service);
-      const open = web ? { url: album.links.other ?? '', showOnly: false } : episode ? episodeLinkFor(podcastService, album) : linkFor(user.service as Service, album);
+      const open: { url: string; showOnly?: boolean; hint?: string } = web ? { url: album.links.other ?? '', showOnly: false } : episode ? episodeLinkFor(podcastService, album) : linkFor(user.service as Service, album);
       const appName = episode ? PODCAST_SERVICE_NAMES[podcastService] : SERVICE_NAMES[user.service as Service];
       const action = web ? webItemAction(album.kind as 'video' | 'mix', open.url) : `${open.showOnly ? 'Open the show' : 'Open it'} in ${appName}`;
       const appUrl = `${ctx.webUrl}rec/${d.rec_id}`;
@@ -214,6 +214,7 @@ export async function announce(ctx: Ctx, deliveryIds: string[], quietFor?: strin
       ];
       if (d.note) lines.push(`"${d.note}"`);
       lines.push(`${action}: ${open.url}`);
+      if (open.hint) lines.push(open.hint);
       // Any device can play an episode's audio file, app or no app.
       if (episode && album.links.audio) lines.push(`Or play it in your browser: ${album.links.audio}`);
       try {
@@ -223,7 +224,7 @@ export async function announce(ctx: Ctx, deliveryIds: string[], quietFor?: strin
           text: `${lines.join('\n\n')}\n\nRate it and leave a note: ${appUrl}\n\nTo stop these emails, turn off "Email me when one arrives" in the app's Settings.`,
           html: layout({
             heading: `${album.title}`,
-            lines: [album.kind === 'album' ? `by ${album.artist}` : `from ${album.artist}`, ...lines.slice(0, d.note ? 2 : 1), ...(episode && album.links.audio ? [`Or play it in your browser: ${album.links.audio}`] : [])],
+            lines: [album.kind === 'album' ? `by ${album.artist}` : `from ${album.artist}`, ...lines.slice(0, d.note ? 2 : 1), ...(open.hint ? [open.hint] : []), ...(episode && album.links.audio ? [`Or play it in your browser: ${album.links.audio}`] : [])],
             image: album.artworkUrl,
             button: { label: web ? action : `${open.showOnly ? 'Open the show' : 'Open'} in ${appName}`, url: open.url },
             footer: `Rate it and leave a note at ${appUrl}. To stop these emails, turn off "Email me when one arrives" in the app's Settings.`,

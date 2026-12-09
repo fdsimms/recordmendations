@@ -7,7 +7,7 @@ import * as act from './actions.ts';
 import { blockedPeople, blockUser, groupReports, reportContent, resolveReport, unblockUser, type ReportInput } from './moderation.ts';
 import * as views from './views.ts';
 import { statusView } from './status.ts';
-import { albumRow, cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
+import { addAlbumLink, albumRow, cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
 import { announce, deliverDue, deliverForRec } from './drops.ts';
 import { isReviewEmail, reviewSignIn } from './review.ts';
 import { layout } from './mail.ts';
@@ -204,7 +204,17 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
       appleEpisodeId: episodeId ?? (parsed?.service === 'applePodcasts' && parsed.kind === 'episode' ? parsed.id : null),
       externalKey: parsed ? webItemKey(parsed) : null,
     });
-    if (cached) return c.json(cached);
+    if (cached) {
+      // Pocket Casts can lag a new episode by a while, so an episode saved without its link tries again.
+      if (cached.kind === 'episode' && !cached.links.pocketCasts) {
+        const url = await ctx.music.pocketCastsLink(cached);
+        if (url) {
+          addAlbumLink(db, cached.id, 'pocketCasts', url);
+          return c.json(getAlbum(db, cached.id));
+        }
+      }
+      return c.json(cached);
+    }
     const resolved = await ctx.music.resolve({ appleId, url, episodeId, showId });
     return c.json(getAlbum(db, saveAlbum(db, resolved, ctx.now())));
   });
