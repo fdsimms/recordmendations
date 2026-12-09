@@ -75,6 +75,21 @@ export interface AlbumCandidate {
   genre: string | null;
 }
 
+/** An album someone has been playing, as the Apple Music catalog names it (shared/appleMusic.ts reads it from Apple's reply). */
+export interface ListeningAlbum {
+  appleId: string;
+  title: string;
+  artist: string;
+  artworkUrl: string | null;
+}
+
+/** What one person has been playing lately, shown to the people they share a group with and who they've turned it on for. */
+export interface Listening {
+  userId: string;
+  name: string;
+  albums: ListeningAlbum[];
+}
+
 export interface Person {
   id: string;
   name: string;
@@ -93,6 +108,8 @@ export interface Me extends Person {
   nudges: boolean;
   /** True when they've made a key for another app (dundundun) to read what's due. */
   statusKey: boolean;
+  /** True when what they've been playing in Apple Music is shared with the people they share a group with. */
+  shareListening: boolean;
   /** True until they've picked a name: the app shows the welcome screen first. */
   needsSetup: boolean;
 }

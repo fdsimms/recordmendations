@@ -21,7 +21,8 @@
         ]
       },
       "infoPlist": {
-        "LSApplicationQueriesSchemes": ["spotify", "music", "youtubemusic"]
+        "LSApplicationQueriesSchemes": ["spotify", "music", "youtubemusic"],
+        "NSAppleMusicUsageDescription": "Recordmendations reads the albums you play most in Apple Music, so you can pick one to send and, if you turn it on, so people in your groups can see what you've been playing."
       }
     },
     "web": {

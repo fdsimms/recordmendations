@@ -11,6 +11,7 @@ import React, { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PlayerProvider } from '../lib/player';
+import { useListeningSync } from '../lib/listeningSync';
 import { registerForPush, useNotificationTaps } from '../lib/push';
 import { SessionProvider, useSession } from '../lib/session';
 import { AppearanceProvider, useScheme } from '../ui/appearance';
@@ -33,6 +34,7 @@ function RootStack() {
   const signedIn = status === 'signedIn' && !!me;
   const ready = signedIn && !me.needsSetup;
   useNotificationTaps(ready);
+  useListeningSync(ready, !!me?.shareListening);
   // Each launch, a phone that already allowed notifications sends its token again (a new install or
   // a sign-in on another phone gets one this way). Never asks: the welcome screen and You do that.
   useEffect(() => {

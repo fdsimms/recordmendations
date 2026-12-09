@@ -9,6 +9,7 @@ import { View } from 'react-native';
 import type { PersonProfile } from '../../shared/types';
 import { useApi } from '../lib/useApi';
 import { Avatar, Card, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { PlayingLately } from '../ui/ListeningHints';
 import { Chip, PickGrid, StatRow } from '../ui/Profile';
 import { space, useColors } from '../ui/theme';
 
@@ -78,6 +79,7 @@ export function PersonScreen() {
           </Row>
         </Section>
       ) : null}
+      {!data.isMe ? <PlayingLately personId={data.person.id} /> : null}
     </Screen>
   );
 }

@@ -5,6 +5,7 @@ import { HttpError } from './errors.ts';
 import { CODE_MINUTES, endSession, issueCode, makeStatusKey, mayRequestCode, normalizeEmail, revokeStatusKey, userForSession, userForStatusKey, verifyCode, verifyToken, type UserRow } from './auth.ts';
 import * as act from './actions.ts';
 import { blockedPeople, blockUser, groupReports, reportContent, resolveReport, unblockUser, type ReportInput } from './moderation.ts';
+import { friendsListening, personListening, saveListening } from './listening.ts';
 import { groupProfile, personProfile } from './profiles.ts';
 import * as views from './views.ts';
 import { statusView } from './status.ts';
@@ -136,6 +137,10 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     return c.json({ ok: true });
   });
   app.get('/push/web-key', (c) => c.json({ key: ctx.vapidPublicKey }));
+  app.put('/me/listening', async (c) => {
+    saveListening(db, c.get('user'), (await body(c)).albums, ctx.now());
+    return c.json({ ok: true });
+  });
   app.get('/me/blocks', (c) => c.json(blockedPeople(db, c.get('user').id)));
   app.put('/blocks/:userId', (c) => {
     blockUser(db, c.get('user'), c.req.param('userId'), ctx.now());
@@ -253,6 +258,8 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     return c.json({ ok: true });
   });
   app.get('/people/:id/profile', (c) => c.json(personProfile(db, c.get('user').id, c.req.param('id'))));
+  app.get('/people/:id/listening', (c) => c.json(personListening(db, c.get('user').id, c.req.param('id'), ctx.now())));
+  app.get('/listening', (c) => c.json(friendsListening(db, c.get('user').id, c.req.query('groupId'), ctx.now())));
   app.get('/groups/:id/profile', (c) => c.json(groupProfile(db, c.get('user').id, c.req.param('id'))));
   app.get('/queue', (c) => c.json(views.queueView(db, c.get('user').id)));
   app.get('/history', (c) => c.json(views.historyView(db, c.get('user').id, { groupId: c.req.query('groupId'), personId: c.req.query('personId') })));
