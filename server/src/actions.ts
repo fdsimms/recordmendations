@@ -11,6 +11,7 @@ import { isWebToken, parseWebToken, pushTo } from './push.ts';
 import { getAlbum } from './albums.ts';
 import { hasBlocked } from './blocks.ts';
 import { clearListening } from './listening.ts';
+import { pinnedMoment } from './transcripts.ts';
 import { canSeeRec, deliveryRow, displayName, groupShares, isAdmin, isMember, recRow, usesRatings } from './views.ts';
 
 const text = (v: unknown, max: number, what: string) => {
@@ -80,6 +81,7 @@ export function updateMe(db: DB, user: UserRow, body: Record<string, unknown>) {
     ['emailDrops', 'email_drops'],
     ['nudges', 'nudges'],
     ['shareListening', 'share_listening'],
+    ['showTranscripts', 'show_transcripts'],
   ] as const) {
     if (key in body) {
       sets.push(`${col} = ?`);
@@ -445,15 +447,17 @@ export async function reviewDelivery(ctx: Ctx, user: UserRow, deliveryId: string
   }
 }
 
-export async function addComment(ctx: Ctx, user: UserRow, recId: string, body: unknown) {
+export async function addComment(ctx: Ctx, user: UserRow, recId: string, body: unknown, moment?: unknown) {
   const { db } = ctx;
   const rec = recRow(db, recId);
   if (!rec || !canSeeRec(db, rec, user.id)) throw notFound('That album');
   const b = text(body, COMMENT_MAX, 'A comment');
-  if (!b) throw new HttpError(400, 'Type a comment first.');
+  // A pinned moment may stand on its own, with nothing typed beside it.
+  if (!b && (moment === undefined || moment === null)) throw new HttpError(400, 'Type a comment first.');
+  const pinned = moment === undefined || moment === null ? null : pinnedMoment(db, rec.album_id, (moment as { at?: unknown }).at);
   const now = ctx.now();
   const id = newId();
-  db.prepare('INSERT INTO comments (id, rec_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)').run(id, recId, user.id, b, iso(now));
+  db.prepare('INSERT INTO comments (id, rec_id, user_id, body, created_at, moment_at, moment_text) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, recId, user.id, b, iso(now), pinned?.at ?? null, pinned?.text ?? null);
   markRead(db, user, recId, now);
   const album = getAlbum(db, rec.album_id);
   const others = new Set<string>([rec.sender_id, ...(db.prepare('SELECT user_id FROM deliveries WHERE rec_id = ?').all(recId) as { user_id: string }[]).map((r) => r.user_id)]);
@@ -461,7 +465,7 @@ export async function addComment(ctx: Ctx, user: UserRow, recId: string, body: u
   for (const uid of others) {
     const u = db.prepare('SELECT push_activity FROM users WHERE id = ?').get(uid) as { push_activity: number } | undefined;
     if (!u?.push_activity || hasBlocked(db, uid, user.id)) continue;
-    await pushTo(db, ctx.pusher, uid, { title: `${displayName(user)} on ${album.title}`, body: b, data: { path: `/rec/${recId}` } });
+    await pushTo(db, ctx.pusher, uid, { title: `${displayName(user)} on ${album.title}`, body: b || pinned?.text || '', data: { path: `/rec/${recId}` } });
   }
   return id;
 }

@@ -11,9 +11,11 @@
  * song.link (Odesli) used to do the cross-service matching; its public API closed in 2026.
  */
 import type { AlbumCandidate, EpisodeCandidate, ShowCandidate, Track } from '../../shared/types.ts';
+import type { TranscriptLine } from '../../shared/transcript.ts';
 import { type AlbumLinks, artworkAt, matchScore, parseMusicLink, type ParsedLink, WEB_SOURCE_NAMES, webItemKey } from '../../shared/links.ts';
 import { HttpError } from './errors.ts';
 import { PocketCasts } from './pocketcasts.ts';
+import { fetchTranscript, type Resolve } from './transcriptFetch.ts';
 
 type Fetch = typeof fetch;
 
@@ -53,6 +55,8 @@ export interface Music {
   resolve(input: { appleId?: string; url?: string; episodeId?: string; showId?: string }): Promise<ResolvedAlbum>;
   /** An episode's link in Pocket Casts' own catalog, or null when it isn't found there (yet). */
   pocketCastsLink(ep: { showId?: string | null; title: string; released?: string | null; durationMs?: number | null }): Promise<string | null>;
+  /** The transcript the episode's show publishes, as timed lines; empty when it has none that can be read (transcripts.ts). */
+  episodeTranscript(ep: { showId: string | null; title: string; audioUrl: string | null }): Promise<TranscriptLine[]>;
 }
 
 interface ItunesCollection {
@@ -87,6 +91,7 @@ interface ItunesShow {
   artworkUrl600?: string;
   artworkUrl100?: string;
   trackCount?: number;
+  feedUrl?: string;
 }
 interface ItunesEpisode {
   wrapperType: 'podcastEpisode';
@@ -333,8 +338,10 @@ export class CatalogMusic implements Music {
   fetch: Fetch;
   spotify: SpotifyApi | null;
   private pocketCasts: PocketCasts;
-  constructor(opts: { fetch?: Fetch; spotify?: SpotifyApi | null } = {}) {
+  private hostLookup?: Resolve;
+  constructor(opts: { fetch?: Fetch; spotify?: SpotifyApi | null; resolve?: Resolve } = {}) {
     this.fetch = opts.fetch ?? fetch;
+    this.hostLookup = opts.resolve;
     this.spotify = opts.spotify ?? null;
     this.pocketCasts = new PocketCasts(this.fetch);
   }
@@ -342,6 +349,12 @@ export class CatalogMusic implements Music {
   async pocketCastsLink(ep: { showId?: string | null; title: string; released?: string | null; durationMs?: number | null }) {
     if (!ep.showId || !/^\d+$/.test(ep.showId)) return null;
     return this.pocketCasts.episodeLink(ep.showId, { title: ep.title, released: ep.released ?? null, durationMs: ep.durationMs ?? null });
+  }
+
+  async episodeTranscript(ep: { showId: string | null; title: string; audioUrl: string | null }) {
+    if (!ep.showId || !/^\d+$/.test(ep.showId)) return [];
+    const show = (await this.itunes('lookup', { id: ep.showId, entity: 'podcast' })).find(isShow);
+    return show?.feedUrl ? fetchTranscript(show.feedUrl, ep, { fetch: this.fetch, resolve: this.hostLookup }) : [];
   }
 
   // Apple allows about 20 catalog calls a minute from one address, and answers 403 past that. Typing a

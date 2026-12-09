@@ -18,6 +18,17 @@ describe('what each person can see', () => {
     expect(sender.waitingFor.map((p: any) => p.name)).toEqual(['Ben']);
   });
 
+  it("keeps an episode's transcript to the people who can see the pick", async () => {
+    const t = setup();
+    t.clock.set('2026-12-01T03:00:00Z');
+    const [a, b, c] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];
+    const g = await t.group('Us', [a, b]);
+    await t.call('PATCH', `/groups/${g}/settings`, a.session, { shares: ['albums', 'episodes'] });
+    const rec = (await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.episode('5000'), toUserId: b.id })).body.id;
+    for (const who of [b, c]) expect((await t.call('GET', `/recs/${rec}/transcript`, who.session)).status).toBe(404);
+    expect((await t.call('GET', `/recs/${rec}/transcript`, a.session)).status).toBe(200);
+  });
+
   it('keeps a group conversation from members it hasn’t reached yet', async () => {
     const t = setup();
     const [a, b, c] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];

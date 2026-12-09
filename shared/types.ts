@@ -110,6 +110,8 @@ export interface Me extends Person {
   statusKey: boolean;
   /** True when what they've been playing in Apple Music is shared with the people they share a group with. */
   shareListening: boolean;
+  /** True unless they've turned transcripts off: a podcast episode shows its transcript, when its show publishes one. */
+  showTranscripts: boolean;
   /** True until they've picked a name: the app shows the welcome screen first. */
   needsSetup: boolean;
 }
@@ -168,6 +170,8 @@ export interface Comment {
   name: string;
   body: string;
   createdAt: string;
+  /** The part of a podcast episode this comment points at: where (seconds) and the words said there. */
+  moment: { at: number; text: string } | null;
 }
 
 /** One album arriving for the person reading it. */

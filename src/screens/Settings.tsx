@@ -11,6 +11,7 @@ import { useMe, useSession } from '../lib/session';
 import { useApi } from '../lib/useApi';
 import { AboutLinks } from './AboutLinks';
 import { AppleMusicSettings } from './AppleMusicSettings';
+import { TranscriptSettings } from './TranscriptSettings';
 import { BlockedPeople } from './BlockedPeople';
 import { Avatar, Button, Card, Choice, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
 import { useAppearance, type AppearanceChoice } from '../ui/appearance';
@@ -91,6 +92,8 @@ export function SettingsScreen() {
       </Section>
 
       <AppleMusicSettings />
+
+      <TranscriptSettings />
 
       <Section title="Notifications">
         <Card style={{ gap: space.lg }}>

@@ -9,6 +9,7 @@ import { friendsListening, personListening, saveListening } from './listening.ts
 import { groupProfile, personProfile } from './profiles.ts';
 import * as views from './views.ts';
 import { statusView } from './status.ts';
+import { recTranscript } from './transcripts.ts';
 import { addAlbumLink, albumRow, cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
 import { announce, deliverDue, deliverForRec } from './drops.ts';
 import { isReviewEmail, reviewSignIn } from './review.ts';
@@ -290,8 +291,10 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     act.markRead(db, c.get('user'), c.req.param('id'), ctx.now());
     return c.json({ ok: true });
   });
+  app.get('/recs/:id/transcript', async (c) => c.json(await recTranscript(ctx, c.get('user'), c.req.param('id'))));
   app.post('/recs/:id/comments', async (c) => {
-    await act.addComment(ctx, c.get('user'), c.req.param('id'), (await body(c)).body);
+    const b = await body(c);
+    await act.addComment(ctx, c.get('user'), c.req.param('id'), b.body, b.moment);
     return c.json(views.recDetail(db, c.req.param('id'), c.get('user').id));
   });
   app.delete('/comments/:id', (c) => {

@@ -233,6 +233,20 @@ export const MIGRATIONS = [
     updated_at TEXT NOT NULL
   );
   `,
+  `
+  -- A podcast episode's transcript, fetched from the show's feed the first time someone opens it
+  -- (transcripts.ts). lines is a JSON list of TranscriptLine, '[]' when the show lists none (looked
+  -- for again after a week). A comment can pin a moment of the episode: where, and the words said there,
+  -- copied from the transcript so they stay with the comment.
+  CREATE TABLE transcripts (
+    album_id TEXT PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE,
+    lines TEXT NOT NULL,
+    checked_at TEXT NOT NULL
+  );
+  ALTER TABLE comments ADD COLUMN moment_at REAL;
+  ALTER TABLE comments ADD COLUMN moment_text TEXT;
+  ALTER TABLE users ADD COLUMN show_transcripts INTEGER NOT NULL DEFAULT 1;
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {
