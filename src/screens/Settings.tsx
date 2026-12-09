@@ -9,6 +9,7 @@ import { confirm, notify } from '../lib/confirm';
 import { pushCopy, pushPermission, pushSupported, registerForPush } from '../lib/push';
 import { useMe, useSession } from '../lib/session';
 import { useApi } from '../lib/useApi';
+import { AboutLinks } from './AboutLinks';
 import { BlockedPeople } from './BlockedPeople';
 import { Avatar, Button, Card, Choice, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
 import { useAppearance, type AppearanceChoice } from '../ui/appearance';
@@ -163,6 +164,10 @@ export function SettingsScreen() {
             }}
           />
         </View>
+      </Section>
+
+      <Section title="About">
+        <AboutLinks />
       </Section>
     </Screen>
   );

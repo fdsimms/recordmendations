@@ -62,6 +62,10 @@ other, and every morning the next one arrives. It also works for a small group o
   comments to report or block. It's rebuilt on every sign-in, so deleting the account (which reviewers
   check) leaves nothing broken. It opens only that account and does nothing until both are set. Put the
   email and code in App Store Connect, under App Review Information, "Sign-in required".
+- **Privacy policy and support.** `public/privacy.html` and `public/support.html`, served at
+  recordmendations.com/privacy.html and /support.html (the URLs App Store Connect asks for), linked from
+  Settings and the sign-in screen. The contact address in them is hello@recordmendations.com. If what the
+  app keeps or who it sends data to changes, change the policy in the same PR.
 - **Printed invites.** "Print an invite" on a group's page makes a page to give someone: their name,
   a note, and a QR code that opens the invite, with the link and code written out.
 

@@ -9,6 +9,7 @@ import { Record } from '../ui/AlbumArt';
 import { Button, ErrorNote, Field, Loading, Screen, T } from '../ui/kit';
 import { space } from '../ui/theme';
 import { Wordmark } from '../ui/Wordmark';
+import { AboutLinks } from './AboutLinks';
 
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -111,6 +112,7 @@ export function SignInScreen() {
             </T>
           </View>
         )}
+        <AboutLinks />
       </Screen>
     </KeyboardAvoidingView>
   );
