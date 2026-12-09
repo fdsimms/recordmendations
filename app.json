@@ -61,6 +61,7 @@
     },
     "extra": {
       "eas": {
+        "projectId": "248347ea-1fc1-43b3-9898-ef96b999ae0f",
         "build": {
           "experimental": {
             "ios": {
