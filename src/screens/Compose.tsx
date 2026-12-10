@@ -12,7 +12,7 @@ import { linedUpIn } from './Send';
 import { messageOf, post } from '../lib/api';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
-import { AlbumTitle, albumFacts } from '../ui/Album';
+import { AlbumFacts, AlbumTitle } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
 import { ArtGlow } from '../ui/ArtGlow';
 import { Button, Choice, ErrorNote, Field, Loading, Screen, T } from '../ui/kit';
@@ -105,9 +105,7 @@ export function ComposeScreen() {
         <AlbumArt uri={a.artworkUrl} size={a.kind === 'video' ? 280 : 180} wide={a.kind === 'video'} record={a.kind === 'album'} />
         <View style={{ alignSelf: 'stretch', gap: space.md }}>
           <AlbumTitle album={a} big />
-          <T v="small" soft>
-            {albumFacts(a)}
-          </T>
+          <AlbumFacts album={a} />
         </View>
       </View>
       {groups.length > 1 ? (

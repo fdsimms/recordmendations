@@ -11,7 +11,7 @@ import { messageOf, patch, post } from '../lib/api';
 import { notify } from '../lib/confirm';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
-import { AlbumTitle, OpenButtons, SenderNote, albumFacts } from '../ui/Album';
+import { AlbumFacts, AlbumTitle, OpenButtons, SenderNote } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
 import { ArtGlow } from '../ui/ArtGlow';
 import { Icon } from '../ui/Icon';
@@ -208,9 +208,7 @@ function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => vo
         </View>
         <View style={{ gap: space.md }}>
           <AlbumTitle album={d.album} big />
-          <T v="small" soft>
-            {albumFacts(d.album)}
-          </T>
+          <AlbumFacts album={d.album} />
         </View>
         <Row gap={space.sm}>
           <Avatar name={d.from.name} size={24} />

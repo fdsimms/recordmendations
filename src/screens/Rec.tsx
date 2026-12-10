@@ -14,7 +14,7 @@ import { confirm, notify } from '../lib/confirm';
 import { openLink } from '../lib/open';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
-import { AlbumTitle, OpenButtons, SenderNote, albumFactLines, duration } from '../ui/Album';
+import { AlbumFacts, AlbumTitle, OpenButtons, SenderNote, duration } from '../ui/Album';
 import { MediaPlayer, hasInAppPlayer } from '../ui/MediaPlayer';
 import { MomentQuote, PinnedMoment } from '../ui/MomentQuote';
 import { AlbumArt } from '../ui/AlbumArt';
@@ -81,13 +81,7 @@ export function RecScreen() {
       </Row>
       <View style={{ gap: space.md }}>
         <AlbumTitle album={data.album} big />
-        <View style={{ gap: 2 }}>
-          {[...albumFactLines(data.album), ...(mine ? [dayLabel(mine.dayKey, todayKey)] : [])].map((fact) => (
-            <T key={fact} v="small" soft>
-              {fact}
-            </T>
-          ))}
-        </View>
+        <AlbumFacts album={data.album} extra={mine ? [dayLabel(mine.dayKey, todayKey)] : []} />
       </View>
       {isSender ? <SenderTools rec={data} onChanged={reload} /> : <SenderNote featured note={data.note} from={data.from.name} meaning={data.meaning} />}
       {!isSender ? <FavoriteTracks name={data.from.name} tracks={data.album.tracks} keys={data.favoriteTracks} lines={data.favoriteLines} /> : null}
