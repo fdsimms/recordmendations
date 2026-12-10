@@ -20,6 +20,21 @@ export function scoreOf(h: HistoryItem): number | null {
   return given.length ? given.reduce((a, b) => a + b, 0) / given.length : null;
 }
 
+/** Your own rating of a rec you were sent. A rec you sent has none: you don't rate your own pick. */
+export function yourRating(h: HistoryItem): number | null {
+  return h.direction === 'received' ? (h.ratings[0]?.rating ?? null) : null;
+}
+
+export type OthersRating = { kind: 'one'; name: string; rating: number } | { kind: 'average'; average: number; count: number };
+
+/** What the other people gave it: one person by name, or several as an average and how many gave one. */
+export function othersRating(h: HistoryItem): OthersRating | null {
+  const given = (h.direction === 'received' ? h.otherRatings : h.ratings).flatMap((r) => (r.rating ? [{ name: r.who.name, rating: r.rating }] : []));
+  if (given.length === 0) return null;
+  if (given.length === 1) return { kind: 'one', ...given[0] };
+  return { kind: 'average', average: given.reduce((n, r) => n + r.rating, 0) / given.length, count: given.length };
+}
+
 /** Whether you listened (received) or anyone it went to did (sent). A rating counts as having listened. */
 export function listenedTo(h: HistoryItem): boolean {
   return h.ratings.some((r) => r.listened || !!r.rating);

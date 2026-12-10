@@ -8,10 +8,10 @@ const WORDS = ['', 'Not for me', 'It was OK', 'Liked it', 'Really liked it', 'Lo
 export const ratingWord = (n: number | null) => (n ? WORDS[n] : 'Not rated');
 
 /** A rating shown, or chosen when given `onChange` (tapping the current rating clears it). */
-export function Stars({ value, onChange, size = 22 }: { value: number | null; onChange?: (n: number | null) => void; size?: number }) {
+export function Stars({ value, onChange, size = 22, color, who }: { value: number | null; onChange?: (n: number | null) => void; size?: number; color?: string; who?: string }) {
   const c = useColors();
   return (
-    <View style={{ flexDirection: 'row', gap: onChange ? space.sm : 2 }} accessibilityRole={onChange ? 'adjustable' : 'text'} accessibilityLabel={`Rating: ${ratingWord(value)}`}>
+    <View style={{ flexDirection: 'row', gap: onChange ? space.sm : 2 }} accessibilityRole={onChange ? 'adjustable' : 'text'} accessibilityLabel={`${who ? `${who} rated it` : 'Rating'}: ${ratingWord(value)}`}>
       {[1, 2, 3, 4, 5].map((n) =>
         onChange ? (
           <Pressable
@@ -27,7 +27,7 @@ export function Stars({ value, onChange, size = 22 }: { value: number | null; on
             <Star size={size} filled={!!value && n <= value} color={c.star} outline={c.inkFaint} />
           </Pressable>
         ) : (
-          <Star key={n} size={size} filled={!!value && n <= value} color={c.star} outline={c.border} />
+          <Star key={n} size={size} filled={!!value && n <= value} color={color ?? c.star} outline={c.border} />
         ),
       )}
     </View>

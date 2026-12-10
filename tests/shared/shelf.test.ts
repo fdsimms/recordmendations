@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeFilterCount, listenedTo, matchesFilters, NO_FILTERS, scoreOf, sortShelf } from '../../shared/shelf.ts';
+import { activeFilterCount, listenedTo, matchesFilters, NO_FILTERS, othersRating, scoreOf, sortShelf, yourRating } from '../../shared/shelf.ts';
 import type { AlbumKind, HistoryItem } from '../../shared/types.ts';
 
 const who = { id: 'u', name: 'Josh' } as HistoryItem['from'];
@@ -7,7 +7,7 @@ function item(id: string, title: string, o: { kind?: AlbumKind; artist?: string;
   return {
     recId: id, direction: 'received', dayKey: '2026-12-01', groupId: 'g', groupName: 'G',
     album: { id, kind: o.kind ?? 'album', title, artist: o.artist ?? 'Artist', artworkUrl: null, year: null },
-    from: who, to: null, commentCount: 0,
+    from: who, to: null, commentCount: 0, otherRatings: [],
     ratings: (o.ratings ?? []).map(([rating, listened]) => ({ who, rating, listened })),
   };
 }
@@ -66,5 +66,29 @@ describe('sortShelf', () => {
   it('sorts titles and artists without regard to case', () => {
     expect(ids('title')).toEqual(['b', 'd', 'a', 'c']);
     expect(ids('artist')).toEqual(['b', 'd', 'c', 'a']);
+  });
+});
+
+describe('yourRating and othersRating', () => {
+  const ben = { id: 'b', name: 'Ben' } as HistoryItem['from'];
+  const cy = { id: 'c', name: 'Cy' } as HistoryItem['from'];
+  const sent = (ratings: [typeof ben, number | null][]): HistoryItem => ({ ...item('s', 'S'), direction: 'sent', ratings: ratings.map(([w, rating]) => ({ who: w, rating, listened: true })) });
+
+  it('gives you your rating on one you were sent, and none on your own pick', () => {
+    expect(yourRating(item('a', 'A', { ratings: [[4, true]] }))).toBe(4);
+    expect(yourRating(item('a', 'A', { ratings: [[null, true]] }))).toBeNull();
+    expect(yourRating(sent([[ben, 5]]))).toBeNull();
+  });
+
+  it('names one other rater, averages several, and ignores unrated ones', () => {
+    expect(othersRating(sent([[ben, 5], [cy, null]]))).toEqual({ kind: 'one', name: 'Ben', rating: 5 });
+    expect(othersRating(sent([[ben, 5], [cy, 4]]))).toEqual({ kind: 'average', average: 4.5, count: 2 });
+    expect(othersRating(sent([[ben, null]]))).toBeNull();
+  });
+
+  it('reads the others of a received rec from otherRatings, never from your own rating', () => {
+    const got = { ...item('r', 'R', { ratings: [[3, true]] }), otherRatings: [{ who: ben, rating: 5 }] };
+    expect(othersRating(got)).toEqual({ kind: 'one', name: 'Ben', rating: 5 });
+    expect(othersRating(item('r', 'R', { ratings: [[3, true]] }))).toBeNull();
   });
 });

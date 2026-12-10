@@ -60,6 +60,23 @@ describe('album club', () => {
     expect((await t.call('GET', `/recs/${ben1.id}`, ben.session)).body.club).toBe(true);
   });
 
+  it('shows others\' ratings on the shelf only once you have rated the pick yourself', async () => {
+    const { t, ana, cy, ben1 } = await club();
+    t.clock.set('2026-12-01T13:00:00Z');
+    const rate = async (who: { session: string }, rating: number) => {
+      const d = (await todayFor(t, who)).today;
+      await t.call('PATCH', `/deliveries/${d.id}`, who.session, { rating, submit: true });
+    };
+    const others = async (who: { session: string }) =>
+      (await t.call('GET', '/history', who.session)).body.find((h: { recId: string }) => h.recId === ben1.id).otherRatings.map((o: { who: { name: string }; rating: number }) => `${o.who.name} ${o.rating}`);
+    await rate(ana, 4);
+    await todayFor(t, cy);
+    expect(await others(cy)).toEqual([]);
+    await rate(cy, 5);
+    expect(await others(cy)).toEqual(['Ana 4']);
+    expect(await others(ana)).toEqual(['Cy 5']);
+  });
+
   it('keeps queued picks a surprise until their turn', async () => {
     const { t, ana, cy1 } = await club();
     t.clock.set('2026-12-01T13:00:00Z');

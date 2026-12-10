@@ -300,6 +300,11 @@ export interface HistoryItem {
   to: Person | null;
   /** For received: their own rating. For sent: the ratings it got. */
   ratings: { who: Person; rating: number | null; listened: boolean }[];
+  /**
+   * For received: what the others it went to gave it (reviewsHiddenFrom decides when you may see
+   * them). Always empty for sent, whose `ratings` are already everyone else's.
+   */
+  otherRatings: { who: Person; rating: number }[];
   commentCount: number;
 }
 
