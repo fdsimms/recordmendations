@@ -439,6 +439,10 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
     if (opts.personId && d.sender_id !== opts.personId) continue;
     if (blocked.has(d.sender_id)) continue;
     const a = albumFromRow(db.prepare('SELECT * FROM albums WHERE id = ?').get(d.album_id) as unknown as AlbumRow);
+    // What everyone else it went to gave it, held back by the same rule as the album's own page.
+    const others = reviewsHiddenFrom(db, { id: d.rec_id, sender_id: d.sender_id, group_id: d.group_id }, userId)
+      ? []
+      : (db.prepare('SELECT user_id, rating FROM deliveries WHERE rec_id = ? AND user_id != ? AND rating IS NOT NULL ORDER BY day_key, delivered_at').all(d.rec_id, userId) as { user_id: string; rating: number }[]).filter((o) => !blocked.has(o.user_id));
     items.push({
       recId: d.rec_id,
       direction: 'received',
@@ -449,6 +453,7 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
       from: person(db, d.sender_id),
       to: d.to_user_id ? person(db, d.to_user_id) : null,
       ratings: [{ who: person(db, userId), rating: usesRatings(db, d.group_id) ? d.rating : null, listened: !!d.listened_at }],
+      otherRatings: usesRatings(db, d.group_id) ? others.map((o) => ({ who: person(db, o.user_id), rating: o.rating })) : [],
       commentCount: commentCount(d.rec_id),
     });
   }
@@ -474,6 +479,7 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
       from: person(db, userId),
       to: r.to_user_id ? person(db, r.to_user_id) : null,
       ratings: visibleDs.map((d) => ({ who: person(db, d.user_id), rating: usesRatings(db, r.group_id) ? d.rating : null, listened: !!d.listened_at })),
+      otherRatings: [],
       commentCount: commentCount(r.id),
     });
   }

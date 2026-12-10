@@ -8,10 +8,10 @@ import { useMe } from '../lib/session';
 import { useApi } from '../lib/useApi';
 import { AlbumArt } from '../ui/AlbumArt';
 import { Choice, ErrorNote, Loading, Screen, T } from '../ui/kit';
-import { Stars } from '../ui/Stars';
-import { font, space, useColors, WIDE, WIDE_FROM } from '../ui/theme';
+import { font, space, WIDE, WIDE_FROM } from '../ui/theme';
 import { SORT_LABEL, ShelfFilterPanel } from './ShelfFilters';
 import { ShelfStats } from './ShelfStats';
+import { PickBadge, pickLabel, TileRatings } from './ShelfTileInfo';
 
 type Filter = 'all' | 'received' | 'sent';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -19,7 +19,6 @@ const monthOf = (key: string | null) => (key ? `${MONTHS[Number(key.slice(5, 7))
 
 export function ShelfScreen() {
   const me = useMe();
-  const c = useColors();
   const { data, error, loading, reload } = useApi<HistoryItem[]>('/history');
   const [filter, setFilter] = useState<Filter>('all');
   const [person, setPerson] = useState<string | null>(null);
@@ -92,31 +91,25 @@ export function ShelfScreen() {
           <T v="label">{month}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
             {items.map((h) => {
-              const rating = h.direction === 'received' ? h.ratings[0]?.rating : null;
-              const sub = h.direction === 'received' ? `From ${h.from.name}` : `To ${h.to?.name ?? 'everyone'}`;
               return (
                 <Pressable
                   key={`${h.direction}-${h.recId}`}
                   onPress={() => router.push(`/rec/${h.recId}`)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${h.album.title} by ${h.album.artist}, ${sub}`}
+                  accessibilityLabel={`${h.album.title} by ${h.album.artist}, ${pickLabel(h)}`}
                   style={({ pressed }) => ({ width: tile, gap: 4, opacity: pressed ? 0.7 : 1 })}
                 >
-                  <AlbumArt uri={h.album.artworkUrl} size={tile} radius={8} />
+                  <View>
+                    <AlbumArt uri={h.album.artworkUrl} size={tile} radius={8} />
+                    <PickBadge h={h} />
+                  </View>
                   <T v="small" numberOfLines={1} style={{ fontFamily: font.semi }}>
                     {h.album.title}
                   </T>
                   <T v="small" soft numberOfLines={1}>
                     {h.album.kind === 'album' ? h.album.artist : `${KIND_LABEL[h.album.kind]} · ${h.album.artist}`}
                   </T>
-                  <T v="small" numberOfLines={1} color={h.direction === 'sent' ? c.accent : c.inkSoft}>
-                    {sub}
-                  </T>
-                  {h.direction === 'received' ? (
-                    rating ? <Stars value={rating} size={12} /> : null
-                  ) : (
-                    <SentRatings h={h} />
-                  )}
+                  <TileRatings h={h} />
                 </Pressable>
               );
             })}
@@ -128,15 +121,3 @@ export function ShelfScreen() {
 }
 
 const KIND_LABEL: Record<AlbumKind, string> = { album: 'Album', episode: 'Episode', video: 'Video', mix: 'Mix' };
-
-function SentRatings({ h }: { h: HistoryItem }) {
-  const rated = h.ratings.filter((r) => r.rating);
-  if (rated.length === 0) return null;
-  if (rated.length === 1) return <Stars value={rated[0].rating} size={12} />;
-  const avg = rated.reduce((n, r) => n + (r.rating ?? 0), 0) / rated.length;
-  return (
-    <T v="small" soft>
-      ★ {avg.toFixed(1)} from {rated.length}
-    </T>
-  );
-}
