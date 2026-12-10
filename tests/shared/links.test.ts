@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type AlbumLinks, artworkAt, defaultPodcastService, episodeLinkFor, extractUrl, linkFor, matchScore, openUrlFor, normalizeTitle, parseMusicLink, webItemAction, webItemKey } from '../../shared/links.ts';
+import { type AlbumLinks, artworkAt, lyricsSearchUrl, defaultPodcastService, episodeLinkFor, extractUrl, linkFor, matchScore, openUrlFor, normalizeTitle, parseMusicLink, webItemAction, webItemKey } from '../../shared/links.ts';
 
 describe('parseMusicLink', () => {
   it('reads Spotify album and track links, with or without a locale or tracking', () => {
@@ -147,5 +147,12 @@ describe('openUrlFor', () => {
 
   it('opens a video or mix on the page it lives on, the same for everyone', () => {
     expect(openUrlFor({ kind: 'video', title: 'Tiny Desk', artist: 'NPR', links }, me)).toBe('https://youtu.be/x');
+  });
+});
+
+describe('lyricsSearchUrl', () => {
+  it('searches Genius for the artist and the track', () => {
+    expect(lyricsSearchUrl('Joni Mitchell', 'A Case of You')).toBe('https://genius.com/search?q=Joni%20Mitchell%20A%20Case%20of%20You');
+    expect(lyricsSearchUrl('  Björk ', 'Hyperballad  ')).toBe('https://genius.com/search?q=Bj%C3%B6rk%20Hyperballad');
   });
 });

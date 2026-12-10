@@ -1,6 +1,6 @@
 /** Every change. Each checks that the person may make it: the app hides buttons, the server decides. */
 import { randomInt } from 'node:crypto';
-import { COMMENT_MAX, GROUP_MEMBERS_MAX, GROUP_MODES, GROUP_NAME_MAX, groupTakes, kindNoun, NAME_MAX, NOTE_MAX, QUEUE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, SHARE_KINDS, trackKey, type AlbumKind, type GroupMode, type GroupShares, type ShareKind } from '../../shared/types.ts';
+import { COMMENT_MAX, FAVORITE_LINE_MAX, GROUP_MEMBERS_MAX, GROUP_MODES, GROUP_NAME_MAX, groupTakes, kindNoun, NAME_MAX, NOTE_MAX, QUEUE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, SHARE_KINDS, trackKey, type AlbumKind, type GroupMode, type GroupShares, type ShareKind } from '../../shared/types.ts';
 import { CADENCES, isValidTimeZone, shortDate, type Cadence } from '../../shared/day.ts';
 import { PODCAST_SERVICES, SERVICES, type PodcastService } from '../../shared/links.ts';
 import type { UserRow } from './auth.ts';
@@ -18,6 +18,23 @@ const text = (v: unknown, max: number, what: string) => {
   const s = String(v ?? '').trim();
   if (s.length > max) throw new HttpError(400, `${what} can be up to ${max} characters.`);
   return s;
+};
+
+/**
+ * The line a sender loves from each favorite track, as `trackKey` to words. A line for a track that
+ * isn't one of the favorites is refused, not dropped, so what the screen showed is what is kept.
+ */
+const trackLines = (v: unknown, favorites: string[]): Record<string, string> => {
+  if (v === undefined || v === null) return {};
+  if (typeof v !== 'object' || Array.isArray(v) || Object.keys(v).length > 200) throw new HttpError(400, "Those lines couldn't be saved.");
+  const out: Record<string, string> = {};
+  for (const [key, raw] of Object.entries(v as Record<string, unknown>)) {
+    const line = text(raw, FAVORITE_LINE_MAX, 'A favorite line');
+    if (!line) continue;
+    if (!favorites.includes(key)) throw new HttpError(400, 'Pick a track as a favorite before adding a line from it.');
+    out[key] = line;
+  }
+  return out;
 };
 
 /** A list of favorite tracks (`disc-number`), checked for shape; one a pick makes is also checked against its album's own tracks. */
@@ -269,7 +286,7 @@ export function linedUp(db: DB, userId: string, groupId: string): number {
   ).n;
 }
 
-export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId?: unknown; toUserId?: unknown; note?: unknown; meaning?: unknown; favoriteTracks?: unknown }, now: Date): string {
+export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId?: unknown; toUserId?: unknown; note?: unknown; meaning?: unknown; favoriteTracks?: unknown; favoriteLines?: unknown }, now: Date): string {
   const groupId = String(body.groupId ?? '');
   requireMember(db, groupId, user.id);
   const albumId = String(body.albumId ?? '');
@@ -297,6 +314,7 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
   const note = text(body.note, REC_NOTE_MAX, 'A note');
   const meaning = text(body.meaning, REC_MEANING_MAX, 'What it means to you');
   const favorites = trackKeys(body.favoriteTracks ?? [], getAlbum(db, albumId).tracks.map(trackKey));
+  const lines = trackLines(body.favoriteLines, favorites);
   if (club) {
     const had = db
       .prepare('SELECT c.day_key FROM club_days c JOIN recs r ON r.id = c.rec_id WHERE c.group_id = ? AND r.album_id = ? ORDER BY c.day_key LIMIT 1')
@@ -324,7 +342,7 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
   }
   const { max } = db.prepare('SELECT MAX(position) AS max FROM recs WHERE group_id = ? AND sender_id = ?').get(groupId, user.id) as { max: number | null };
   const id = newId();
-  db.prepare('INSERT INTO recs (id, group_id, sender_id, to_user_id, album_id, note, meaning, favorite_tracks, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+  db.prepare('INSERT INTO recs (id, group_id, sender_id, to_user_id, album_id, note, meaning, favorite_tracks, favorite_lines, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
     id,
     groupId,
     user.id,
@@ -333,6 +351,7 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
     note,
     meaning,
     JSON.stringify(favorites),
+    JSON.stringify(lines),
     (max ?? 0) + 1,
     iso(now),
   );
@@ -346,13 +365,17 @@ function ownRec(db: DB, user: UserRow, recId: string) {
 }
 
 /** Changes the note, what it means or the favorite tracks (any time: they're the sender's words) or who it's for (only before it reached anyone). */
-export function editRec(db: DB, user: UserRow, recId: string, body: { note?: unknown; meaning?: unknown; favoriteTracks?: unknown; toUserId?: unknown }) {
+export function editRec(db: DB, user: UserRow, recId: string, body: { note?: unknown; meaning?: unknown; favoriteTracks?: unknown; favoriteLines?: unknown; toUserId?: unknown }) {
   const rec = ownRec(db, user, recId);
   if ('note' in body) db.prepare('UPDATE recs SET note = ? WHERE id = ?').run(text(body.note, REC_NOTE_MAX, 'A note'), recId);
   if ('meaning' in body) db.prepare('UPDATE recs SET meaning = ? WHERE id = ?').run(text(body.meaning, REC_MEANING_MAX, 'What it means to you'), recId);
-  if ('favoriteTracks' in body) {
+  if ('favoriteTracks' in body || 'favoriteLines' in body) {
     const tracks = getAlbum(db, rec.album_id).tracks.map(trackKey);
-    db.prepare('UPDATE recs SET favorite_tracks = ? WHERE id = ?').run(JSON.stringify(trackKeys(body.favoriteTracks, tracks)), recId);
+    const favorites = 'favoriteTracks' in body ? trackKeys(body.favoriteTracks, tracks) : (JSON.parse(rec.favorite_tracks) as string[]);
+    // Lines not sent along with a change of favorites stay for the tracks that are still favorites.
+    const kept = Object.fromEntries(Object.entries(JSON.parse(rec.favorite_lines) as Record<string, string>).filter(([k]) => favorites.includes(k)));
+    const lines = 'favoriteLines' in body ? trackLines(body.favoriteLines, favorites) : kept;
+    db.prepare('UPDATE recs SET favorite_tracks = ?, favorite_lines = ? WHERE id = ?').run(JSON.stringify(favorites), JSON.stringify(lines), recId);
   }
   if ('toUserId' in body) {
     const to = body.toUserId ? String(body.toUserId) : null;

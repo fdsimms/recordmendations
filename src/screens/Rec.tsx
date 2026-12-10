@@ -7,9 +7,11 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { albumDayKey, dayLabel } from '../../shared/day';
+import { lyricsSearchUrl } from '../../shared/links';
 import { COMMENT_MAX, kindNoun, NOTE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, trackKey, type Delivery, type RecDetail, type Review, type Track } from '../../shared/types';
 import { del, messageOf, patch, post } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
+import { openLink } from '../lib/open';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
 import { AlbumTitle, OpenButtons, SenderNote, albumFactLines, duration } from '../ui/Album';
@@ -88,7 +90,7 @@ export function RecScreen() {
         </View>
       </View>
       {isSender ? <SenderTools rec={data} onChanged={reload} /> : <SenderNote featured note={data.note} from={data.from.name} meaning={data.meaning} />}
-      {!isSender ? <FavoriteTracks name={data.from.name} tracks={data.album.tracks} keys={data.favoriteTracks} /> : null}
+      {!isSender ? <FavoriteTracks name={data.from.name} tracks={data.album.tracks} keys={data.favoriteTracks} lines={data.favoriteLines} /> : null}
       <MediaPlayer recId={data.id} album={data.album} me={me} pin={{ onPin: setPin, pinnedAt: pin }} />
       <OpenButtons album={data.album} me={me} hasPlayer={hasInAppPlayer(data.album, me)} />
     </>
@@ -118,7 +120,7 @@ export function RecScreen() {
           </Card>
         </Section>
       ) : null}
-      {data.album.tracks.length > 0 ? <Tracklist tracks={data.album.tracks} mine={mine} reviews={others} pickedBy={{ name: data.from.name, keys: data.favoriteTracks, own: isSender }} onChange={setMine} /> : null}
+      {data.album.tracks.length > 0 ? <Tracklist artist={data.album.artist} tracks={data.album.tracks} mine={mine} reviews={others} pickedBy={{ name: data.from.name, keys: data.favoriteTracks, lines: data.favoriteLines, own: isSender }} onChange={setMine} /> : null}
     </>
   );
   const rest = (
@@ -267,7 +269,7 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
 }
 
 /** `pickedBy` is the sender's own favorites: a line under the title for the people they sent it to, a heart for the sender. */
-function Tracklist({ tracks, mine, reviews, pickedBy, onChange }: { tracks: Track[]; mine: Delivery | null; reviews: Review[]; pickedBy: { name: string; keys: string[]; own: boolean }; onChange: (d: Delivery) => void }) {
+function Tracklist({ artist, tracks, mine, reviews, pickedBy, onChange }: { artist: string; tracks: Track[]; mine: Delivery | null; reviews: Review[]; pickedBy: { name: string; keys: string[]; lines: Record<string, string>; own: boolean }; onChange: (d: Delivery) => void }) {
   const c = useColors();
   const discs = new Set(tracks.map((t) => t.disc)).size > 1;
   const favs = new Set(mine?.mine.favoriteTracks ?? []);
@@ -300,6 +302,11 @@ function Tracklist({ tracks, mine, reviews, pickedBy, onChange }: { tracks: Trac
                 {pickedBy.own ? <View style={{ width: 16 }}>{senderLoves ? <Icon name="heart" size={16} color={c.pink} fill={c.pink} /> : null}</View> : null}
                 <View style={{ flex: 1 }}>
                   <T numberOfLines={2}>{t.title}</T>
+                  {pickedBy.own && pickedBy.lines[key] ? (
+                    <T v="small" soft>
+                      "{pickedBy.lines[key]}"
+                    </T>
+                  ) : null}
                   {senderLoves && !pickedBy.own ? (
                     <T v="small" color={c.pink}>
                       ♥ {pickedBy.name}'s favorite
@@ -311,6 +318,9 @@ function Tracklist({ tracks, mine, reviews, pickedBy, onChange }: { tracks: Trac
                     </T>
                   ) : null}
                 </View>
+                <Pressable onPress={() => void openLink(lyricsSearchUrl(artist, t.title))} hitSlop={10} accessibilityRole="link" accessibilityLabel={`Lyrics for ${t.title}`}>
+                  <Icon name="note" size={18} color={c.inkFaint} />
+                </Pressable>
                 <T v="small" soft>
                   {duration(t.ms)}
                 </T>
@@ -366,6 +376,7 @@ function SenderTools({ rec, onChanged }: { rec: RecDetail; onChanged: () => void
   const [note, setNote] = useState(rec.note);
   const [meaning, setMeaning] = useState(rec.meaning);
   const [favorites, setFavorites] = useState(rec.favoriteTracks);
+  const [lines, setLines] = useState(rec.favoriteLines);
   const [busy, setBusy] = useState(false);
   const delivered = rec.reviews.length > 0;
   const stillGoing = !rec.withdrawn && rec.waitingFor.length > 0;
@@ -378,7 +389,7 @@ function SenderTools({ rec, onChanged }: { rec: RecDetail; onChanged: () => void
         {rec.album.tracks.length > 0 ? (
           <View style={{ gap: space.md }}>
             <T v="label">My favorite tracks</T>
-            <TrackPicker tracks={rec.album.tracks} value={favorites} onChange={setFavorites} />
+            <TrackPicker tracks={rec.album.tracks} value={favorites} onChange={setFavorites} lines={lines} onLinesChange={setLines} />
           </View>
         ) : null}
         <Row>
@@ -389,7 +400,7 @@ function SenderTools({ rec, onChanged }: { rec: RecDetail; onChanged: () => void
             onPress={async () => {
               setBusy(true);
               try {
-                await patch(`/recs/${rec.id}`, { note, meaning, favoriteTracks: favorites });
+                await patch(`/recs/${rec.id}`, { note, meaning, favoriteTracks: favorites, favoriteLines: lines });
                 setEditing(false);
                 onChanged();
               } catch (e) {

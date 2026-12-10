@@ -273,6 +273,7 @@ interface RecRow {
   note: string;
   meaning: string;
   favorite_tracks: string;
+  favorite_lines: string;
   position: number;
   withdrawn_at: string | null;
   created_at: string;
@@ -380,6 +381,7 @@ export function recDetail(db: DB, recId: string, viewer: string): RecDetail {
     note: rec.note,
     meaning: rec.meaning,
     favoriteTracks: JSON.parse(rec.favorite_tracks) as string[],
+    favoriteLines: JSON.parse(rec.favorite_lines) as Record<string, string>,
     album: getAlbum(db, rec.album_id),
     createdAt: rec.created_at,
     withdrawn: !!rec.withdrawn_at,

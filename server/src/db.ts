@@ -247,6 +247,10 @@ export const MIGRATIONS = [
   ALTER TABLE comments ADD COLUMN moment_text TEXT;
   ALTER TABLE users ADD COLUMN show_transcripts INTEGER NOT NULL DEFAULT 1;
   `,
+  `
+  -- A line the sender loves from each of their favorite tracks: a JSON object of trackKey to the line they typed.
+  ALTER TABLE recs ADD COLUMN favorite_lines TEXT NOT NULL DEFAULT '{}';
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {

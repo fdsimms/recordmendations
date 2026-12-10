@@ -30,6 +30,7 @@ export function ComposeScreen() {
   const [note, setNote] = useState('');
   const [meaning, setMeaning] = useState('');
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [lines, setLines] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Only the groups that take this kind of pick (an albums-only group can't get an episode).
@@ -76,7 +77,7 @@ export function ComposeScreen() {
     setBusy(true);
     setError(null);
     try {
-      const r = await post<{ id: string; deliveredNow: boolean }>('/recs', { groupId: group.id, albumId: a.id, toUserId: to, note, meaning, favoriteTracks: favorites });
+      const r = await post<{ id: string; deliveredNow: boolean }>('/recs', { groupId: group.id, albumId: a.id, toUserId: to, note, meaning, favoriteTracks: favorites, favoriteLines: lines });
       invalidate();
       const who = to ? others.find((o) => o.id === to)?.name : 'everyone';
       const noun = kindNoun(a.kind);
@@ -149,7 +150,7 @@ export function ComposeScreen() {
           <T v="small" soft>
             Check the ones you love most.
           </T>
-          <TrackPicker tracks={a.tracks} value={favorites} onChange={setFavorites} />
+          <TrackPicker tracks={a.tracks} value={favorites} onChange={setFavorites} lines={lines} onLinesChange={setLines} />
         </View>
       ) : null}
       {full ? (
