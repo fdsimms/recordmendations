@@ -19,8 +19,8 @@ export function lengthLabel(ms: number | null): string | null {
 /** "3:42" for a track's length, or nothing when it isn't known. */
 export const duration = (ms: number | null) => (ms ? `${Math.floor(ms / 60000)}:${String(Math.round((ms % 60000) / 1000)).padStart(2, '0')}` : '');
 
-/** The small facts about an album, one per line (an album page gives each its own line; a phone wraps a joined one mid-phrase). */
-export function albumFactLines(a: Pick<Album, 'kind' | 'year' | 'genre' | 'trackCount' | 'tracks' | 'released' | 'durationMs'>): string[] {
+/** The small facts about an album, one string each (`AlbumFacts` shows them as chips). */
+function albumFactLines(a: Pick<Album, 'kind' | 'year' | 'genre' | 'trackCount' | 'tracks' | 'released' | 'durationMs'>): string[] {
   if (a.kind === 'episode') return ['Podcast episode', a.released ? shortDate(a.released) : null, lengthLabel(a.durationMs)].filter((x): x is string => !!x);
   if (a.kind === 'video') return ['Video'];
   if (a.kind === 'mix') return ['Mix'];
@@ -28,7 +28,29 @@ export function albumFactLines(a: Pick<Album, 'kind' | 'year' | 'genre' | 'track
   return [a.year ? String(a.year) : null, a.genre, a.trackCount ? `${a.trackCount} songs` : null, lengthLabel(minutes)].filter((x): x is string => !!x);
 }
 
-export const albumFacts = (a: Parameters<typeof albumFactLines>[0]): string => albumFactLines(a).join(' · ');
+/**
+ * The small facts as a row of chips under the title. Each fact is its own chip, so a narrow phone
+ * wraps between facts and never inside one. Pass `extra` for a fact that isn't about the album itself.
+ */
+export function AlbumFacts({ album, extra = [] }: { album: Parameters<typeof albumFactLines>[0]; extra?: string[] }) {
+  const c = useColors();
+  const facts = [...albumFactLines(album), ...extra];
+  if (facts.length === 0) return null;
+  return (
+    <Row gap={space.sm} wrap>
+      {facts.map((fact) => (
+        <View
+          key={fact}
+          style={{ borderRadius: radius.pill, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceOverArt, paddingHorizontal: space.md, paddingVertical: space.xs }}
+        >
+          <T v="small" soft>
+            {fact}
+          </T>
+        </View>
+      ))}
+    </Row>
+  );
+}
 
 export function AlbumTitle({ album, big }: { album: Pick<Album, 'title' | 'artist'>; big?: boolean }) {
   return (
