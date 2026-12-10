@@ -6,7 +6,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { groupTakes, kindNoun, QUEUE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, type Album, type Group, type QueuedRec } from '../../shared/types';
+import { groupTakes, kindNoun, QUEUE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, type Album, type Group, type QueuedRec, type TodayView } from '../../shared/types';
+import { upcomingDayLabel } from '../../shared/day';
 import { linedUpIn } from './Send';
 import { messageOf, post } from '../lib/api';
 import { useMe } from '../lib/session';
@@ -23,6 +24,7 @@ export function ComposeScreen() {
   const me = useMe();
   const { albumId, groupId: preferred } = useLocalSearchParams<{ albumId: string; groupId?: string }>();
   const { data: allGroups } = useApi<Group[]>('/groups');
+  const { data: today } = useApi<TodayView>('/today');
   const { data: queue } = useApi<QueuedRec[]>('/queue');
   const { data: a, error: albumError } = useApi<Album>(`/albums/${albumId}`);
   const [groupId, setGroupId] = useState<string | null>(null);
@@ -44,6 +46,10 @@ export function ComposeScreen() {
   const group = groups?.find((g) => g.id === groupId) ?? null;
   const others = group?.members.filter((m) => m.id !== me.id) ?? [];
   const club = group?.mode === 'club';
+  const clubToday = today?.groups.find((g) => g.group.id === group?.id);
+  // What happens to a club pick depends on the day, so say which: the same state `deliverDue` goes by.
+  const nextLabel = clubToday && today ? upcomingDayLabel(clubToday.nextDropDay, today.dayKey) : '';
+  const clubHint = !group || !clubToday || !today ? null : clubToday.group.paused ? `${group.name} is paused. It goes out when it's resumed.` : clubToday.openToday ? `It goes to everyone in ${group.name} today.` : clubToday.waiting.length > 0 ? `Other picks are lined up first. It goes to everyone in ${group.name} after them.` : `It goes to everyone in ${group.name} ${nextLabel === 'tomorrow' ? nextLabel : `on ${nextLabel}`}.`;
   // Two lined up at most (QUEUE_MAX): said here, before they've written a note for nothing.
   const full = !!group && !!queue && linedUpIn(queue, group.id) >= QUEUE_MAX;
   // In a pair there's one person to send to; in a bigger group, everyone by default.
@@ -110,10 +116,7 @@ export function ComposeScreen() {
         </View>
       ) : null}
       {club ? (
-        <View style={{ gap: space.sm }}>
-          <T soft>Everyone in {group?.name} gets this {kindNoun(a.kind)} on the same day.</T>
-          <T soft>It goes out today if nobody else has a pick waiting. If they do, it goes out on your next turn.</T>
-        </View>
+        clubHint ? <T soft>{clubHint}</T> : null
       ) : others.length > 1 ? (
         <View style={{ gap: space.lg }}>
           <T v="label">For</T>
