@@ -37,7 +37,7 @@ export function SenderChip({ rec, meId }: { rec: Pick<RecDetail, 'from' | 'to' |
 }
 
 /** The tracks the sender checked off, so you see them before pressing play. */
-export function FavoriteTracks({ name, tracks, keys }: { name: string; tracks: Track[]; keys: string[] }) {
+export function FavoriteTracks({ name, tracks, keys, lines }: { name: string; tracks: Track[]; keys: string[]; lines: Record<string, string> }) {
   const c = useColors();
   const picked = tracks.filter((t) => keys.includes(trackKey(t)));
   if (picked.length === 0) return null;
@@ -47,7 +47,14 @@ export function FavoriteTracks({ name, tracks, keys }: { name: string; tracks: T
       {picked.map((t) => (
         <Row key={trackKey(t)} style={{ paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: c.border }}>
           <T color={c.accent}>♥</T>
-          <T style={{ flex: 1 }}>{t.title}</T>
+          <View style={{ flex: 1 }}>
+            <T>{t.title}</T>
+            {lines[trackKey(t)] ? (
+              <T v="small" soft>
+                "{lines[trackKey(t)]}"
+              </T>
+            ) : null}
+          </View>
           <T v="small" soft>
             {duration(t.ms)}
           </T>

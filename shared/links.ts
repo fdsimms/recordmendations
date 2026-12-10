@@ -321,3 +321,11 @@ export function openUrlFor(
   if ((album.kind === 'video' || album.kind === 'mix') && album.links.other) return album.links.other;
   return album.kind === 'episode' ? episodeLinkFor(me.podcastService, album).url : linkFor(me.service, album).url;
 }
+
+/**
+ * Where to read a track's lyrics: a Genius search for it. The app never shows lyrics itself, since
+ * no source of them is both free and licensed; the person reads them on the site that has them.
+ */
+export function lyricsSearchUrl(artist: string, title: string): string {
+  return `https://genius.com/search?q=${encodeURIComponent(`${artist} ${title}`.replace(/\s+/g, ' ').trim())}`;
+}

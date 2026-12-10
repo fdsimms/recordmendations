@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { feedTranscripts, joinCues, lineAt, momentText, parseTranscript } from '../shared/transcript.ts';
+import { feedTranscripts, joinCues, lineAt, momentText, parseTranscript } from '../../shared/transcript.ts';
 
 const VTT = `WEBVTT
 

@@ -263,6 +263,8 @@ export interface RecDetail {
   meaning: string;
   /** The sender's favorite tracks (`trackKey`s). */
   favoriteTracks: string[];
+  /** A line the sender loves from some of those tracks, by `trackKey`. */
+  favoriteLines: Record<string, string>;
   album: Album;
   createdAt: string;
   withdrawn: boolean;
@@ -309,6 +311,8 @@ export const NOTE_MAX = 1000;
 export const REC_NOTE_MAX = 280;
 export const REC_MEANING_MAX = 500;
 export const COMMENT_MAX = 1000;
+/** The longest line a sender can attach to one of their favorite tracks. */
+export const FAVORITE_LINE_MAX = 200;
 export const NAME_MAX = 40;
 export const GROUP_NAME_MAX = 40;
 export const GROUP_MEMBERS_MAX = 12;
