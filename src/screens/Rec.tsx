@@ -187,6 +187,7 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
   const c = useColors();
   const [note, setNote] = useState(d.mine.note);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const save = async (changes: Record<string, unknown>, submit = false) => {
@@ -195,6 +196,7 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
       const saved = await patch<Delivery>(`/deliveries/${d.id}`, submit ? { ...changes, submit: true } : changes);
       onChange(saved);
       invalidate();
+      if (submit) setEditing(false);
       if (submit && onOpened) onOpened();
     } catch (e) {
       notify(submit ? "Couldn't submit your take" : "Couldn't save that", messageOf(e));
@@ -220,6 +222,8 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
   const typedSince = note.trim() !== d.mine.note;
   const hasContent = d.mine.rating !== null || note.trim() !== '';
   const waiting = d.unsent || typedSince;
+  // Once submitted, the note reads as text. The pencil turns it back into an input.
+  const settled = submitted && !editing && d.mine.note.trim() !== '';
   const submit = () => {
     if (timer.current) clearTimeout(timer.current);
     void save(typedSince ? { note } : {}, true);
@@ -227,7 +231,10 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
 
   return (
     <Card style={{ gap: space.lg }}>
-      <T v="label">Your take</T>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T v="label">Your take</T>
+        {settled ? <IconButton icon="edit" label="Edit your take" size={18} color={c.inkSoft} onPress={() => setEditing(true)} /> : null}
+      </Row>
       {ratings ? (
         <View style={{ gap: space.md }}>
           <Stars
@@ -243,7 +250,11 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
           </T>
         </View>
       ) : null}
-      <Field value={note} onChangeText={onNote} placeholder="What did you think?" multiline maxLength={NOTE_MAX} hint={note.length > NOTE_MAX - 100 ? `${note.length}/${NOTE_MAX}` : undefined} />
+      {settled ? (
+        <T selectable>{d.mine.note}</T>
+      ) : (
+        <Field value={note} onChangeText={onNote} placeholder="What did you think?" multiline maxLength={NOTE_MAX} autoFocus={editing} hint={note.length > NOTE_MAX - 100 ? `${note.length}/${NOTE_MAX}` : undefined} />
+      )}
       <Pressable
         onPress={() => {
           tap();
