@@ -169,7 +169,7 @@ function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => vo
   const c = useColors();
   const [saving, setSaving] = useState(false);
   const rate = async (rating: number | null) => {
-    onChange({ ...d, mine: { ...d.mine, rating } });
+    onChange({ ...d, mine: { ...d.mine, rating }, unsent: true });
     setSaving(true);
     try {
       onChange(await patch<Delivery>(`/deliveries/${d.id}`, { rating }));
@@ -177,6 +177,18 @@ function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => vo
     } catch (e) {
       onChange(d);
       notify("Couldn't save your rating", messageOf(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+  // The stars save to a draft. The group sees the rating once it's submitted.
+  const submit = async () => {
+    setSaving(true);
+    try {
+      onChange(await patch<Delivery>(`/deliveries/${d.id}`, { submit: true }));
+      invalidate();
+    } catch (e) {
+      notify("Couldn't submit your rating", messageOf(e));
     } finally {
       setSaving(false);
     }
@@ -223,6 +235,7 @@ function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => vo
           </Pressable>
         )}
       </Row>
+      {d.unsent && (d.mine.rating !== null || d.mine.note) ? <Button label="Submit your take" onPress={() => void submit()} busy={saving} /> : null}
       <Button
         label={
           d.mine.note

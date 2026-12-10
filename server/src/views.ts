@@ -100,6 +100,7 @@ interface DeliveryRow {
   review: string;
   favorite_tracks: string;
   reviewed_at: string | null;
+  draft: string | null;
   comments_read_at: string | null;
 }
 
@@ -122,6 +123,30 @@ function reviewFrom(db: DB, d: DeliveryRow): Review {
     favoriteTracks: JSON.parse(d.favorite_tracks) as string[],
     reviewedAt: d.reviewed_at,
   };
+}
+
+export interface ReviewDraft {
+  rating: number | null;
+  note: string;
+  favoriteTracks: string[];
+}
+
+/** What everyone else sees of a delivery's review: only what was last submitted. */
+export function submittedDraft(d: DeliveryRow): ReviewDraft {
+  return { rating: d.rating, note: d.review, favoriteTracks: JSON.parse(d.favorite_tracks) as string[] };
+}
+
+/** The review as its owner sees it: the draft being written when there is one, else what they submitted. */
+export function draftOf(d: DeliveryRow): ReviewDraft {
+  return d.draft ? (JSON.parse(d.draft) as ReviewDraft) : submittedDraft(d);
+}
+
+/** The owner's own view of their review: `reviewFrom`, with the unsent draft laid over it. Never use it for anyone else. */
+function myReviewFrom(db: DB, d: DeliveryRow): Review {
+  const r = reviewFrom(db, d);
+  if (!d.draft) return r;
+  const draft = draftOf(d);
+  return { ...r, rating: usesRatings(db, d.group_id) ? draft.rating : null, note: draft.note, favoriteTracks: draft.favoriteTracks };
 }
 
 export function deliveryView(db: DB, d: DeliveryRow): Delivery {
@@ -154,7 +179,8 @@ export function deliveryView(db: DB, d: DeliveryRow): Delivery {
     club: !!rec.club,
     ratings: usesRatings(db, d.group_id),
     album: getAlbum(db, rec.album_id),
-    mine: reviewFrom(db, d),
+    mine: myReviewFrom(db, d),
+    unsent: !!d.draft,
     commentCount: counts.n,
     unreadComments: counts.unread ?? 0,
   };
@@ -387,7 +413,7 @@ export function recDetail(db: DB, recId: string, viewer: string): RecDetail {
     withdrawn: !!rec.withdrawn_at,
     club: picked || (group.mode === 'club' && deliveries.length === 0),
     myDelivery: mine ? deliveryView(db, mine) : null,
-    reviews: (hidden ? deliveries.filter((d) => d.user_id === viewer) : deliveries.filter((d) => !blocked.has(d.user_id))).map((d) => reviewFrom(db, d)),
+    reviews: (hidden ? deliveries.filter((d) => d.user_id === viewer) : deliveries.filter((d) => !blocked.has(d.user_id))).map((d) => (d.user_id === viewer ? myReviewFrom(db, d) : reviewFrom(db, d))),
     hiddenReviews: hidden ? deliveries.filter((d) => d.user_id !== viewer && d.reviewed_at !== null && !blocked.has(d.user_id)).length : 0,
     ratings: usesRatings(db, rec.group_id),
     waitingFor: rec.sender_id === viewer && !rec.withdrawn_at ? waitingFor(db, rec) : [],

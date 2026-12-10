@@ -102,7 +102,7 @@ export function RecScreen() {
         <Card>
           <T>
             {data.hiddenReviews === 1 ? '1 person has' : `${data.hiddenReviews} people have`} shared what they thought.{' '}
-            {data.ratings ? 'Rate it to see what they said.' : 'Mark it as listened to see what they said.'}
+            {data.ratings ? 'Submit your rating to see what they said.' : 'Mark it as listened to see what they said.'}
           </T>
           <T v="small" soft>
             In this group, everyone gives their own take before seeing the others'.
@@ -179,41 +179,33 @@ export function RecScreen() {
 // ==== Your review ====
 
 /**
- * Your rating (when the group uses them), note and listened mark. `onOpened` is called once a change
- * could open the others' hidden reviews (a rating, or with ratings off, listening), to show them.
+ * Your rating (when the group uses them), note and listened mark. The rating and note save to a draft
+ * as you go, and only the Submit button sends them to the group. `onOpened` is called once a submit could
+ * open the others' hidden reviews, to show them.
  */
 function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: boolean; onChange: (d: Delivery) => void; onOpened?: () => void }) {
   const c = useColors();
   const [note, setNote] = useState(d.mine.note);
-  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [busy, setBusy] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const latest = useRef(d);
-  latest.current = d;
 
-  const save = async (changes: Record<string, unknown>) => {
-    setState('saving');
+  const save = async (changes: Record<string, unknown>, submit = false) => {
+    if (submit) setBusy(true);
     try {
-      const saved = await patch<Delivery>(`/deliveries/${d.id}`, changes);
+      const saved = await patch<Delivery>(`/deliveries/${d.id}`, submit ? { ...changes, submit: true } : changes);
       onChange(saved);
-      setState('saved');
       invalidate();
-      if (onOpened && (ratings ? saved.mine.rating !== null : saved.mine.listenedAt !== null)) onOpened();
+      if (submit && onOpened) onOpened();
     } catch (e) {
-      setState('error');
-      notify("Couldn't save that", messageOf(e));
+      notify(submit ? "Couldn't submit your take" : "Couldn't save that", messageOf(e));
+    } finally {
+      if (submit) setBusy(false);
     }
   };
 
-  // The note saves itself a moment after you stop typing, like the old app. The Save button
-  // appears while it differs from what's saved, and saves right away.
-  const noteChanged = note.trim() !== d.mine.note;
-  const saveNote = () => {
-    if (timer.current) clearTimeout(timer.current);
-    void save({ note });
-  };
+  // The note saves to your draft a moment after you stop typing. Nobody else sees it until you submit.
   const onNote = (t: string) => {
     setNote(t);
-    setState('idle');
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void save({ note: t }), 1200);
   };
@@ -224,21 +216,25 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
     [],
   );
 
+  const submitted = d.mine.reviewedAt !== null;
+  const typedSince = note.trim() !== d.mine.note;
+  const hasContent = d.mine.rating !== null || note.trim() !== '';
+  const waiting = d.unsent || typedSince;
+  const submit = () => {
+    if (timer.current) clearTimeout(timer.current);
+    void save(typedSince ? { note } : {}, true);
+  };
+
   return (
     <Card style={{ gap: space.lg }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <T v="label">Your take</T>
-        <T v="small" soft>
-          {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state === 'error' ? 'Not saved' : ''}
-        </T>
-      </Row>
+      <T v="label">Your take</T>
       {ratings ? (
         <View style={{ gap: space.md }}>
           <Stars
             value={d.mine.rating}
             size={32}
             onChange={(rating) => {
-              onChange({ ...d, mine: { ...d.mine, rating } });
+              onChange({ ...d, mine: { ...d.mine, rating }, unsent: true });
               void save({ rating });
             }}
           />
@@ -248,7 +244,6 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
         </View>
       ) : null}
       <Field value={note} onChangeText={onNote} placeholder="What did you think?" multiline maxLength={NOTE_MAX} hint={note.length > NOTE_MAX - 100 ? `${note.length}/${NOTE_MAX}` : undefined} />
-      {noteChanged ? <Button label="Save" small onPress={saveNote} busy={state === 'saving'} style={{ alignSelf: 'flex-end' }} /> : null}
       <Pressable
         onPress={() => {
           tap();
@@ -264,6 +259,18 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
           </T>
         </Row>
       </Pressable>
+      {submitted && !waiting ? (
+        <T v="small" soft>
+          Submitted. The group can see your take.
+        </T>
+      ) : (
+        <View style={{ gap: space.sm }}>
+          <Button label={submitted ? 'Update your take' : 'Submit your take'} onPress={submit} busy={busy} disabled={!hasContent} />
+          <T v="small" soft>
+            {submitted ? 'Your changes are saved here. The group sees them when you update.' : 'Your take is saved here. The group sees it when you submit.'}
+          </T>
+        </View>
+      )}
     </Card>
   );
 }

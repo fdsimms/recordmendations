@@ -29,8 +29,8 @@ export function statusView(db: DB, user: UserRow, now: Date): StatusView {
             artist: d.album.artist,
             from: d.from.name,
             url: openUrlFor(d.album, me),
-            // `mine.rating` is already null in a group with ratings off.
-            done: d.mine.rating !== null || d.mine.note.trim() !== '',
+            // Done once it's submitted, not while it's still a draft.
+            done: d.mine.reviewedAt !== null,
           }
         : null,
       pick: pick ? { forName: pick.forName, club: g.mode === 'club', dayKey: pick.dayKey } : null,
