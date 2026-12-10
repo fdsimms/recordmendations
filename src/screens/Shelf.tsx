@@ -11,6 +11,7 @@ import { Choice, ErrorNote, Loading, Screen, T } from '../ui/kit';
 import { Stars } from '../ui/Stars';
 import { font, space, useColors, WIDE, WIDE_FROM } from '../ui/theme';
 import { SORT_LABEL, ShelfFilterPanel } from './ShelfFilters';
+import { ShelfStats } from './ShelfStats';
 
 type Filter = 'all' | 'received' | 'sent';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -56,18 +57,12 @@ export function ShelfScreen() {
   }
   const rated = shown.filter((h) => h.direction === 'sent').flatMap((h) => h.ratings.map((r) => r.rating).filter((n): n is number => !!n));
   const avg = rated.length ? rated.reduce((a, b) => a + b, 0) / rated.length : null;
-  const first = data?.length ? data[data.length - 1].dayKey : null;
 
   return (
     <Screen wide topInset onRefresh={reload} refreshing={loading && !!data}>
       <View style={{ gap: space.md }}>
         <T v="display">Shelf</T>
-        {data && data.length > 0 ? (
-          <T soft>
-            {sharedCount(data)} shared{first ? ` since ${monthOf(first)}` : ''}.
-            {avg ? ` What you sent averages ${avg.toFixed(1)} stars.` : ''}
-          </T>
-        ) : null}
+        {data && data.length > 0 ? <ShelfStats shared={data.length} average={avg} /> : null}
       </View>
       {error && !data ? <ErrorNote message={error} onRetry={reload} /> : null}
       {!data && !error ? <Loading /> : null}
@@ -140,16 +135,6 @@ export function ShelfScreen() {
 }
 
 const KIND_LABEL: Record<AlbumKind, string> = { album: 'Album', episode: 'Episode', video: 'Video', mix: 'Mix' };
-
-/** "12 albums", "1 episode", "12 albums, 3 episodes and 1 video". */
-function sharedCount(items: HistoryItem[]) {
-  const counts = (['album', 'episode', 'video', 'mix'] as AlbumKind[])
-    .map((k) => [k, items.filter((h) => h.album.kind === k).length] as const)
-    .filter(([, n]) => n > 0)
-    .map(([k, n]) => `${n} ${n === 1 ? k : k === 'mix' ? 'mixes' : `${k}s`}`);
-  if (counts.length === 0) return '0 albums';
-  return counts.length === 1 ? counts[0] : `${counts.slice(0, -1).join(', ')} and ${counts.at(-1)}`;
-}
 
 function SentRatings({ h }: { h: HistoryItem }) {
   const rated = h.ratings.filter((r) => r.rating);

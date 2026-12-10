@@ -42,11 +42,11 @@ describe('profiles', () => {
     const today = async (p: { session: string }) => (await t.call('GET', '/today', p.session)).body.groups[0].today;
     const benDelivery = await today(ben);
     await today(cy);
-    await t.call('PATCH', `/deliveries/${benDelivery.id}`, ben.session, { rating: 5 });
+    await t.call('PATCH', `/deliveries/${benDelivery.id}`, ben.session, { rating: 5, submit: true });
     expect((await t.call('GET', `/people/${ana.id}/profile`, cy.session)).body.average).toBeNull();
     expect((await t.call('GET', `/groups/${g}/profile`, cy.session)).body.topPicks).toEqual([]);
     const cyDelivery = await today(cy);
-    await t.call('PATCH', `/deliveries/${cyDelivery.id}`, cy.session, { rating: 3 });
+    await t.call('PATCH', `/deliveries/${cyDelivery.id}`, cy.session, { rating: 3, submit: true });
     expect((await t.call('GET', `/people/${ana.id}/profile`, cy.session)).body.average).toBe(4);
     expect((await t.call('GET', `/groups/${g}/profile`, cy.session)).body.topPicks[0].average).toBe(4);
   });

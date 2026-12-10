@@ -6,7 +6,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { groupTakes, kindNoun, QUEUE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, type Album, type Group, type QueuedRec } from '../../shared/types';
+import { groupTakes, kindNoun, QUEUE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, type Album, type Group, type QueuedRec, type TodayView } from '../../shared/types';
+import { upcomingDayLabel } from '../../shared/day';
 import { linedUpIn } from './Send';
 import { messageOf, post } from '../lib/api';
 import { useMe } from '../lib/session';
@@ -23,6 +24,7 @@ export function ComposeScreen() {
   const me = useMe();
   const { albumId, groupId: preferred } = useLocalSearchParams<{ albumId: string; groupId?: string }>();
   const { data: allGroups } = useApi<Group[]>('/groups');
+  const { data: today } = useApi<TodayView>('/today');
   const { data: queue } = useApi<QueuedRec[]>('/queue');
   const { data: a, error: albumError } = useApi<Album>(`/albums/${albumId}`);
   const [groupId, setGroupId] = useState<string | null>(null);
@@ -44,6 +46,11 @@ export function ComposeScreen() {
   const group = groups?.find((g) => g.id === groupId) ?? null;
   const others = group?.members.filter((m) => m.id !== me.id) ?? [];
   const club = group?.mode === 'club';
+  const clubToday = today?.groups.find((g) => g.group.id === group?.id);
+  // What happens to a club pick depends on the day, so say which: the same state `deliverDue` goes by.
+  const noun = a ? kindNoun(a.kind) : 'album';
+  const nextLabel = clubToday && today ? upcomingDayLabel(clubToday.nextDropDay, today.dayKey) : '';
+  const clubHint = !group || !clubToday || !today ? null : clubToday.group.paused ? `${group.name} is paused. This ${noun} goes out when the group resumes.` : clubToday.openToday ? `This ${noun} goes to everyone in ${group.name} today.` : clubToday.waiting.length > 0 ? `Other picks are lined up first. This ${noun} goes to everyone in ${group.name} after them.` : `This ${noun} goes to everyone in ${group.name} ${nextLabel === 'tomorrow' ? nextLabel : `on ${nextLabel}`}.`;
   // Two lined up at most (QUEUE_MAX): said here, before they've written a note for nothing.
   const full = !!group && !!queue && linedUpIn(queue, group.id) >= QUEUE_MAX;
   // In a pair there's one person to send to; in a bigger group, everyone by default.
@@ -83,8 +90,8 @@ export function ComposeScreen() {
       const noun = kindNoun(a.kind);
       router.back();
       const cover = { artworkUrl: a.artworkUrl, wide: a.kind === 'video' };
-      if (club) showToast({ ...cover, title: r.deliveredNow ? 'Sent' : 'Added to your picks', message: r.deliveredNow ? `It's today's ${noun} in ${group.name}.` : 'It goes out to everyone on your next turn.' });
-      else showToast({ ...cover, title: r.deliveredNow ? 'Sent' : 'Added to your queue', message: r.deliveredNow ? `It's ${who === 'everyone' ? `today's ${noun} for whoever didn't have one yet` : `${who}'s ${noun} for today`}.` : `It goes out after anything ahead of it in your queue.` });
+      if (club) showToast({ ...cover, title: r.deliveredNow ? 'Sent' : 'Added to your picks', message: r.deliveredNow ? `This is today's ${noun} in ${group.name}.` : `This ${noun} goes to everyone in ${group.name} on your next turn.` });
+      else showToast({ ...cover, title: r.deliveredNow ? 'Sent' : 'Added to your queue', message: r.deliveredNow ? `This is ${who === 'everyone' ? `today's ${noun} for whoever didn't have one yet` : `${who}'s ${noun} for today`}.` : `This ${noun} goes out after anything ahead of it in your queue.` });
     } catch (e) {
       setError(messageOf(e));
       setBusy(false);
@@ -110,7 +117,7 @@ export function ComposeScreen() {
         </View>
       ) : null}
       {club ? (
-        <T soft>It goes to everyone in {group?.name} on your next turn, or today if nobody has a pick lined up.</T>
+        clubHint ? <T soft>{clubHint}</T> : null
       ) : others.length > 1 ? (
         <View style={{ gap: space.lg }}>
           <T v="label">For</T>

@@ -16,7 +16,7 @@ describe('blocking', () => {
     await t.call('POST', `/recs/${rec}/comments`, b.session, { body: 'Ben says hi' });
     await t.call('POST', `/recs/${rec}/comments`, c.session, { body: 'Cy says hi' });
     const bens = (await t.call('GET', '/today', b.session)).body.groups[0].today;
-    await t.call('PATCH', `/deliveries/${bens.id}`, b.session, { rating: 5, note: 'Ben loved it' });
+    await t.call('PATCH', `/deliveries/${bens.id}`, b.session, { rating: 5, note: 'Ben loved it', submit: true });
 
     expect((await t.call('PUT', `/blocks/${b.id}`, a.session)).body.map((p: any) => p.name)).toEqual(['Ben']);
     const mine = (await t.call('GET', `/recs/${rec}`, a.session)).body;

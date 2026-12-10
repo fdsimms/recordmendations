@@ -251,6 +251,12 @@ export const MIGRATIONS = [
   -- A line the sender loves from each of their favorite tracks: a JSON object of trackKey to the line they typed.
   ALTER TABLE recs ADD COLUMN favorite_lines TEXT NOT NULL DEFAULT '{}';
   `,
+  `
+  -- A review being written: a JSON {rating, note, favoriteTracks} the person's own screens show in place of
+  -- the rating, review and favorite_tracks columns, which are what everyone else sees and only change when
+  -- they submit. NULL when nothing is waiting to be submitted.
+  ALTER TABLE deliveries ADD COLUMN draft TEXT;
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {
