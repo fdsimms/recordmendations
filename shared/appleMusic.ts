@@ -4,6 +4,7 @@
  * into albums, and the server uses `cleanListening` on whatever a phone sends it, so what's stored
  * never depends on the app being honest. No dependencies: the app and the server both import it.
  */
+import { parseMusicLink } from './links.ts';
 import type { ListeningAlbum } from './types.ts';
 
 /** How many albums are kept and shown: enough to pick from, few enough to take in at a glance. */
@@ -75,4 +76,26 @@ export function cleanListening(input: unknown): ListeningAlbum[] | null {
     out.push({ appleId: a.appleId, title, artist, artworkUrl: art });
   }
   return mergeAlbums([out]);
+}
+
+// ==== Playing an album in the app ====
+
+/** What iOS has said about Apple Music for this app, or 'unavailable' where there is no MusicKit (the web, an older build). */
+export type MusicAccess = 'unavailable' | 'authorized' | 'denied' | 'restricted' | 'notDetermined';
+
+/** The Apple Music catalog id in an album's Apple Music link, which MusicKit plays by. Null for a search link or a song link with no album. */
+export function appleAlbumId(url: string | null | undefined): string | null {
+  const p = url ? parseMusicLink(url) : null;
+  return p?.service === 'appleMusic' && p.kind === 'album' && p.id && /^\d+$/.test(p.id) ? p.id : null;
+}
+
+/**
+ * How an Apple Music listener plays an album: 'native' in the app through MusicKit (their subscription,
+ * with its own controls), 'offer' to embed it and offer to allow Apple Music first, or 'embed' for
+ * Apple's web player alone. Anything that can't play natively falls back to the embed, never to nothing.
+ */
+export function applePlayback(albumId: string | null, access: MusicAccess): 'native' | 'offer' | 'embed' {
+  if (!albumId) return 'embed';
+  if (access === 'authorized') return 'native';
+  return access === 'notDetermined' ? 'offer' : 'embed';
 }

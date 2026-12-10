@@ -9,6 +9,7 @@ import { Pressable, View } from 'react-native';
 import { playerFor, type Player } from '../../shared/embed';
 import type { Album, Me } from '../../shared/types';
 import { RATES, usePlayer } from '../lib/player';
+import { AppleMusicAlbumPlayer } from './AppleMusicAlbumPlayer';
 import { EmbedPlayer } from './EmbedPlayer';
 import { Icon } from './Icon';
 import { Button, Card, Row, T, tap } from './kit';
@@ -35,6 +36,8 @@ export function MediaPlayer({ recId, album, me, pin }: { recId: string; album: P
   // An episode that only plays in a service's own player can't be followed or jumped in, but its transcript can still be read and pinned from.
   const reading = album.kind === 'episode' && me.showTranscripts ? <Transcript recId={recId} track={null} mine={false} pin={pin} /> : null;
   if (!player) return reading;
+  // An album for someone who listens in Apple Music plays in the app once Apple Music is allowed (AppleMusicAlbumPlayer).
+  if (player.type === 'embed' && player.source === 'Apple Music' && album.kind === 'album') return <AppleMusicAlbumPlayer recId={recId} album={album} embed={<EmbedBlock player={player} />} />;
   return (
     <View style={{ gap: space.lg }}>
       <EmbedBlock player={player} />

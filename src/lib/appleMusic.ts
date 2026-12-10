@@ -1,21 +1,22 @@
 /**
- * What the person has been playing in Apple Music, read on the phone through MusicKit
- * (modules/apple-music). iPhone only: the web has no MusicKit, and a build made before the module
+ * What the person has been playing in Apple Music, read on the phone through MusicKit, and playing
+ * an album in the app (modules/apple-music). iPhone only: the web has no MusicKit, and a build made before the module
  * was added doesn't have it either, so `appleMusicAvailable` is false there and every screen
  * that offers this stays out of the way. Two separate switches sit on top of the permission iOS
  * asks for: "Suggest albums from my Apple Music" (this phone only, see `useSuggestFromMusic`) and
  * "Share what I'm playing" (a setting on the account, src/lib/listeningSync.ts).
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import { appleMusicNative, type AppleMusicStatus } from '../../modules/apple-music';
-import { appleAlbumsFrom, HEAVY_ROTATION_PATH, mergeAlbums, RECENT_PLAYED_PATH } from '../../shared/appleMusic';
+import { appleMusicNative, type AppleMusicPlayerState } from '../../modules/apple-music';
+import { appleAlbumsFrom, HEAVY_ROTATION_PATH, mergeAlbums, RECENT_PLAYED_PATH, type MusicAccess } from '../../shared/appleMusic';
 import type { ListeningAlbum } from '../../shared/types';
+import { setAppleNowPlaying } from './appleNowPlaying';
 import { storage } from './storage';
 
 export const appleMusicAvailable = Platform.OS === 'ios' && !!appleMusicNative;
 
-export type MusicAccess = 'unavailable' | AppleMusicStatus;
+export type { MusicAccess };
 
 /** Whether iOS has let this app read their music. Asks nothing. */
 export function appleMusicAccess(): MusicAccess {
@@ -58,4 +59,67 @@ export function useSuggestFromMusic(): [boolean | null, (on: boolean) => Promise
     await (next ? storage.set(SUGGEST_KEY, '1') : storage.remove(SUGGEST_KEY));
   }, []);
   return [on, set];
+}
+
+// ==== Playing an album in the app ====
+
+/** Plays the album (an Apple Music catalog id) from its track `index`, replacing what was queued. Throws if Apple Music won't play it, as it won't without a subscription. */
+export async function playAppleAlbum(albumId: string, index = 0): Promise<void> {
+  if (appleMusicAccess() !== 'authorized') throw new Error(DENIED_COPY);
+  await appleMusicNative!.playAlbum(albumId, index);
+}
+
+export const resumeAppleMusic = () => appleMusicNative!.resume();
+export const skipAppleMusic = (by: 1 | -1) => appleMusicNative!.skip(by);
+export const seekAppleMusic = (seconds: number) => appleMusicNative!.seek(seconds);
+
+/** Pauses Apple Music if it is playing. Safe to call anywhere: it does nothing without the module. */
+export function pauseAppleMusic() {
+  try {
+    if (appleMusicAvailable && appleMusicAccess() === 'authorized') appleMusicNative!.pause();
+  } catch {
+    // Nothing to pause.
+  }
+}
+
+/** Stops Apple Music and forgets which album it was for, taking its bar away. Safe to call anywhere. */
+export function stopAppleMusic() {
+  try {
+    if (appleMusicAvailable && appleMusicAccess() === 'authorized') appleMusicNative!.stop();
+  } catch {
+    // Nothing to stop.
+  }
+  setAppleNowPlaying(null);
+}
+
+/**
+ * Where the app's Apple Music player is, while this is mounted. Null until it is known, and the
+ * state is of whatever the player holds: `mine` says whether that is `albumId`, so a screen
+ * only shows controls for its own album.
+ */
+export function useApplePlayer(albumId: string | null): (AppleMusicPlayerState & { mine: boolean }) | null {
+  type Read = AppleMusicPlayerState & { mine: boolean; for: string };
+  const [state, setState] = useState<Read | null>(null);
+  const last = useRef('');
+  useEffect(() => {
+    if (!albumId || appleMusicAccess() !== 'authorized') return;
+    const read = () => {
+      try {
+        const s = appleMusicNative!.playerState();
+        const next: Read = { ...s, position: Math.floor(s.position), mine: s.albumId === albumId, for: albumId };
+        const key = JSON.stringify(next);
+        if (key !== last.current) {
+          last.current = key;
+          setState(next);
+        }
+      } catch {
+        // The player isn't readable right now: keep what is shown.
+      }
+    };
+    read();
+    const t = setInterval(read, 500);
+    return () => clearInterval(t);
+  }, [albumId]);
+  // A reading of another album (this hook's last one) says nothing about this one: wait for the first read.
+  return state && state.for === albumId ? state : null;
 }

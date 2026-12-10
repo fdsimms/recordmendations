@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appleAlbumsFrom, artworkAt, cleanListening, mergeAlbums } from '../../shared/appleMusic.ts';
+import { appleAlbumId, appleAlbumsFrom, applePlayback, artworkAt, cleanListening, mergeAlbums } from '../../shared/appleMusic.ts';
 
 const art = 'https://is1-ssl.mzstatic.com/image/thumb/Music/abc/{w}x{h}bb.jpg';
 const item = (id: string, type: string, name?: string, artistName?: string) => ({ id, type, attributes: { ...(name ? { name } : {}), ...(artistName ? { artistName } : {}), artwork: { url: art } } });
@@ -43,5 +43,27 @@ describe('cleanListening', () => {
     const out = cleanListening([{ appleId: '7', title: '  Spaced  ', artist: 'x', artworkUrl: null }, { appleId: 'x', title: 'No' }, null, 5]);
     expect(out).toEqual([{ appleId: '7', title: 'Spaced', artist: 'x', artworkUrl: null }]);
     expect(cleanListening({})).toBeNull();
+  });
+});
+
+describe('appleAlbumId', () => {
+  it('reads the catalog id from an album link', () => {
+    expect(appleAlbumId('https://music.apple.com/us/album/on-the-beach/1440839421')).toBe('1440839421');
+  });
+  it('has none for a search link, a missing link or a song link with no album', () => {
+    expect(appleAlbumId('https://music.apple.com/us/search?term=neil+young')).toBeNull();
+    expect(appleAlbumId(null)).toBeNull();
+    expect(appleAlbumId('https://open.spotify.com/album/5vkqYmiPBYLaalcmjujWxK')).toBeNull();
+  });
+});
+
+describe('applePlayback', () => {
+  it('plays in the app once Apple Music is allowed, offers it before, and embeds otherwise', () => {
+    expect(applePlayback('1', 'authorized')).toBe('native');
+    expect(applePlayback('1', 'notDetermined')).toBe('offer');
+    for (const access of ['denied', 'restricted', 'unavailable'] as const) expect(applePlayback('1', access)).toBe('embed');
+  });
+  it('always embeds an album with no catalog id', () => {
+    expect(applePlayback(null, 'authorized')).toBe('embed');
   });
 });

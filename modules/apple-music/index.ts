@@ -7,7 +7,26 @@ const mod = requireOptionalNativeModule<{
   status(): AppleMusicStatus;
   authorize(): Promise<AppleMusicStatus>;
   fetch(path: string): Promise<string>;
+  playAlbum(albumId: string, index: number): Promise<void>;
+  resume(): Promise<void>;
+  skip(by: 1 | -1): Promise<void>;
+  pause(): void;
+  stop(): void;
+  seek(seconds: number): void;
+  playerState(): AppleMusicPlayerState;
 }>('AppleMusic');
+
+/** Where the app's player is. `albumId` is '' when nothing is queued. */
+export interface AppleMusicPlayerState {
+  albumId: string;
+  playing: boolean;
+  /** Seconds into the current song. */
+  position: number;
+  /** Seconds, 0 when unknown. */
+  duration: number;
+  /** The current song's title. */
+  title: string;
+}
 
 /**
  * The phone's side of Apple Music (ios/AppleMusicModule.swift). All of it is null in a build made
