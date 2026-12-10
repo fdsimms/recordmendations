@@ -110,7 +110,10 @@ export function ComposeScreen() {
         </View>
       ) : null}
       {club ? (
-        <T soft>It goes to everyone in {group?.name} on your next turn, or today if nobody has a pick lined up.</T>
+        <View style={{ gap: space.sm }}>
+          <T soft>Everyone in {group?.name} gets this {kindNoun(a.kind)} on the same day.</T>
+          <T soft>It goes out today if nobody else has a pick waiting. If they do, it goes out on your next turn.</T>
+        </View>
       ) : others.length > 1 ? (
         <View style={{ gap: space.lg }}>
           <T v="label">For</T>
