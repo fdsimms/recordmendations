@@ -114,11 +114,18 @@ export function ShelfScreen() {
                   <T v="small" soft numberOfLines={1}>
                     {h.album.kind === 'album' ? h.album.artist : `${KIND_LABEL[h.album.kind]} · ${h.album.artist}`}
                   </T>
-                  <T v="small" numberOfLines={1} color={h.direction === 'sent' ? c.accent : c.inkSoft}>
+                  <T v="small" numberOfLines={1} color={h.direction === 'sent' ? c.accent : c.ink}>
                     {sub}
                   </T>
                   {h.direction === 'received' ? (
-                    rating ? <Stars value={rating} size={12} /> : null
+                    rating ? (
+                      <>
+                        <T v="small" soft numberOfLines={1}>
+                          You rated it
+                        </T>
+                        <Stars value={rating} size={12} />
+                      </>
+                    ) : null
                   ) : (
                     <SentRatings h={h} />
                   )}
@@ -147,11 +154,25 @@ function sharedCount(items: HistoryItem[]) {
 function SentRatings({ h }: { h: HistoryItem }) {
   const rated = h.ratings.filter((r) => r.rating);
   if (rated.length === 0) return null;
-  if (rated.length === 1) return <Stars value={rated[0].rating} size={12} />;
+  if (rated.length === 1) {
+    return (
+      <>
+        <T v="small" soft numberOfLines={1}>
+          {rated[0].who.name} rated it
+        </T>
+        <Stars value={rated[0].rating} size={12} />
+      </>
+    );
+  }
   const avg = rated.reduce((n, r) => n + (r.rating ?? 0), 0) / rated.length;
   return (
-    <T v="small" soft>
-      ★ {avg.toFixed(1)} from {rated.length}
-    </T>
+    <>
+      <T v="small" soft numberOfLines={1}>
+        Average of {rated.length}
+      </T>
+      <T v="small" soft numberOfLines={1}>
+        ★ {avg.toFixed(1)}
+      </T>
+    </>
   );
 }
