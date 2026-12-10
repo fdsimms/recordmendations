@@ -52,7 +52,7 @@ describe('GET /status', () => {
     s = await status(t, key);
     expect(s.groups[0].today?.url).toBe('https://music.apple.com/us/album/x/1000');
     const today = (await t.call('GET', '/today', b.session)).body as { groups: { today: { id: string } }[] };
-    await t.call('PATCH', `/deliveries/${today.groups[0].today.id}`, b.session, { rating: 4 });
+    await t.call('PATCH', `/deliveries/${today.groups[0].today.id}`, b.session, { rating: 4, submit: true });
     s = await status(t, key);
     expect(s.groups[0].today?.done).toBe(true);
   });
