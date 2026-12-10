@@ -8,6 +8,8 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { resumeAt } from '../../shared/embed';
+import { stopAppleMusic } from './appleMusic';
+import { useAppleNowPlaying } from './appleNowPlaying';
 import { storage } from './storage';
 
 export interface PlayerTrack {
@@ -106,6 +108,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         player.play();
         return;
       }
+      // One thing plays at a time: an album playing through Apple Music stops for the episode.
+      stopAppleMusic();
       setTrack(next);
       savedAt.current = 0;
       void (async () => {
@@ -166,7 +170,8 @@ export function usePlayer(): PlayerState {
 /** Extra room a page leaves at the bottom while the mini player is showing. */
 export function useMiniPlayerInset(): number {
   const v = useContext(Ctx);
-  return v?.track ? MINI_PLAYER_HEIGHT + 8 : 0;
+  const apple = useAppleNowPlaying();
+  return v?.track || apple ? MINI_PLAYER_HEIGHT + 8 : 0;
 }
 
 export const MINI_PLAYER_HEIGHT = 60;

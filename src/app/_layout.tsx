@@ -17,6 +17,7 @@ import { SessionProvider, useSession } from '../lib/session';
 import { AppearanceProvider, useScheme } from '../ui/appearance';
 import { CloseButton } from '../ui/CloseButton';
 import { ConfirmHost } from '../ui/ConfirmDialog';
+import { AppleMiniPlayer } from '../ui/AppleMiniPlayer';
 import { MiniPlayer } from '../ui/MiniPlayer';
 import { ToastHost } from '../ui/Toast';
 import { font, useColors } from '../ui/theme';
@@ -102,6 +103,7 @@ function ThemedRoot() {
             <StatusBar style={dark ? 'light' : 'dark'} />
             <RootStack />
             <MiniPlayer />
+            <AppleMiniPlayer />
           </PlayerProvider>
         </SessionProvider>
         <ToastHost />
