@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.fdsimms.recordmendations",
-      "icon": { "light": "./assets/icon.png", "dark": "./assets/icon-dark.png" },
+      "icon": { "light": "./assets/icon.png", "dark": "./assets/icon-dark.png", "tinted": "./assets/icon-tinted.png" },
       "supportsTablet": true,
       "associatedDomains": ["applinks:recordmendations.com"],
       "config": { "usesNonExemptEncryption": false },
