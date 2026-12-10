@@ -90,8 +90,8 @@ export function ComposeScreen() {
       const noun = kindNoun(a.kind);
       router.back();
       const cover = { artworkUrl: a.artworkUrl, wide: a.kind === 'video' };
-      if (club) showToast({ ...cover, title: r.deliveredNow ? 'Sent' : 'Added to your picks', message: r.deliveredNow ? `It's today's ${noun} in ${group.name}.` : 'It goes out to everyone on your next turn.' });
-      else showToast({ ...cover, title: r.deliveredNow ? 'Sent' : 'Added to your queue', message: r.deliveredNow ? `It's ${who === 'everyone' ? `today's ${noun} for whoever didn't have one yet` : `${who}'s ${noun} for today`}.` : `It goes out after anything ahead of it in your queue.` });
+      if (club) showToast({ ...cover, title: r.deliveredNow ? 'Sent' : 'Added to your picks', message: r.deliveredNow ? `This is today's ${noun} in ${group.name}.` : `This ${noun} goes to everyone in ${group.name} on your next turn.` });
+      else showToast({ ...cover, title: r.deliveredNow ? 'Sent' : 'Added to your queue', message: r.deliveredNow ? `This is ${who === 'everyone' ? `today's ${noun} for whoever didn't have one yet` : `${who}'s ${noun} for today`}.` : `This ${noun} goes out after anything ahead of it in your queue.` });
     } catch (e) {
       setError(messageOf(e));
       setBusy(false);
