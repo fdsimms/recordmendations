@@ -43,7 +43,7 @@ describe('album club', () => {
     const { t, ana, ben } = await club();
     t.clock.set('2026-12-01T13:00:00Z');
     const d = (await todayFor(t, ana)).today;
-    await t.call('PATCH', `/deliveries/${d.id}`, ana.session, { rating: 4 });
+    await t.call('PATCH', `/deliveries/${d.id}`, ana.session, { rating: 4, submit: true });
     // Only Ana has opened the app (or reached the minute job) so far today.
     expect((await todayFor(t, ben)).myPick).toMatchObject({ delivered: 1, listened: 1, members: 3 });
   });

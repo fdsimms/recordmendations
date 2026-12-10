@@ -12,7 +12,7 @@ import { getAlbum } from './albums.ts';
 import { hasBlocked } from './blocks.ts';
 import { clearListening } from './listening.ts';
 import { pinnedMoment } from './transcripts.ts';
-import { canSeeRec, deliveryRow, displayName, groupShares, isAdmin, isMember, recRow, usesRatings } from './views.ts';
+import { canSeeRec, deliveryRow, displayName, groupShares, isAdmin, isMember, recRow, submittedDraft, draftOf, usesRatings } from './views.ts';
 
 const text = (v: unknown, max: number, what: string) => {
   const s = String(v ?? '').trim();
@@ -408,6 +408,10 @@ export function reorderQueue(db: DB, user: UserRow, groupId: string, order: unkn
 
 // ==== Listening ====
 
+/**
+ * Your rating, note and favorite tracks are saved as a draft as you go (only you see it), and go out to
+ * everyone else when the body has `submit: true`. Listening is not part of the review: it takes effect at once.
+ */
 export async function reviewDelivery(ctx: Ctx, user: UserRow, deliveryId: string, body: Record<string, unknown>) {
   const { db } = ctx;
   const d = deliveryRow(db, deliveryId);
@@ -415,7 +419,8 @@ export async function reviewDelivery(ctx: Ctx, user: UserRow, deliveryId: string
   const now = ctx.now();
   const sets: string[] = [];
   const vals: (string | number | null)[] = [];
-  let reviewed = false;
+  const draft = draftOf(d);
+  let edited = false;
   if ('listened' in body) {
     sets.push('listened_at = ?');
     vals.push(body.listened ? (d.listened_at ?? iso(now)) : null);
@@ -427,36 +432,38 @@ export async function reviewDelivery(ctx: Ctx, user: UserRow, deliveryId: string
       const g = db.prepare('SELECT name FROM groups WHERE id = ?').get(d.group_id) as { name: string };
       throw new HttpError(400, `${g.name} doesn't use ratings. Write a note instead.`);
     }
-    sets.push('rating = ?');
-    vals.push(r);
-    reviewed = true;
+    draft.rating = r;
+    edited = true;
   }
   if ('note' in body) {
-    sets.push('review = ?');
-    vals.push(text(body.note, NOTE_MAX, 'A note'));
-    reviewed = true;
+    draft.note = text(body.note, NOTE_MAX, 'A note');
+    edited = true;
   }
   if ('favoriteTracks' in body) {
-    sets.push('favorite_tracks = ?');
-    vals.push(JSON.stringify(trackKeys(body.favoriteTracks)));
-    reviewed = true;
+    draft.favoriteTracks = trackKeys(body.favoriteTracks);
+    edited = true;
   }
-  if (reviewed) {
-    sets.push('reviewed_at = ?');
+  const submit = body.submit === true;
+  if (submit && d.reviewed_at === null && draft.rating === null && !draft.note) throw new HttpError(400, 'Add a rating or a note before you submit.');
+  // Writing a review means they listened.
+  if ((edited || submit) && !('listened' in body) && !d.listened_at) {
+    sets.push('listened_at = ?');
     vals.push(iso(now));
-    // Rating it means they listened.
-    if (!('listened' in body) && !d.listened_at) {
-      sets.push('listened_at = ?');
-      vals.push(iso(now));
-    }
+  }
+  if (submit) {
+    sets.push('rating = ?', 'review = ?', 'favorite_tracks = ?', 'reviewed_at = ?', 'draft = ?');
+    vals.push(draft.rating, draft.note, JSON.stringify(draft.favoriteTracks), iso(now), null);
+  } else if (edited) {
+    const same = JSON.stringify(draft) === JSON.stringify(submittedDraft(d));
+    sets.push('draft = ?');
+    vals.push(same ? null : JSON.stringify(draft));
   }
   if (!sets.length) return;
   db.prepare(`UPDATE deliveries SET ${sets.join(', ')} WHERE id = ?`).run(...vals, deliveryId);
 
-  // The sender hears about the first review only, not every edit after it.
-  if (reviewed && !d.reviewed_at) {
+  // The sender hears about the first submitted review only, not every update after it.
+  if (submit && !d.reviewed_at) {
     const after = deliveryRow(db, deliveryId)!;
-    if (after.rating === null && !after.review) return;
     const rec = recRow(db, d.rec_id)!;
     const sender = db.prepare('SELECT * FROM users WHERE id = ?').get(rec.sender_id) as UserRow | undefined;
     if (!sender?.push_activity || hasBlocked(db, sender.id, user.id)) return;

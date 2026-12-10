@@ -195,7 +195,10 @@ export interface Delivery {
   /** False when its group doesn't use star ratings. */
   ratings: boolean;
   album: Album;
+  /** Your own review, including changes you haven't submitted yet. Everyone else sees only what you last submitted. */
   mine: Review;
+  /** True when `mine` has changes the group can't see yet (the Submit button is waiting). */
+  unsent: boolean;
   commentCount: number;
   unreadComments: number;
 }

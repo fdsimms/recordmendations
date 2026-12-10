@@ -60,7 +60,7 @@ describe('what each person can see', () => {
     const delivery = async (p: { session: string }) => (await t.call('GET', '/today', p.session)).body.groups[0].today;
     const benDelivery = await delivery(ben);
     await delivery(cy);
-    await t.call('PATCH', `/deliveries/${benDelivery.id}`, ben.session, { rating: 5, note: 'Loved it' });
+    await t.call('PATCH', `/deliveries/${benDelivery.id}`, ben.session, { rating: 5, note: 'Loved it', submit: true });
 
     // Cy hasn't rated: Ben's review is counted, not shown, on the page or in the activity feed.
     let cyView = (await t.call('GET', `/recs/${rec}`, cy.session)).body;
@@ -71,10 +71,10 @@ describe('what each person can see', () => {
 
     // A note alone doesn't open them: it's the rating.
     const cyDelivery = await delivery(cy);
-    await t.call('PATCH', `/deliveries/${cyDelivery.id}`, cy.session, { note: 'Thinking about it' });
+    await t.call('PATCH', `/deliveries/${cyDelivery.id}`, cy.session, { note: 'Thinking about it', submit: true });
     expect((await t.call('GET', `/recs/${rec}`, cy.session)).body.hiddenReviews).toBe(1);
 
-    await t.call('PATCH', `/deliveries/${cyDelivery.id}`, cy.session, { rating: 3 });
+    await t.call('PATCH', `/deliveries/${cyDelivery.id}`, cy.session, { rating: 3, submit: true });
     cyView = (await t.call('GET', `/recs/${rec}`, cy.session)).body;
     expect(cyView.reviews.map((r: { name: string }) => r.name).sort()).toEqual(['Ben', 'Cy']);
     expect(cyView.hiddenReviews).toBe(0);
@@ -92,7 +92,7 @@ describe('what each person can see', () => {
     const g = await t.group('Friends', [ana, ben, cy]);
     const rec = (await t.call('POST', '/recs', ana.session, { groupId: g, albumId: await t.album('1000') })).body.id;
     const benDelivery = (await t.call('GET', '/today', ben.session)).body.groups[0].today;
-    await t.call('PATCH', `/deliveries/${benDelivery.id}`, ben.session, { rating: 5 });
+    await t.call('PATCH', `/deliveries/${benDelivery.id}`, ben.session, { rating: 5, submit: true });
     const cyView = (await t.call('GET', `/recs/${rec}`, cy.session)).body;
     expect(cyView.hiddenReviews).toBe(0);
     // Both got it the moment it was queued, so their order isn't fixed.
@@ -105,7 +105,7 @@ describe('what each person can see', () => {
     const g = await t.group('Us', [ana, ben]);
     const rec = (await t.call('POST', '/recs', ana.session, { groupId: g, albumId: await t.album('1000'), toUserId: ben.id })).body.id;
     const d = (await t.call('GET', '/today', ben.session)).body.groups[0].today;
-    await t.call('PATCH', `/deliveries/${d.id}`, ben.session, { rating: 4, note: 'Lovely' });
+    await t.call('PATCH', `/deliveries/${d.id}`, ben.session, { rating: 4, note: 'Lovely', submit: true });
 
     expect((await t.call('PATCH', `/groups/${g}/settings`, ben.session, { ratings: false })).status).toBe(403);
     await t.call('PATCH', `/groups/${g}/settings`, ana.session, { ratings: false });
@@ -115,7 +115,7 @@ describe('what each person can see', () => {
     expect((await t.call('GET', '/history', ana.session)).body[0].ratings[0].rating).toBeNull();
     expect((await t.call('GET', '/today', ana.session)).body.activity[0]).toMatchObject({ rating: null, text: 'Lovely' });
     expect((await t.call('GET', '/today', ben.session)).body.groups[0].today).toMatchObject({ ratings: false, mine: { rating: null } });
-    const refused = await t.call('PATCH', `/deliveries/${d.id}`, ben.session, { rating: 5 });
+    const refused = await t.call('PATCH', `/deliveries/${d.id}`, ben.session, { rating: 5, submit: true });
     expect(refused.status).toBe(400);
     expect(refused.body.error).toBe("Us doesn't use ratings. Write a note instead.");
 
@@ -130,7 +130,7 @@ describe('what each person can see', () => {
     await t.call('PATCH', `/groups/${g}/settings`, ana.session, { mode: 'club', ratings: false });
     const rec = (await t.call('POST', '/recs', ana.session, { groupId: g, albumId: await t.album('1000') })).body.id;
     const delivery = async (p: { session: string }) => (await t.call('GET', '/today', p.session)).body.groups[0].today;
-    await t.call('PATCH', `/deliveries/${(await delivery(ben)).id}`, ben.session, { note: 'Track 4!' });
+    await t.call('PATCH', `/deliveries/${(await delivery(ben)).id}`, ben.session, { note: 'Track 4!', submit: true });
     const cyD = await delivery(cy);
     expect((await t.call('GET', `/recs/${rec}`, cy.session)).body).toMatchObject({ hiddenReviews: 1 });
     await t.call('PATCH', `/deliveries/${cyD.id}`, cy.session, { listened: true });
