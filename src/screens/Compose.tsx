@@ -48,8 +48,9 @@ export function ComposeScreen() {
   const club = group?.mode === 'club';
   const clubToday = today?.groups.find((g) => g.group.id === group?.id);
   // What happens to a club pick depends on the day, so say which: the same state `deliverDue` goes by.
+  const noun = a ? kindNoun(a.kind) : 'album';
   const nextLabel = clubToday && today ? upcomingDayLabel(clubToday.nextDropDay, today.dayKey) : '';
-  const clubHint = !group || !clubToday || !today ? null : clubToday.group.paused ? `${group.name} is paused. It goes out when it's resumed.` : clubToday.openToday ? `It goes to everyone in ${group.name} today.` : clubToday.waiting.length > 0 ? `Other picks are lined up first. It goes to everyone in ${group.name} after them.` : `It goes to everyone in ${group.name} ${nextLabel === 'tomorrow' ? nextLabel : `on ${nextLabel}`}.`;
+  const clubHint = !group || !clubToday || !today ? null : clubToday.group.paused ? `${group.name} is paused. This ${noun} goes out when the group resumes.` : clubToday.openToday ? `This ${noun} goes to everyone in ${group.name} today.` : clubToday.waiting.length > 0 ? `Other picks are lined up first. This ${noun} goes to everyone in ${group.name} after them.` : `This ${noun} goes to everyone in ${group.name} ${nextLabel === 'tomorrow' ? nextLabel : `on ${nextLabel}`}.`;
   // Two lined up at most (QUEUE_MAX): said here, before they've written a note for nothing.
   const full = !!group && !!queue && linedUpIn(queue, group.id) >= QUEUE_MAX;
   // In a pair there's one person to send to; in a bigger group, everyone by default.
