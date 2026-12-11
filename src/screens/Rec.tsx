@@ -26,7 +26,7 @@ import { FavoriteTracks, SenderChip } from '../ui/SenderChip';
 import { ScrolledTitle, useTitleOnScroll } from '../ui/ScrolledTitle';
 import { Stars, ratingWord } from '../ui/Stars';
 import { TrackPicker } from '../ui/TrackPicker';
-import { font, space, useColors, useIsWide } from '../ui/theme';
+import { font, radius, space, useColors, useIsWide } from '../ui/theme';
 
 export function RecScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -351,6 +351,7 @@ function Tracklist({ artist, tracks, mine, reviews, pickedBy, onChange }: { arti
 }
 
 function ReviewCard({ r, todayKey, recId }: { r: Review; todayKey: string; recId: string }) {
+  const c = useColors();
   const nothing = !r.rating && !r.note && !r.listenedAt;
   return (
     <Card>
@@ -373,9 +374,17 @@ function ReviewCard({ r, todayKey, recId }: { r: Review; todayKey: string; recId
           Hasn't listened yet.
         </T>
       ) : !r.rating && !r.note && r.listenedAt ? (
-        <T v="small" soft>
-          Listened, no review yet.
-        </T>
+        <Row gap={space.sm}>
+          <View style={{ width: 22, height: 22, borderRadius: radius.pill, backgroundColor: c.mint, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="check" size={14} color={c.highlightInk} strokeWidth={3} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <T style={{ fontFamily: font.semi }}>Listened</T>
+            <T v="small" soft>
+              No review yet.
+            </T>
+          </View>
+        </Row>
       ) : null}
     </Card>
   );
