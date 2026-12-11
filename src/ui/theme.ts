@@ -36,6 +36,9 @@ const light = {
   // Low: a dark cover would otherwise turn the cream page gray.
   ambientOpacity: 0.18,
   scrim: 'rgba(20, 14, 28, 0.45)',
+  /** The full-screen cover view is dark in both schemes, so the picture is the only thing lit. */
+  lightbox: 'rgba(0, 0, 0, 0.94)',
+  onLightbox: '#FFFFFF',
   /** Under what floats over the page (a toast, a dialog); nothing else gets a shadow. */
   float: '0 10px 30px rgba(34, 28, 46, 0.18)',
 };
@@ -66,6 +69,8 @@ const dark: typeof light = {
   coverGlowOpacity: 0.8,
   ambientOpacity: 0.5,
   scrim: 'rgba(0, 0, 0, 0.6)',
+  lightbox: 'rgba(0, 0, 0, 0.94)',
+  onLightbox: '#FFFFFF',
   float: '0 10px 30px rgba(0, 0, 0, 0.5)',
 };
 
