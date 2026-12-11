@@ -18,6 +18,7 @@ import { AlbumFacts, AlbumTitle, OpenButtons, SenderNote, duration } from '../ui
 import { MediaPlayer, hasInAppPlayer } from '../ui/MediaPlayer';
 import { MomentQuote, PinnedMoment } from '../ui/MomentQuote';
 import { AlbumArt } from '../ui/AlbumArt';
+import { ArtLightbox } from '../ui/ArtLightbox';
 import { ArtGlow } from '../ui/ArtGlow';
 import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Columns, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, tap } from '../ui/kit';
@@ -35,6 +36,7 @@ export function RecScreen() {
   const wide = useIsWide();
   // The moment of an episode pinned from its transcript, waiting to go with the next comment.
   const [pin, setPin] = useState<number | null>(null);
+  const [artOpen, setArtOpen] = useState(false);
   // The page's own title is about 220 points down; once it is under the header, the header names the album.
   const { shown: titleShown, onScroll } = useTitleOnScroll(220);
 
@@ -68,13 +70,16 @@ export function RecScreen() {
   const intro = (
     <>
       <View style={{ alignItems: 'center' }}>
-        <AlbumArt
-          uri={data.album.artworkUrl}
-          size={data.album.kind === 'video' ? 320 : 240}
-          wide={data.album.kind === 'video'}
-          record={data.album.kind === 'album' && !!mine && mine.dayKey === todayKey}
-        />
+        <Pressable onPress={() => setArtOpen(true)} disabled={!data.album.artworkUrl} accessibilityRole="imagebutton" accessibilityLabel="View the cover full size">
+          <AlbumArt
+            uri={data.album.artworkUrl}
+            size={data.album.kind === 'video' ? 320 : 240}
+            wide={data.album.kind === 'video'}
+            record={data.album.kind === 'album' && !!mine && mine.dayKey === todayKey}
+          />
+        </Pressable>
       </View>
+      {artOpen ? <ArtLightbox uri={data.album.artworkUrl} wide={data.album.kind === 'video'} onClose={() => setArtOpen(false)} /> : null}
       <Row style={{ justifyContent: 'space-between' }}>
         <SenderChip rec={data} meId={me.id} />
         {!isSender ? <ReportButton target={{ kind: 'rec', id: data.id }} who={data.from} onBlocked={() => router.back()} /> : null}
