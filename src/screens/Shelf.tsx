@@ -103,11 +103,16 @@ export function ShelfScreen() {
                     <AlbumArt uri={h.album.artworkUrl} size={tile} radius={8} />
                     <PickBadge h={h} />
                   </View>
-                  <T v="small" numberOfLines={1} style={{ fontFamily: font.semi }}>
+                  <T v="small" numberOfLines={2} style={{ fontFamily: font.semi }}>
                     {h.album.title}
                   </T>
-                  <T v="small" soft numberOfLines={1}>
-                    {h.album.kind === 'album' ? h.album.artist : `${KIND_LABEL[h.album.kind]} · ${h.album.artist}`}
+                  {h.album.kind !== 'album' ? (
+                    <T v="small" soft numberOfLines={1}>
+                      {KIND_LABEL[h.album.kind]}
+                    </T>
+                  ) : null}
+                  <T v="small" soft numberOfLines={2}>
+                    {h.album.artist}
                   </T>
                   <TileRatings h={h} />
                 </Pressable>
@@ -120,4 +125,4 @@ export function ShelfScreen() {
   );
 }
 
-const KIND_LABEL: Record<AlbumKind, string> = { album: 'Album', episode: 'Episode', video: 'Video', mix: 'Mix' };
+const KIND_LABEL: Record<AlbumKind, string> = { album: 'Album', episode: 'Podcast', video: 'Video', mix: 'Mix' };

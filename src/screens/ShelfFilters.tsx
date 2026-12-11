@@ -6,7 +6,7 @@ import { Button, Card, Choice, T } from '../ui/kit';
 import { space } from '../ui/theme';
 
 export const SORT_LABEL: Record<ShelfSort, string> = { newest: 'Newest', oldest: 'Oldest', rating: 'Highest rated', title: 'Title', artist: 'Artist' };
-const KIND_LABEL: Record<AlbumKind, string> = { album: 'Albums', episode: 'Episodes', video: 'Videos', mix: 'Mixes' };
+const KIND_LABEL: Record<AlbumKind, string> = { album: 'Albums', episode: 'Podcasts', video: 'Videos', mix: 'Mixes' };
 
 export function ShelfFilterPanel({
   kinds,

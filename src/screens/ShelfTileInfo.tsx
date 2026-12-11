@@ -58,9 +58,10 @@ export function TileRatings({ h }: { h: HistoryItem }) {
 
 function Line({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+    <View style={{ gap: 2 }}>
       {children}
-      <T v="small" soft numberOfLines={1} style={{ flexShrink: 1 }}>
+      {/* Under the stars, not beside them: a tile is a third of the screen, and beside five stars a name like "Kristen" was cut to "Kris...". */}
+      <T v="small" soft numberOfLines={2}>
         {label}
       </T>
     </View>
