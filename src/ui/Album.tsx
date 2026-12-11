@@ -95,7 +95,7 @@ export function OpenButtons({ album, me, hasPlayer }: { album: Album; me: Pick<M
       ) : null}
       {others.length ? (
         <View style={{ gap: space.sm, alignItems: 'center' }}>
-          <T v="label">Also open in</T>
+          <T v="label">Or open in</T>
           <Row gap={space.sm} wrap style={{ justifyContent: 'center' }}>
             {others.map((o) => (
               <Button key={o.label} kind="secondary" small label={o.label} onPress={() => void openLink(o.url)} />
