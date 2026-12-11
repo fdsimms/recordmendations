@@ -356,7 +356,8 @@ export function Choice<V extends string | number | null>({
               paddingVertical: 9,
               paddingHorizontal: 15,
               borderRadius: radius.pill,
-              backgroundColor: on ? c.primary : c.surface,
+              // `fill`, not `surface`: a Choice usually sits in a Card, which is `surface`, and the pills vanished into it.
+              backgroundColor: on ? c.primary : c.fill,
               borderWidth: StyleSheet.hairlineWidth,
               borderColor: on ? c.primary : c.border,
               opacity: pressed ? 0.8 : 1,
