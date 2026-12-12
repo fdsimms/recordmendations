@@ -11,6 +11,7 @@ import { shortDate } from '../../shared/day';
 import { parseMusicLink, type ParsedLink } from '../../shared/links';
 import { QUEUE_MAX, type Album, type AlbumCandidate, type EpisodeCandidate, type Group, type QueuedRec, type ShareKind, type ShowCandidate } from '../../shared/types';
 import { get, messageOf, post, put } from '../lib/api';
+import { useMe } from '../lib/session';
 import { useClipboardHasText } from '../lib/useClipboardHasText';
 import { invalidate, useApi } from '../lib/useApi';
 import { lengthLabel } from '../ui/Album';
@@ -35,6 +36,7 @@ type PodcastResults = { shows: ShowCandidate[]; episodes: EpisodeCandidate[] };
 export function SendScreen() {
   const { groupId } = useLocalSearchParams<{ groupId?: string }>();
   const { data: groups } = useApi<Group[]>('/groups');
+  const me = useMe();
   const [mode, setMode] = useState<Mode>('albums');
   const [q, setQ] = useState('');
   const [albums, setAlbums] = useState<AlbumCandidate[] | null>(null);
@@ -152,7 +154,7 @@ export function SendScreen() {
       {mode === 'videos' && q.trim() && !link ? (
         <T soft>Videos and mixes come by link: copy the link where you watched or heard it, and paste it here.</T>
       ) : null}
-      {mode === 'podcasts' && !q.trim() && !show ? (
+      {mode === 'podcasts' && me.podcastService === 'overcast' && !q.trim() && !show ? (
         <T soft>Listen in Overcast? Use the Share button on the episode in Overcast, copy its link and paste it here. Friends who use Overcast will open that exact episode.</T>
       ) : null}
       {searching && !albums && !podcasts ? <Loading /> : null}
