@@ -11,6 +11,7 @@ import { shortDate } from '../../shared/day';
 import { parseMusicLink, type ParsedLink } from '../../shared/links';
 import { QUEUE_MAX, type Album, type AlbumCandidate, type EpisodeCandidate, type Group, type QueuedRec, type ShareKind, type ShowCandidate } from '../../shared/types';
 import { get, messageOf, post, put } from '../lib/api';
+import { useClipboardHasText } from '../lib/useClipboardHasText';
 import { invalidate, useApi } from '../lib/useApi';
 import { lengthLabel } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
@@ -46,6 +47,7 @@ export function SendScreen() {
   const link = parseMusicLink(q);
   const isLink = !!link;
   const seq = useRef(0);
+  const canPaste = useClipboardHasText();
 
   useEffect(() => {
     setError(null);
@@ -134,7 +136,7 @@ export function SendScreen() {
         />
         {!q ? (
           <Row>
-            <Button label="Paste a link" kind="ghost" small icon="link" onPress={() => void paste()} />
+            <Button label="Paste a link" kind="ghost" small icon="link" disabled={!canPaste} onPress={() => void paste()} />
           </Row>
         ) : null}
       </View>
