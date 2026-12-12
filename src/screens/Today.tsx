@@ -47,7 +47,7 @@ export function TodayScreen() {
       <View style={{ gap: space.md }}>
         {nameInNav ? null : <Wordmark size={26} />}
         {data ? (
-          <Row style={{ justifyContent: 'space-between' }}>
+          <Row wrap style={{ justifyContent: 'space-between' }}>
             <T v="small" soft>
               {longDate(data.dayKey)}
             </T>
@@ -82,7 +82,7 @@ function StreakPill({ count }: { count: number }) {
     <Row gap={6} style={{ backgroundColor: c.fill, paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.pill }}>
       <Icon name="disc" size={14} color={c.accent} />
       <T v="small" style={{ fontFamily: font.semi }}>
-        {count} albums in a row
+        Listened to {count} in a row
       </T>
     </Row>
   );
