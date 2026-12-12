@@ -388,8 +388,9 @@ export function Toggle({ label, hint, value, onChange }: { label: string; hint?:
         <T>{label}</T>
         {hint ? <T v="small" soft>{hint}</T> : null}
       </View>
-      <View style={{ width: 50, height: 30, borderRadius: 15, backgroundColor: value ? c.accent : c.fill, padding: 3, alignItems: value ? 'flex-end' : 'flex-start' }}>
-        <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: value ? c.onAccent : c.surface, borderWidth: value ? 0 : StyleSheet.hairlineWidth, borderColor: c.border }} />
+      <View style={{ width: 50, height: 30, borderRadius: 15, backgroundColor: value ? c.accent : c.inkFaint, padding: 3, alignItems: value ? 'flex-end' : 'flex-start' }}>
+        {/* Off is a mid gray track with a white knob in both themes: a track near the card's color reads as disabled, not off. */}
+        <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: value ? c.onAccent : c.onLightbox }} />
       </View>
     </Pressable>
   );
