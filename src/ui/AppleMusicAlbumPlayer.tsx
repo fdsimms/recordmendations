@@ -13,7 +13,7 @@ import { appleMusicAccess, askAppleMusic, pauseAppleMusic, playAppleAlbum, resum
 import { setAppleNowPlaying } from '../lib/appleNowPlaying';
 import { usePlayer } from '../lib/player';
 import { Icon } from './Icon';
-import { Button, Card, Row, T, tap } from './kit';
+import { Button, Card, IconButton, Row, T, tap } from './kit';
 import { Scrubber } from './Scrubber';
 import { radius, space, useColors } from './theme';
 
@@ -72,7 +72,7 @@ function NativeAlbum({ recId, albumId, album, embed }: { recId: string; albumId:
           <T numberOfLines={1}>{p!.title}</T>
           <Scrubber position={p!.position} duration={p!.duration} onSeek={seekAppleMusic} />
           <Row gap={space.xl} style={{ justifyContent: 'center' }}>
-            <Button small kind="secondary" label="Previous" onPress={() => void run(() => skipAppleMusic(-1))} />
+            <IconButton icon="skipBack" filled size={28} label="Previous track" onPress={() => void run(() => skipAppleMusic(-1))} />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={p!.playing ? 'Pause' : 'Play'}
@@ -85,7 +85,7 @@ function NativeAlbum({ recId, albumId, album, embed }: { recId: string; albumId:
             >
               <Icon name={p!.playing ? 'pause' : 'play'} size={26} color={c.onPrimary} fill={c.onPrimary} />
             </Pressable>
-            <Button small kind="secondary" label="Next" onPress={() => void run(() => skipAppleMusic(1))} />
+            <IconButton icon="skipForward" filled size={28} label="Next track" onPress={() => void run(() => skipAppleMusic(1))} />
           </Row>
         </Card>
       )}
