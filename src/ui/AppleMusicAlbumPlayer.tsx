@@ -72,7 +72,7 @@ function NativeAlbum({ recId, albumId, album, embed }: { recId: string; albumId:
           <T numberOfLines={1}>{p!.title}</T>
           <Scrubber position={p!.position} duration={p!.duration} onSeek={seekAppleMusic} />
           <Row gap={space.xl} style={{ justifyContent: 'center' }}>
-            <IconButton icon="skipBack" filled size={28} label="Previous track" onPress={() => void run(() => skipAppleMusic(-1))} />
+            <IconButton icon="skipPrevious" filled size={28} label="Previous track" onPress={() => void run(() => skipAppleMusic(-1))} />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={p!.playing ? 'Pause' : 'Play'}
@@ -85,7 +85,7 @@ function NativeAlbum({ recId, albumId, album, embed }: { recId: string; albumId:
             >
               <Icon name={p!.playing ? 'pause' : 'play'} size={26} color={c.onPrimary} fill={c.onPrimary} />
             </Pressable>
-            <IconButton icon="skipForward" filled size={28} label="Next track" onPress={() => void run(() => skipAppleMusic(1))} />
+            <IconButton icon="skipNext" filled size={28} label="Next track" onPress={() => void run(() => skipAppleMusic(1))} />
           </Row>
         </Card>
       )}

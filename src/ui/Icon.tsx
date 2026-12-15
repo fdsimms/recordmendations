@@ -27,8 +27,8 @@ const PATHS = {
   copy: 'M9 9h11v11H9z M5 15H4V4h11v1',
   play: 'M8 5v14l11-7z',
   pause: 'M7 5h3v14H7z M14 5h3v14h-3z',
-  skipBack: 'M6 5v14 M19 5v14L9 12z',
-  skipForward: 'M18 5v14 M5 5v14l10-7z',
+  skipNext: 'M5 5v14l10-7z M18 5v14',
+  skipPrevious: 'M19 5v14L9 12z M6 5v14',
   flag: 'M5 21V4 M5 4h11l-2 4 2 4H5',
   print: 'M7 9V3h10v6 M7 17H4v-7h16v7h-3 M7 14h10v7H7z',
 } as const;
