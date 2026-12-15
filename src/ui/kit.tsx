@@ -279,7 +279,7 @@ export function Button({
 }
 
 /** A round icon-only button, for a header or a row's end. */
-export function IconButton({ icon, onPress, label, color, size: s = 22 }: { icon: IconName; onPress: () => void; label: string; color?: string; size?: number }) {
+export function IconButton({ icon, onPress, label, color, size: s = 22, filled }: { icon: IconName; onPress: () => void; label: string; color?: string; size?: number; filled?: boolean }) {
   const c = useColors();
   return (
     <Pressable
@@ -292,7 +292,7 @@ export function IconButton({ icon, onPress, label, color, size: s = 22 }: { icon
       }}
       style={({ pressed }) => ({ padding: 6, borderRadius: radius.pill, opacity: pressed ? 0.6 : 1 })}
     >
-      <Icon name={icon} size={s} color={color ?? c.ink} />
+      <Icon name={icon} size={s} color={color ?? c.ink} fill={filled ? color ?? c.ink : undefined} />
     </Pressable>
   );
 }
