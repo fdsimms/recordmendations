@@ -23,10 +23,26 @@ export function appleMusicAccess(): MusicAccess {
   return appleMusicAvailable ? appleMusicNative!.status() : 'unavailable';
 }
 
-/** Shows iOS's permission prompt the first time. */
+const accessListeners = new Set<() => void>();
+
+/** Shows iOS's permission prompt the first time. Every screen reading `useAppleAccess` hears the answer. */
 export async function askAppleMusic(): Promise<MusicAccess> {
   if (!appleMusicAvailable) return 'unavailable';
-  return appleMusicNative!.authorize();
+  const access = await appleMusicNative!.authorize();
+  accessListeners.forEach((l) => l());
+  return access;
+}
+
+/** `appleMusicAccess`, kept current: the pick's player and its track list both read it, and either can be the one that asks. */
+export function useAppleAccess(): MusicAccess {
+  const [access, setAccess] = useState<MusicAccess>(appleMusicAccess);
+  useEffect(() => {
+    const l = () => setAccess(appleMusicAccess());
+    accessListeners.add(l);
+    l();
+    return () => void accessListeners.delete(l);
+  }, []);
+  return access;
 }
 
 export const DENIED_COPY = 'Apple Music is off for Recordmendations. Turn it on in the Settings app, under Recordmendations, then Media & Apple Music.';
