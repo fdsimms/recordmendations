@@ -8,12 +8,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { albumDayKey, dayLabel } from '../../shared/day';
 import { lyricsSearchUrl } from '../../shared/links';
-import { COMMENT_MAX, kindNoun, NOTE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, trackKey, type Delivery, type RecDetail, type Review, type Track } from '../../shared/types';
+import { COMMENT_MAX, kindNoun, NOTE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, trackKey, type Delivery, type Me, type RecDetail, type Review, type Track } from '../../shared/types';
 import { del, messageOf, patch, post } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
+import { useAlbumPlayback } from '../lib/albumPlayback';
 import { openLink } from '../lib/open';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
+import { AlbumTrackControls, PlayingBars } from '../ui/AlbumTrackControls';
 import { AlbumFacts, AlbumTitle, OpenButtons, SenderNote, duration } from '../ui/Album';
 import { MediaPlayer, hasInAppPlayer } from '../ui/MediaPlayer';
 import { MomentQuote, PinnedMoment } from '../ui/MomentQuote';
@@ -119,7 +121,7 @@ export function RecScreen() {
           </Card>
         </Section>
       ) : null}
-      {data.album.tracks.length > 0 ? <Tracklist artist={data.album.artist} tracks={data.album.tracks} mine={mine} reviews={others} pickedBy={{ name: data.from.name, keys: data.favoriteTracks, lines: data.favoriteLines, own: isSender }} onChange={setMine} /> : null}
+      <Tracklist recId={data.id} album={data.album} me={me} artist={data.album.artist} tracks={data.album.tracks} mine={mine} reviews={others} pickedBy={{ name: data.from.name, keys: data.favoriteTracks, lines: data.favoriteLines, own: isSender }} onChange={setMine} />
     </>
   );
   const rest = (
@@ -285,9 +287,14 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
   );
 }
 
-/** `pickedBy` is the sender's own favorites: a line under the title for the people they sent it to, a heart for the sender. */
-function Tracklist({ artist, tracks, mine, reviews, pickedBy, onChange }: { artist: string; tracks: Track[]; mine: Delivery | null; reviews: Review[]; pickedBy: { name: string; keys: string[]; lines: Record<string, string>; own: boolean }; onChange: (d: Delivery) => void }) {
+/**
+ * `pickedBy` is the sender's own favorites: a line under the title for the people they sent it to, a heart for the sender.
+ * For an Apple Music album that plays in the app a row is a button: tap a track to play from it, and
+ * the playing one holds the scrubber and controls (useAlbumPlayback).
+ */
+function Tracklist({ recId, album, me, artist, tracks, mine, reviews, pickedBy, onChange }: { recId: string; album: RecDetail['album']; me: Me; artist: string; tracks: Track[]; mine: Delivery | null; reviews: Review[]; pickedBy: { name: string; keys: string[]; lines: Record<string, string>; own: boolean }; onChange: (d: Delivery) => void }) {
   const c = useColors();
+  const playback = useAlbumPlayback(recId, album, me);
   const discs = new Set(tracks.map((t) => t.disc)).size > 1;
   const favs = new Set(mine?.mine.favoriteTracks ?? []);
   const toggle = async (key: string) => {
@@ -301,40 +308,89 @@ function Tracklist({ artist, tracks, mine, reviews, pickedBy, onChange }: { arti
       notify("Couldn't save that", messageOf(e));
     }
   };
+  // Playing something that isn't one of the listed tracks (or an album with none listed): its controls still show, above the rows.
+  const orphan = playback?.current && playback.index < 0 ? playback : null;
+  if (!tracks.length && !orphan) return null;
   return (
-    <Section title={mine ? 'Tracks · tap the heart on your favorites' : 'Tracks'}>
+    <Section title={tracks.length ? 'Tracks' : 'Now playing'}>
+      {playback && tracks.length ? (
+        <T v="small" soft>
+          Tap a track to play it.
+        </T>
+      ) : null}
+      {mine && tracks.length ? (
+        <T v="small" soft>
+          Tap the heart on your favorites.
+        </T>
+      ) : null}
       <Card style={{ gap: 0, paddingVertical: space.sm }}>
+        {orphan ? (
+          <View style={{ gap: space.xs, paddingTop: space.sm }}>
+            <T numberOfLines={1}>{orphan.current!.title}</T>
+            <AlbumTrackControls playback={orphan} />
+          </View>
+        ) : null}
         {tracks.map((t, i) => {
           const key = trackKey(t);
           const lovedBy = reviews.filter((r) => r.favoriteTracks.includes(key)).map((r) => r.name);
           const on = favs.has(key);
           const senderLoves = pickedBy.keys.includes(key);
-          return (
-            <View key={key}>
-              {i > 0 ? <Divider /> : null}
-              <Row gap={space.md} style={{ paddingVertical: 10 }}>
-                <T v="small" soft style={{ width: discs ? 34 : 22, textAlign: 'right' }}>
-                  {discs ? `${t.disc}.${t.number}` : t.number}
+          const isCur = !!playback?.current && playback.index === i;
+          const bars = isCur && playback!.current!.playing;
+          const lead = (
+            <>
+              <View style={{ width: discs ? 34 : 22, alignItems: 'flex-end' }}>
+                {bars ? (
+                  <PlayingBars color={c.accent} />
+                ) : (
+                  <T v="small" soft>
+                    {discs ? `${t.disc}.${t.number}` : t.number}
+                  </T>
+                )}
+              </View>
+              {pickedBy.own ? <View style={{ width: 16 }}>{senderLoves ? <Icon name="heart" size={16} color={c.pink} fill={c.pink} /> : null}</View> : null}
+              <View style={{ flex: 1 }}>
+                <T numberOfLines={2} color={isCur ? c.accent : undefined} style={isCur ? { fontFamily: font.semi } : undefined}>
+                  {t.title}
                 </T>
-                {pickedBy.own ? <View style={{ width: 16 }}>{senderLoves ? <Icon name="heart" size={16} color={c.pink} fill={c.pink} /> : null}</View> : null}
-                <View style={{ flex: 1 }}>
-                  <T numberOfLines={2}>{t.title}</T>
-                  {pickedBy.own && pickedBy.lines[key] ? (
-                    <T v="small" soft>
-                      "{pickedBy.lines[key]}"
-                    </T>
-                  ) : null}
-                  {senderLoves && !pickedBy.own ? (
-                    <T v="small" color={c.pink}>
-                      ♥ {pickedBy.name}'s favorite
-                    </T>
-                  ) : null}
-                  {lovedBy.length ? (
-                    <T v="small" color={c.accent}>
-                      ♥ {lovedBy.join(', ')}
-                    </T>
-                  ) : null}
-                </View>
+                {pickedBy.own && pickedBy.lines[key] ? (
+                  <T v="small" soft>
+                    "{pickedBy.lines[key]}"
+                  </T>
+                ) : null}
+                {senderLoves && !pickedBy.own ? (
+                  <T v="small" color={c.pink}>
+                    ♥ {pickedBy.name}'s favorite
+                  </T>
+                ) : null}
+                {lovedBy.length ? (
+                  <T v="small" color={c.accent}>
+                    ♥ {lovedBy.join(', ')}
+                  </T>
+                ) : null}
+              </View>
+            </>
+          );
+          return (
+            <View key={key} style={isCur ? { backgroundColor: c.fill, borderRadius: radius.md, marginHorizontal: -space.sm, paddingHorizontal: space.sm } : undefined}>
+              {i > 0 && !isCur && playback?.index !== i - 1 ? <Divider /> : null}
+              <Row gap={space.md} style={{ paddingVertical: 10 }}>
+                {playback ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${bars ? 'Pause' : 'Play'} ${t.title}`}
+                    onPress={() => {
+                      tap();
+                      if (isCur) playback.toggle();
+                      else playback.playTrack(i);
+                    }}
+                    style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 36 }}
+                  >
+                    {lead}
+                  </Pressable>
+                ) : (
+                  lead
+                )}
                 <Pressable onPress={() => void openLink(lyricsSearchUrl(artist, t.title))} hitSlop={10} accessibilityRole="link" accessibilityLabel={`Lyrics for ${t.title}`}>
                   <Icon name="note" size={18} color={c.inkFaint} />
                 </Pressable>
@@ -347,6 +403,7 @@ function Tracklist({ artist, tracks, mine, reviews, pickedBy, onChange }: { arti
                   </Pressable>
                 ) : null}
               </Row>
+              {isCur ? <AlbumTrackControls playback={playback!} /> : null}
             </View>
           );
         })}

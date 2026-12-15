@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appleAlbumId, appleAlbumsFrom, applePlayback, artworkAt, cleanListening, mergeAlbums } from '../../shared/appleMusic.ts';
+import { appleAlbumId, appleAlbumsFrom, applePlayback, artworkAt, cleanListening, currentTrackIndex, mergeAlbums } from '../../shared/appleMusic.ts';
 
 const art = 'https://is1-ssl.mzstatic.com/image/thumb/Music/abc/{w}x{h}bb.jpg';
 const item = (id: string, type: string, name?: string, artistName?: string) => ({ id, type, attributes: { ...(name ? { name } : {}), ...(artistName ? { artistName } : {}), artwork: { url: art } } });
@@ -65,5 +65,24 @@ describe('applePlayback', () => {
   });
   it('always embeds an album with no catalog id', () => {
     expect(applePlayback(null, 'authorized')).toBe('embed');
+  });
+});
+
+describe('currentTrackIndex', () => {
+  const titles = ['Walk On', 'See the Sky About To Rain', 'Revolution Blues', 'Walk On'];
+  it('matches a title regardless of case and punctuation', () => {
+    expect(currentTrackIndex(titles, 'see the sky about to rain')).toBe(1);
+    expect(currentTrackIndex(titles, 'Revolution Blues!')).toBe(2);
+  });
+  it('matches a title Apple has added to', () => {
+    expect(currentTrackIndex(titles, 'Revolution Blues (Remastered)')).toBe(2);
+  });
+  it('prefers the track last tapped when titles repeat', () => {
+    expect(currentTrackIndex(titles, 'Walk On')).toBe(0);
+    expect(currentTrackIndex(titles, 'Walk On', 3)).toBe(3);
+  });
+  it('is -1 when nothing matches or nothing is playing', () => {
+    expect(currentTrackIndex(titles, 'Motion Pictures')).toBe(-1);
+    expect(currentTrackIndex(titles, '')).toBe(-1);
   });
 });
