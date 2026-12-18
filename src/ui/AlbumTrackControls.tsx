@@ -3,9 +3,8 @@
  * (Rec.tsx's Tracklist, driven by useAlbumPlayback), plus the bars that stand in for its number
  * while it plays.
  */
-import React from 'react';
-import { Pressable, View } from 'react-native';
-import Svg, { Rect } from 'react-native-svg';
+import React, { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Pressable, View } from 'react-native';
 import type { AlbumPlayback } from '../lib/albumPlayback';
 import { seekAppleMusic } from '../lib/appleMusic';
 import { Icon } from './Icon';
@@ -13,13 +12,48 @@ import { IconButton, Row, tap } from './kit';
 import { Scrubber } from './Scrubber';
 import { radius, space, useColors } from './theme';
 
+/** Three bars that bounce while the track plays (the row only shows it then). Still for anyone with reduced motion on. */
+const BAR_LOOPS = [
+  { low: 6, high: 14, duration: 420 },
+  { low: 4, high: 16, duration: 560 },
+  { low: 8, high: 12, duration: 480 },
+];
+
 export function PlayingBars({ color }: { color: string }) {
+  const heights = useRef(BAR_LOOPS.map((b) => new Animated.Value(b.low + (b.high - b.low) / 2))).current;
+  const [still, setStill] = useState(false);
+
+  useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled().then(setStill);
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    if (still) return;
+    const loops = heights.map((h, i) => {
+      const { low, high, duration } = BAR_LOOPS[i];
+      return Animated.loop(
+        Animated.sequence([
+          Animated.timing(h, { toValue: high, duration, easing: Easing.inOut(Easing.quad), useNativeDriver: false }),
+          Animated.timing(h, { toValue: low, duration, easing: Easing.inOut(Easing.quad), useNativeDriver: false }),
+        ]),
+      );
+    });
+    loops.forEach((l) => l.start());
+    return () => loops.forEach((l) => l.stop());
+  }, [heights, still]);
+
   return (
-    <Svg width={16} height={16} viewBox="0 0 16 16" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Rect x={2} y={6} width={3} height={8} rx={1} fill={color} />
-      <Rect x={6.5} y={2} width={3} height={12} rx={1} fill={color} />
-      <Rect x={11} y={8} width={3} height={6} rx={1} fill={color} />
-    </Svg>
+    <View
+      style={{ width: 16, height: 16, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingHorizontal: 2 }}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {heights.map((h, i) => (
+        <Animated.View key={i} style={{ width: 3, height: h, borderRadius: 1, backgroundColor: color }} />
+      ))}
+    </View>
   );
 }
 
