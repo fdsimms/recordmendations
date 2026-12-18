@@ -88,7 +88,12 @@ export function RecScreen() {
       </Row>
       <View style={{ gap: space.md }}>
         <AlbumTitle album={data.album} big />
-        <AlbumFacts album={data.album} extra={mine ? [dayLabel(mine.dayKey, todayKey)] : []} />
+        <AlbumFacts album={data.album} />
+        {mine ? (
+          <T v="small" soft>
+            {arrivedLabel(mine.dayKey, todayKey)}
+          </T>
+        ) : null}
       </View>
       {isSender ? <SenderTools rec={data} onChanged={reload} /> : <SenderNote featured note={data.note} from={data.from.name} meaning={data.meaning} />}
       {!isSender ? <FavoriteTracks name={data.from.name} tracks={data.album.tracks} keys={data.favoriteTracks} lines={data.favoriteLines} /> : null}
@@ -177,6 +182,12 @@ export function RecScreen() {
   );
 }
 
+/** "Arrived today", "Arrived Saturday": when it reached you, which isn't a fact about the album, so it isn't one of its chips. */
+function arrivedLabel(dayKey: string, todayKey: string): string {
+  const day = dayLabel(dayKey, todayKey);
+  return `Arrived ${day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : day}`;
+}
+
 // ==== Your review ====
 
 /**
@@ -246,9 +257,11 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
               void save({ rating });
             }}
           />
-          <T v="small" soft>
-            {ratingWord(d.mine.rating)}
-          </T>
+          {d.mine.rating ? (
+            <T v="small" soft>
+              {ratingWord(d.mine.rating)}
+            </T>
+          ) : null}
         </View>
       ) : null}
       {settled ? (
@@ -271,18 +284,19 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
           </T>
         </Row>
       </Pressable>
+      {/* The button appears once there's something to send, as on Today, rather than waiting disabled under an empty form. */}
       {submitted && !waiting ? (
         <T v="small" soft>
           Submitted. The group can see your take.
         </T>
-      ) : (
+      ) : hasContent ? (
         <View style={{ gap: space.sm }}>
-          <Button label={submitted ? 'Update your take' : 'Submit your take'} onPress={submit} busy={busy} disabled={!hasContent} />
+          <Button label={submitted ? 'Update your take' : 'Submit your take'} onPress={submit} busy={busy} />
           <T v="small" soft>
             {submitted ? 'Your changes are saved here. The group sees them when you update.' : 'Your take is saved here. The group sees it when you submit.'}
           </T>
         </View>
-      )}
+      ) : null}
     </Card>
   );
 }
@@ -348,7 +362,7 @@ function Tracklist({ recId, album, me, artist, tracks, mine, reviews, pickedBy, 
                   </T>
                 )}
               </View>
-              {pickedBy.own ? <View style={{ width: 16 }}>{senderLoves ? <Icon name="heart" size={16} color={c.pink} fill={c.pink} /> : null}</View> : null}
+              {pickedBy.own ? <View style={{ width: 16 }}>{senderLoves ? <Icon name="heart" size={16} color={c.star} fill={c.star} /> : null}</View> : null}
               <View style={{ flex: 1 }}>
                 <T numberOfLines={2} color={isCur ? c.accent : undefined} style={isCur ? { fontFamily: font.semi } : undefined}>
                   {t.title}
@@ -359,7 +373,7 @@ function Tracklist({ recId, album, me, artist, tracks, mine, reviews, pickedBy, 
                   </T>
                 ) : null}
                 {senderLoves && !pickedBy.own ? (
-                  <T v="small" color={c.pink}>
+                  <T v="small" color={c.accent}>
                     ♥ {pickedBy.name}'s favorite
                   </T>
                 ) : null}
@@ -437,8 +451,8 @@ function ReviewCard({ r, todayKey, recId }: { r: Review; todayKey: string; recId
         </T>
       ) : !r.rating && !r.note && r.listenedAt ? (
         <Row gap={space.sm}>
-          <View style={{ width: 22, height: 22, borderRadius: radius.pill, backgroundColor: c.mint, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="check" size={14} color={c.highlightInk} strokeWidth={3} />
+          <View style={{ width: 22, height: 22, borderRadius: radius.pill, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="check" size={14} color={c.onAccent} strokeWidth={3} />
           </View>
           <View style={{ flex: 1 }}>
             <T style={{ fontFamily: font.semi }}>Listened</T>

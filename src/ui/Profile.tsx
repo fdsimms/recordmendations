@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import type { ProfilePick } from '../../shared/types';
 import { AlbumArt } from './AlbumArt';
 import { T } from './kit';
-import { radius, space, useColors } from './theme';
+import { font, radius, space, useColors } from './theme';
 
 const ART = 100;
 
@@ -39,7 +39,7 @@ export function PickGrid({ picks, showGroup }: { picks: ProfilePick[]; showGroup
           style={{ width: ART, gap: 4 }}
         >
           <AlbumArt uri={p.album.artworkUrl} size={ART} wide={p.album.kind === 'video'} />
-          <T v="small" numberOfLines={2} style={{ fontWeight: '700' }}>
+          <T v="small" numberOfLines={2} style={{ fontFamily: font.semi }}>
             {p.album.title}
           </T>
           {showGroup ? (
@@ -58,17 +58,28 @@ export function PickGrid({ picks, showGroup }: { picks: ProfilePick[]; showGroup
   );
 }
 
-/** A small pill: pink or mint highlighter behind dark ink, or a plain one that can be tapped. */
-export function Chip({ label, tone, onPress }: { label: string; tone: 'mint' | 'pink'; onPress?: () => void }) {
+/**
+ * A small pill: a group that can be tapped, filled, or a fact like a genre, outlined like an album's
+ * facts. Not the mint and pink highlighter, which is kept for album titles and artists.
+ */
+export function Chip({ label, onPress }: { label: string; onPress?: () => void }) {
   const c = useColors();
   return (
     <Pressable
       disabled={!onPress}
       onPress={onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      style={{ backgroundColor: tone === 'mint' ? c.mint : c.pink, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: space.lg }}
+      style={({ pressed }) => ({
+        backgroundColor: onPress ? c.fill : c.surface,
+        borderWidth: 1,
+        borderColor: c.border,
+        borderRadius: radius.pill,
+        paddingVertical: 6,
+        paddingHorizontal: space.lg,
+        opacity: pressed ? 0.8 : 1,
+      })}
     >
-      <T v="small" color={c.highlightInk} style={{ fontWeight: '700' }}>
+      <T v="small" color={onPress ? c.ink : c.inkSoft} style={onPress ? { fontFamily: font.semi } : undefined}>
         {label}
       </T>
     </Pressable>

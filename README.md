@@ -59,7 +59,7 @@ other, and every morning the next one arrives. It also works for a small group o
   leave. A group always has one: when the last admin leaves, whoever joined next takes over.
 - **Invite-only.** On the live server, a new email can only sign up after opening a group's invite
   link (or being on the `SIGNUP_EMAILS` list). Anyone with an account signs in as usual.
-- **Report and block.** A flag on a comment, a note, an album someone sent, or a person in a group opens a
+- **Report and block.** A "…" button on a comment, a note, an album someone sent, or a person in a group opens a
   sheet to report it, block them, or both. A report is saved and emailed to `REPORTS_EMAIL` with what
   was written. Blocking hides that person's comments, notes and albums from the person who blocked them
   (and stops their notifications and deliveries); they aren't told. Blocked people are listed in

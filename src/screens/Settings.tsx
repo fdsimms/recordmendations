@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { PODCAST_SERVICE_NAMES, PODCAST_SERVICES, SERVICE_NAMES, SERVICES } from '../../shared/links';
 import type { Group, Me } from '../../shared/types';
+import { hourLabel } from '../../shared/day';
 import { del, messageOf } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
 import { pushCopy, pushPermission, pushSupported, registerForPush } from '../lib/push';
@@ -13,11 +14,12 @@ import { AboutLinks } from './AboutLinks';
 import { AppleMusicSettings } from './AppleMusicSettings';
 import { TranscriptSettings } from './TranscriptSettings';
 import { BlockedPeople } from './BlockedPeople';
-import { Avatar, Button, Card, Choice, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
+import { Avatar, Button, Card, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
+import { PickerRow } from '../ui/PickerRow';
+import { ALL_HOURS } from '../ui/HourChoice';
 import { useAppearance, type AppearanceChoice } from '../ui/appearance';
 import { space } from '../ui/theme';
 import { JoinWithCodeButton } from './Join';
-import { HourChoice } from '../ui/HourChoice';
 import { StatusKeyCard } from './StatusKeyCard';
 
 export function SettingsScreen() {
@@ -67,22 +69,17 @@ export function SettingsScreen() {
 
       <Section title="Listening">
         <Card style={{ gap: space.lg }}>
-          <View style={{ gap: space.md }}>
-            <T>Open albums in</T>
-            <Choice options={SERVICES.map((s) => ({ value: s, label: SERVICE_NAMES[s] }))} value={me.service} onChange={(service) => void save({ service })} />
-          </View>
+          <PickerRow label="Open albums in" options={SERVICES.map((s) => ({ value: s, label: SERVICE_NAMES[s] }))} value={me.service} onChange={(service) => void save({ service })} />
           <Divider />
-          <View style={{ gap: space.md }}>
-            <T>Open podcasts in</T>
-            <Choice options={PODCAST_SERVICES.map((s) => ({ value: s, label: PODCAST_SERVICE_NAMES[s] }))} value={me.podcastService} onChange={(podcastService) => void save({ podcastService })} />
+          <View style={{ gap: space.sm }}>
+            <PickerRow label="Open podcasts in" options={PODCAST_SERVICES.map((s) => ({ value: s, label: PODCAST_SERVICE_NAMES[s] }))} value={me.podcastService} onChange={(podcastService) => void save({ podcastService })} />
             <T v="small" soft>
               Pocket Casts opens the episode when it has it. Overcast can only open the show, so you'd look for the episode in its list. Most episodes can also play right in your browser.
             </T>
           </View>
           <Divider />
-          <View style={{ gap: space.md }}>
-            <T>New picks arrive at</T>
-            <HourChoice value={me.dropHour} onChange={(dropHour) => void save({ dropHour })} />
+          <View style={{ gap: space.sm }}>
+            <PickerRow label="New picks arrive at" options={ALL_HOURS.map((h) => ({ value: h, label: hourLabel(h) }))} value={me.dropHour} onChange={(dropHour) => void save({ dropHour })} />
             <T v="small" soft>
               {me.timeZone === deviceZone ? `Your time zone: ${me.timeZone.replace(/_/g, ' ')}.` : `Set to ${me.timeZone.replace(/_/g, ' ')}, but this device is in ${deviceZone.replace(/_/g, ' ')}.`}
             </T>
@@ -119,13 +116,10 @@ export function SettingsScreen() {
         </Card>
       </Section>
 
-      <Section title="dundundun">
-        <StatusKeyCard />
-      </Section>
-
       <Section title="Appearance">
-        <Card>
-          <Choice<AppearanceChoice>
+        <Card style={{ gap: space.sm }}>
+          <PickerRow<AppearanceChoice>
+            label="Light or dark"
             options={[
               { value: 'system', label: 'Match my device' },
               { value: 'light', label: 'Light' },
@@ -151,6 +145,11 @@ export function SettingsScreen() {
           <Button label="Start a group" kind="ghost" icon="plus" onPress={() => router.push('/group-new')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
           <JoinWithCodeButton />
         </Card>
+      </Section>
+
+      {/* Another app reading what's due, which most people never use, so it sits near the end rather than among the everyday settings. */}
+      <Section title="Connections">
+        <StatusKeyCard />
       </Section>
 
       <Section title="Account">

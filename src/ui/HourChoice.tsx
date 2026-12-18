@@ -4,7 +4,7 @@ import { Choice } from './kit';
 
 /** The usual times to offer first; "Other" opens every hour of the day. */
 export const DROP_HOURS = [5, 6, 7, 8, 9, 10, 12, 17];
-const ALL_HOURS = Array.from({ length: 24 }, (_, h) => h);
+export const ALL_HOURS = Array.from({ length: 24 }, (_, h) => h);
 const OTHER = 'other';
 
 /** Picks the hour an album arrives: a few common times, or any hour through "Other". */

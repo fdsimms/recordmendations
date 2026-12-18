@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeFilterCount, listenedTo, matchesFilters, NO_FILTERS, othersRating, scoreOf, sortShelf, yourRating } from '../../shared/shelf.ts';
+import { activeFilterCount, listenedTo, matchesFilters, NO_FILTERS, othersRating, scoreOf, SHELF_TOOLS_FROM, showShelfTools, sortShelf, yourRating } from '../../shared/shelf.ts';
 import type { AlbumKind, HistoryItem } from '../../shared/types.ts';
 
 const who = { id: 'u', name: 'Josh' } as HistoryItem['from'];
@@ -90,5 +90,19 @@ describe('yourRating and othersRating', () => {
     const got = { ...item('r', 'R', { ratings: [[3, true]] }), otherRatings: [{ who: ben, rating: 5 }] };
     expect(othersRating(got)).toEqual({ kind: 'one', name: 'Ben', rating: 5 });
     expect(othersRating(item('r', 'R', { ratings: [[3, true]] }))).toBeNull();
+  });
+});
+
+describe('showShelfTools', () => {
+  const plain = { filter: 'all', person: null, filters: NO_FILTERS, sort: 'newest' as const };
+  it('waits until there is enough on the shelf to filter', () => {
+    expect(showShelfTools(SHELF_TOOLS_FROM - 1, plain)).toBe(false);
+    expect(showShelfTools(SHELF_TOOLS_FROM, plain)).toBe(true);
+  });
+  it('stays while anything is filtered or sorted, however little is left', () => {
+    expect(showShelfTools(1, { ...plain, filter: 'sent' })).toBe(true);
+    expect(showShelfTools(1, { ...plain, person: 'u' })).toBe(true);
+    expect(showShelfTools(1, { ...plain, filters: { ...NO_FILTERS, rating: 'five' } })).toBe(true);
+    expect(showShelfTools(1, { ...plain, sort: 'title' })).toBe(true);
   });
 });

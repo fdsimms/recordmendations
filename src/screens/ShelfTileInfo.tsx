@@ -24,7 +24,7 @@ export function PickBadge({ h }: { h: HistoryItem }) {
   );
 }
 
-/** Your rating in the star color, then the others' in mint. Only the lines that exist are drawn. */
+/** Your rating, then the others', each on a line named for whose it is. Only the lines that exist are drawn. */
 export function TileRatings({ h }: { h: HistoryItem }) {
   const c = useColors();
   const mine = yourRating(h);
@@ -38,12 +38,12 @@ export function TileRatings({ h }: { h: HistoryItem }) {
       ) : null}
       {others?.kind === 'one' ? (
         <Line label={others.name}>
-          <Stars value={others.rating} size={12} color={c.mint} who={others.name} />
+          <Stars value={others.rating} size={12} who={others.name} />
         </Line>
       ) : null}
       {others?.kind === 'average' ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }} accessible accessibilityLabel={`Average rating ${others.average.toFixed(1)} from ${others.count} people`}>
-          <Star size={12} filled color={c.mint} outline={c.border} />
+          <Star size={12} filled color={c.star} outline={c.border} />
           <T v="small" style={{ fontFamily: font.semi }}>
             {others.average.toFixed(1)}
           </T>
