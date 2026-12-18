@@ -92,8 +92,9 @@ export async function reportContent(ctx: Ctx, user: UserRow, input: ReportInput)
   if (subjectId === user.id) throw new HttpError(400, "You can't report yourself.");
 
   const now = ctx.now();
+  const reportId = newId();
   db.prepare('INSERT INTO reports (id, reporter_id, subject_id, kind, target_id, reason, details, excerpt, created_at, group_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
-    newId(),
+    reportId,
     user.id,
     subjectId,
     kind,
@@ -117,6 +118,9 @@ export async function reportContent(ctx: Ctx, user: UserRow, input: ReportInput)
         subject ? `About: ${displayName(subject)} <${subject.email}>` : '',
         excerpt ? `What they wrote:\n${excerpt}` : '',
         where ? `Where: ${ctx.webUrl.replace(/\/$/, '')}${where}` : '',
+        // The commands for acting on it (server/scripts/moderate.ts); each says what it would do until rerun with --yes.
+        kind === 'person' ? '' : `To take it down: fly ssh console -C 'node server/scripts/moderate.ts remove ${reportId}'`,
+        subject ? `To remove their account: fly ssh console -C 'node server/scripts/moderate.ts remove-account ${reportId}'` : '',
       ]
         .filter(Boolean)
         .join('\n\n'),

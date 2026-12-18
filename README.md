@@ -65,15 +65,20 @@ other, and every morning the next one arrives. It also works for a small group o
   (and stops their notifications and deliveries); they aren't told. Blocked people are listed in
   Settings, where they can be unblocked. A group's admins also see its open reports on the group's page
   (never who reported) and can mark them handled.
+- **Word filter.** Every name, note and comment is refused, with a message saying which, if it holds a slur or
+  tells someone to kill themselves (`server/src/wordFilter.ts`, matched by whole word, so ordinary
+  swearing and words that merely contain one get through). Favorite lines aren't filtered, since they quote lyrics, and
+  nor are reports, so they can quote what they report.
 - **App Review account.** Apple's reviewers can't read an email or follow an invite, so one email
   (`REVIEW_EMAIL`) signs in with one fixed six-digit code (`REVIEW_CODE`) and no email is sent. The account
   gets a "Demo group" with made-up members, an album that arrived today, another from yesterday, notes and
   comments to report or block. It's rebuilt on every sign-in, so deleting the account (which reviewers
   check) leaves nothing broken. It opens only that account and does nothing until both are set. Put the
   email and code in App Store Connect, under App Review Information, "Sign-in required".
-- **Privacy policy and support.** `public/privacy.html` and `public/support.html`, served at
-  recordmendations.com/privacy.html and /support.html (the URLs App Store Connect asks for), linked from
-  Settings and the sign-in screen. The contact address in them is hello@recordmendations.com. If what the
+- **Privacy policy, terms and support.** `public/privacy.html`, `public/terms.html` and `public/support.html`,
+  served at recordmendations.com/privacy.html, /terms.html and /support.html (privacy and support are the URLs
+  App Store Connect asks for), linked from Settings and the sign-in screen, which says that signing in agrees
+  to the terms. The contact address in them is hello@recordmendations.com. If what the
   app keeps or who it sends data to changes, change the policy in the same PR.
 - **Printed invites.** "Print an invite" on a group's page makes a page to give someone: their name,
   a note, and a QR code that opens the invite, with the link and code written out.
@@ -140,6 +145,25 @@ Once:
 3. **iPhone app.** `npx eas-cli init` once (it creates the Expo project and writes its id into
    app.json; notifications need it), then `npm run build:ios` on the Mac builds it locally, and
    `npx eas-cli submit -p ios` sends it to TestFlight for both phones.
+
+## Acting on a report
+
+The terms promise every report is looked at within 24 hours, and that what breaks them comes down,
+with the account that posted it. A group's admins can remove someone from their group; anything more
+is done on the server with `server/scripts/moderate.ts` (logic in `server/src/takedown.ts`). Each
+report email ends with the commands for that report. Each one says what it would do, and only does
+it when run again with `--yes`:
+
+```bash
+fly ssh console -C 'node server/scripts/moderate.ts reports --db /data/recordmendations.db'
+fly ssh console -C 'node server/scripts/moderate.ts remove <report id> --yes'
+fly ssh console -C 'node server/scripts/moderate.ts remove-account <report id or email> --yes'
+```
+
+`remove` deletes a reported comment, or clears a reported note (on an album someone sent, what they
+wrote on it; on a review, the note), and marks the report handled. `remove-account` removes the account
+the report is about exactly as Delete my account does, and marks every report about them handled.
+Coming back would take a new invite link, and an admin who makes a new one shuts the old one.
 
 ## Bringing over the old app
 

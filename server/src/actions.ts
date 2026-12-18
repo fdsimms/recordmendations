@@ -12,11 +12,20 @@ import { getAlbum } from './albums.ts';
 import { hasBlocked } from './blocks.ts';
 import { clearListening } from './listening.ts';
 import { pinnedMoment } from './transcripts.ts';
+import { blockedWordMessage, hasBlockedWord } from './wordFilter.ts';
 import { canSeeRec, deliveryRow, displayName, groupShares, isAdmin, isMember, recRow, submittedDraft, draftOf, usesRatings } from './views.ts';
 
-const text = (v: unknown, max: number, what: string) => {
+/** Text as typed, trimmed and held to `max`. Only a lyric quoted as a favorite line skips `text`'s word check. */
+const limited = (v: unknown, max: number, what: string) => {
   const s = String(v ?? '').trim();
   if (s.length > max) throw new HttpError(400, `${what} can be up to ${max} characters.`);
+  return s;
+};
+
+/** Every name, note and comment a person writes is checked here, length and words alike (wordFilter.ts). */
+const text = (v: unknown, max: number, what: string) => {
+  const s = limited(v, max, what);
+  if (hasBlockedWord(s)) throw new HttpError(400, blockedWordMessage(what));
   return s;
 };
 
@@ -29,7 +38,8 @@ const trackLines = (v: unknown, favorites: string[]): Record<string, string> => 
   if (typeof v !== 'object' || Array.isArray(v) || Object.keys(v).length > 200) throw new HttpError(400, "Those lines couldn't be saved.");
   const out: Record<string, string> = {};
   for (const [key, raw] of Object.entries(v as Record<string, unknown>)) {
-    const line = text(raw, FAVORITE_LINE_MAX, 'A favorite line');
+    // A song's own words, quoted: lyrics can hold a word nobody may write themselves (the owner's choice).
+    const line = limited(raw, FAVORITE_LINE_MAX, 'A favorite line');
     if (!line) continue;
     if (!favorites.includes(key)) throw new HttpError(400, 'Pick a track as a favorite before adding a line from it.');
     out[key] = line;
