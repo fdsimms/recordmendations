@@ -85,9 +85,31 @@ export function OpenButtons({ album, me, hasPlayer }: { album: Album; me: Pick<M
     ...(episode && album.links.audio ? [{ label: 'Play in your browser', url: album.links.audio, icon: 'play' as const }] : []),
     ...(album.links.other ? [{ label: 'Original link', url: album.links.other, icon: 'external' as const }] : []),
   ];
+  const mineLabel = `${mine.exact ? 'Open' : mine.showOnly ? 'Open the show' : 'Find it'} in ${name}`;
+  // With a player on the page the links are a fallback, so they're one row of small buttons instead of a hero button and a heading.
+  if (hasPlayer) {
+    return (
+      <View style={{ gap: space.sm }}>
+        <Row gap={space.sm} wrap>
+          <Button kind="secondary" small label={mineLabel} onPress={() => void openLink(mine.url)} />
+          {others.map((o) => (
+            <Button key={o.label} kind="secondary" small label={o.label} onPress={() => void openLink(o.url)} />
+          ))}
+          {extra.map((o) => (
+            <Button key={o.label} kind="secondary" small icon={o.icon} label={o.label} onPress={() => void openLink(o.url)} />
+          ))}
+        </Row>
+        {mine.hint ? (
+          <T v="small" soft>
+            {mine.hint}
+          </T>
+        ) : null}
+      </View>
+    );
+  }
   return (
     <View style={{ gap: space.lg }}>
-      <Button label={`${mine.exact ? 'Open' : mine.showOnly ? 'Open the show' : 'Find it'} in ${name}`} icon="play" kind={hasPlayer ? 'secondary' : 'primary'} onPress={() => void openLink(mine.url)} />
+      <Button label={mineLabel} icon="play" onPress={() => void openLink(mine.url)} />
       {mine.hint ? (
         <T v="small" soft>
           {mine.hint}
