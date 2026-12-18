@@ -327,7 +327,7 @@ function Tracklist({ recId, album, me, artist, tracks, mine, reviews, pickedBy, 
   if (!tracks.length && !orphan) return null;
   return (
     <Section title={tracks.length ? 'Tracks' : 'Now playing'}>
-      {playback && tracks.length ? (
+      {playback && tracks.length && !playback.current ? (
         <T v="small" soft>
           Tap a track to play it.
         </T>
