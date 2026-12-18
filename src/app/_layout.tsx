@@ -15,7 +15,7 @@ import { useListeningSync } from '../lib/listeningSync';
 import { registerForPush, useNotificationTaps } from '../lib/push';
 import { SessionProvider, useSession } from '../lib/session';
 import { AppearanceProvider, useScheme } from '../ui/appearance';
-import { CloseButton } from '../ui/CloseButton';
+import { CloseButton, pushedPage } from '../ui/CloseButton';
 import { ConfirmHost } from '../ui/ConfirmDialog';
 import { AppleMiniPlayer } from '../ui/AppleMiniPlayer';
 import { MiniPlayer } from '../ui/MiniPlayer';
@@ -67,11 +67,11 @@ function RootStack() {
       </Stack.Protected>
       <Stack.Protected guard={ready}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
-        <Stack.Screen name="rec/[id]" options={{ title: '' }} />
+        <Stack.Screen name="rec/[id]" options={pushedPage({ title: '' })} />
         <Stack.Screen name="compose" options={{ presentation: 'modal', title: 'New recordmendation', headerLeft: CloseButton }} />
-        <Stack.Screen name="group/[id]" options={{ title: 'Group' }} />
-        <Stack.Screen name="person/[id]" options={{ title: '' }} />
-        <Stack.Screen name="invite-sheet/[id]" options={{ title: 'Print an invite' }} />
+        <Stack.Screen name="group/[id]" options={pushedPage({ title: 'Group' })} />
+        <Stack.Screen name="person/[id]" options={pushedPage({ title: '' })} />
+        <Stack.Screen name="invite-sheet/[id]" options={pushedPage({ title: 'Print an invite' })} />
         <Stack.Screen name="group-new" options={{ presentation: 'modal', title: 'Start a group', headerLeft: CloseButton }} />
       </Stack.Protected>
       <Stack.Screen name="signin" options={{ headerShown: false, title: 'Signing in' }} />

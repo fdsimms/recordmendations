@@ -17,9 +17,12 @@ export function ArtGlow({ uri }: { uri: string | null | undefined }) {
   const src = artworkAt(uri, 100);
   if (!src) return null;
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { height: HEIGHT, overflow: 'hidden' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    // The page's color is painted here as well as behind: a blend only mixes with what's inside the
+    // view around it (on the web every positioned view starts its own stacking context), and with
+    // nothing here the light theme's color blend had nothing to take the page's lightness from.
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { height: HEIGHT, overflow: 'hidden', backgroundColor: c.bg }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {/* Wider and taller than the layer, so the blur's soft edges fall outside it. */}
-      <View style={[StyleSheet.absoluteFill, { opacity: c.ambientOpacity }]}>
+      <View style={[StyleSheet.absoluteFill, { opacity: c.ambientOpacity, mixBlendMode: c.ambientBlend }]}>
         <Image source={{ uri: src }} blurRadius={60} contentFit="cover" transition={400} style={{ position: 'absolute', top: -160, left: '-25%', width: '150%', height: HEIGHT + 160 }} />
       </View>
       <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">

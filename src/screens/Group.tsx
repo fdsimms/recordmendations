@@ -52,7 +52,7 @@ export function GroupScreen() {
       <Stack.Screen options={{ title: g.name }} />
       <GroupProfile groupId={g.id} memberCount={g.members.length} />
       {admin ? (
-      <Section title="Club name">
+      <Section title="Group name">
         <Field
           value={name ?? g.name}
           onChangeText={setName}
@@ -234,7 +234,7 @@ export function NewGroupScreen() {
   return (
     <Screen keyboard>
       <T soft>A group is the people who send each other albums: the two of you, or a few friends. You'll get a link to invite them next.</T>
-      <Field label="Club name" value={name} onChangeText={setName} placeholder="e.g. Us, or Book Club" autoFocus maxLength={40} returnKeyType="done" onSubmitEditing={() => name.trim() && void create()} error={error} />
+      <Field label="Group name" value={name} onChangeText={setName} placeholder="e.g. Us, or Record Club" autoFocus maxLength={40} returnKeyType="done" onSubmitEditing={() => name.trim() && void create()} error={error} />
       <Button label="Start the group" onPress={() => void create()} busy={busy} disabled={!name.trim()} />
     </Screen>
   );
@@ -269,7 +269,7 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
             {MODE_TITLE[g.mode]}. {often}. Shares {g.shares.map((k) => SHARES_LABEL[k].toLowerCase()).join(', ')}.
             {g.ratings ? '' : ' No ratings, just notes and comments.'}
           </T>
-          {g.paused ? <T soft>Paused. No picks go out until an admin resumes the club.</T> : null}
+          {g.paused ? <T soft>Paused. No picks go out until an admin resumes the group.</T> : null}
           <T v="small" soft>
             {MODE_HINT[g.mode]} Only {adminNames} can change this.
           </T>
@@ -285,7 +285,7 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
         {g.mode === 'club' ? (
           <>
             <Toggle
-              label="Pause the club"
+              label="Pause the group"
               hint={g.paused ? 'Paused. No picks go out and nobody loses their turn. Everything lined up waits here.' : 'Stops picks from going out. Everything lined up waits, and picks start again when you turn this off.'}
               value={g.paused}
               onChange={(paused) => void save({ paused })}

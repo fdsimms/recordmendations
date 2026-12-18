@@ -45,7 +45,7 @@ export function StatusKeyCard() {
 
   return (
     <Card style={{ gap: space.lg }}>
-      <T soft>Make a key for dundundun to show today's album and when a pick is yours as tasks. The key can't send albums or change anything.</T>
+      <T soft>dundundun can show today's album, and when a pick is yours, as tasks. Make a key here and enter it in dundundun. The key can't send albums or change anything.</T>
       {shown ? (
         <View style={{ gap: space.md }}>
           <T v="small" soft>

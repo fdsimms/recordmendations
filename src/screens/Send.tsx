@@ -18,6 +18,7 @@ import { lengthLabel } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
 import { AppleMusicPicks } from '../ui/AppleMusicPicks';
 import { ListeningHints } from '../ui/ListeningHints';
+import { Icon } from '../ui/Icon';
 import { ResultRow } from '../ui/ResultRow';
 import { Button, Card, Choice, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { font, space, useColors } from '../ui/theme';
@@ -136,9 +137,10 @@ export function SendScreen() {
           clearButtonMode="while-editing"
           onSubmitEditing={() => isLink && void choose({ url: q }, 'link')}
         />
-        {!q ? (
+        {/* Only when there's something to paste: a disabled button under a field that already says "paste" is noise. */}
+        {!q && canPaste ? (
           <Row>
-            <Button label="Paste a link" kind="ghost" small icon="link" disabled={!canPaste} onPress={() => void paste()} />
+            <Button label="Paste a link" kind="ghost" small icon="link" onPress={() => void paste()} />
           </Row>
         ) : null}
       </View>
@@ -284,12 +286,19 @@ function EpisodeRow({ e, withShow, onPress, busy }: { e: EpisodeCandidate; withS
 function Queue() {
   const { data: queue, error, reload, setData } = useApi<QueuedRec[]>('/queue');
   const { data: groups } = useApi<Group[]>('/groups');
+  const c = useColors();
   if (error && !queue) return <ErrorNote message={error} onRetry={reload} />;
   if (!queue || !groups) return null;
   if (queue.length === 0) {
     return (
       <Section title="Your queue">
-        <T soft>Nothing lined up. Anything you add waits here until it's someone's album of the day.</T>
+        <Card style={{ gap: space.sm }}>
+          <Row gap={space.sm}>
+            <Icon name="queue" size={18} color={c.accent} />
+            <T v="heading">Nothing lined up yet</T>
+          </Row>
+          <T soft>Find something above that you think they'll love. It waits here until it's someone's album of the day, and you can change the order or take it out until then.</T>
+        </Card>
       </Section>
     );
   }

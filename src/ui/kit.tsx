@@ -242,8 +242,11 @@ export function Button({
   accessibilityLabel?: string;
 }) {
   const c = useColors();
-  const bg = kind === 'primary' ? c.primary : kind === 'secondary' ? c.fill : 'transparent';
-  const fg = kind === 'primary' ? c.onPrimary : kind === 'danger' ? c.danger : kind === 'ghost' ? c.accent : c.ink;
+  // Disabled is drawn as a quiet fill with faint text rather than the button faded out: a faded
+  // primary button reads as a gray slab, which looks broken rather than waiting for input.
+  const solid = kind === 'primary' || kind === 'secondary';
+  const bg = disabled ? (solid ? c.fill : 'transparent') : kind === 'primary' ? c.primary : kind === 'secondary' ? c.fill : 'transparent';
+  const fg = disabled ? c.inkFaint : kind === 'primary' ? c.onPrimary : kind === 'danger' ? c.danger : kind === 'ghost' ? c.accent : c.ink;
   const off = disabled || busy;
   return (
     <Pressable
@@ -265,9 +268,9 @@ export function Button({
           alignItems: 'center',
           justifyContent: 'center',
           gap: space.sm,
-          opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
+          opacity: !disabled && pressed ? 0.8 : 1,
           borderWidth: kind === 'danger' ? StyleSheet.hairlineWidth : 0,
-          borderColor: c.danger,
+          borderColor: disabled ? c.border : c.danger,
         },
         style,
       ]}

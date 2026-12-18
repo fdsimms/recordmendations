@@ -100,8 +100,8 @@ function Card({ toast, onPress }: { toast: Shown; onPress: () => void }) {
     toast.artworkUrl !== undefined ? (
       <AlbumArt uri={toast.artworkUrl} size={toast.wide ? ART * 1.5 : ART} wide={toast.wide} radius={6} />
     ) : (
-      <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: error ? c.danger : c.mint, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={error ? 'close' : 'check'} size={18} color={error ? c.onAccent : c.highlightInk} strokeWidth={2.5} />
+      <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: error ? c.danger : c.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={error ? 'close' : 'check'} size={18} color={c.onAccent} strokeWidth={2.5} />
       </View>
     );
   return (

@@ -183,7 +183,7 @@ export function updateGroupSettings(db: DB, user: UserRow, groupId: string, body
     if (body.mode !== 'club') db.prepare('UPDATE groups SET paused = 0 WHERE id = ?').run(groupId);
   }
   if ('paused' in body) {
-    if (typeof body.paused !== 'boolean') throw new HttpError(400, 'Pause or resume the club.');
+    if (typeof body.paused !== 'boolean') throw new HttpError(400, 'Pause or resume the group.');
     const mode = (db.prepare('SELECT mode FROM groups WHERE id = ?').get(groupId) as { mode: string }).mode;
     if (body.paused && mode !== 'club') throw new HttpError(400, 'Only an album club, where everyone gets the same pick, can be paused.');
     db.prepare('UPDATE groups SET paused = ? WHERE id = ?').run(body.paused ? 1 : 0, groupId);

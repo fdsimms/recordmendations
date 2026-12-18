@@ -54,6 +54,17 @@ export function activeFilterCount(f: ShelfFilters): number {
   return (f.kind !== 'all' ? 1 : 0) + (f.listened !== 'all' ? 1 : 0) + (f.rating !== 'all' ? 1 : 0);
 }
 
+/** How many things the shelf holds before its stats, filters and sort are shown: below it, the covers say it all. */
+export const SHELF_TOOLS_FROM = 6;
+
+/**
+ * Whether the shelf shows its stats, filters and sort. Once anything is filtered or sorted they stay,
+ * so a shelf that shrinks never hides what's narrowing it.
+ */
+export function showShelfTools(count: number, state: { filter: string; person: string | null; filters: ShelfFilters; sort: ShelfSort }): boolean {
+  return count >= SHELF_TOOLS_FROM || state.filter !== 'all' || state.person !== null || activeFilterCount(state.filters) > 0 || state.sort !== 'newest';
+}
+
 const text = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
 
 /** `items` arrive newest first. Ties keep that order, and anything unrated goes last when sorting by rating. */

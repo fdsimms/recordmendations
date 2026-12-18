@@ -8,6 +8,8 @@ const PATHS = {
   queue: 'M4 6h16 M4 12h16 M4 18h10',
   plus: 'M12 5v14 M5 12h14',
   chevronRight: 'M9 6l6 6-6 6',
+  chevronLeft: 'M15 6l-6 6 6 6',
+  arrowLeft: 'M19 12H5 M11 6l-6 6 6 6',
   chevronUp: 'M6 15l6-6 6 6',
   chevronDown: 'M6 9l6 6 6-6',
   check: 'M5 12.5l4.5 4.5L19 7',
@@ -21,6 +23,7 @@ const PATHS = {
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   note: null,
   clock: null,
+  more: null,
   edit: 'M4 20h4L19 9l-4-4L4 16v4z M13.5 6.5l4 4',
   people: null,
   bell: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2z M10 20a2 2 0 0 0 4 0',
@@ -29,7 +32,6 @@ const PATHS = {
   pause: 'M7 5h3v14H7z M14 5h3v14h-3z',
   skipNext: 'M5 5v14l10-7z M18 5v14',
   skipPrevious: 'M19 5v14L9 12z M6 5v14',
-  flag: 'M5 21V4 M5 4h11l-2 4 2 4H5',
   print: 'M7 9V3h10v6 M7 17H4v-7h16v7h-3 M7 14h10v7H7z',
 } as const;
 
@@ -78,6 +80,15 @@ export function Icon({ name, size = 24, color, strokeWidth = 2, fill }: { name: 
         <>
           <Circle cx={12} cy={12} r={9} {...common} />
           <Path d="M12 7v5l3.5 2" {...common} />
+        </>
+      );
+      break;
+    case 'more':
+      body = (
+        <>
+          {[5, 12, 19].map((x) => (
+            <Circle key={x} cx={x} cy={12} r={1.6} fill={color} />
+          ))}
         </>
       );
       break;

@@ -42,7 +42,8 @@ export async function unblockPerson(person: Person): Promise<void> {
 }
 
 /**
- * A small flag that opens the report sheet. `who` is the person it's about, whose name the sheet uses.
+ * A quiet "more" button that opens the report sheet: a flag on every name read as something already
+ * reported, and was more than a small group's page needed to carry. `who` is the person it's about, whose name the sheet uses.
  * `onBlocked` runs once they've been blocked, for a screen whose own content just went away (the
  * page of an album they sent).
  */
@@ -51,7 +52,7 @@ export function ReportButton({ target, who, size = 14, onBlocked }: { target: Re
   const [open, setOpen] = useState(false);
   return (
     <>
-      <IconButton icon="flag" size={size} color={c.inkFaint} label={`Report or block ${who.name}`} onPress={() => setOpen(true)} />
+      <IconButton icon="more" size={size + 4} color={c.inkFaint} label={`Report or block ${who.name}`} onPress={() => setOpen(true)} />
       {open ? <ReportSheet target={target} who={who} onBlocked={onBlocked} onClose={() => setOpen(false)} /> : null}
     </>
   );

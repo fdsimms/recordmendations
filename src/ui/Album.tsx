@@ -30,11 +30,11 @@ function albumFactLines(a: Pick<Album, 'kind' | 'year' | 'genre' | 'trackCount' 
 
 /**
  * The small facts as a row of chips under the title. Each fact is its own chip, so a narrow phone
- * wraps between facts and never inside one. Pass `extra` for a fact that isn't about the album itself.
+ * wraps between facts and never inside one.
  */
-export function AlbumFacts({ album, extra = [] }: { album: Parameters<typeof albumFactLines>[0]; extra?: string[] }) {
+export function AlbumFacts({ album }: { album: Parameters<typeof albumFactLines>[0] }) {
   const c = useColors();
-  const facts = [...albumFactLines(album), ...extra];
+  const facts = albumFactLines(album);
   if (facts.length === 0) return null;
   return (
     <Row gap={space.sm} wrap>
@@ -94,9 +94,10 @@ export function OpenButtons({ album, me, hasPlayer }: { album: Album; me: Pick<M
         </T>
       ) : null}
       {others.length ? (
-        <View style={{ gap: space.sm, alignItems: 'center' }}>
+        // Left-aligned like the title, facts and note around it, so the card has one edge to read down.
+        <View style={{ gap: space.sm }}>
           <T v="label">Or open in</T>
-          <Row gap={space.sm} wrap style={{ justifyContent: 'center' }}>
+          <Row gap={space.sm} wrap>
             {others.map((o) => (
               <Button key={o.label} kind="secondary" small label={o.label} onPress={() => void openLink(o.url)} />
             ))}
@@ -104,7 +105,7 @@ export function OpenButtons({ album, me, hasPlayer }: { album: Album; me: Pick<M
         </View>
       ) : null}
       {extra.length ? (
-        <Row gap={space.sm} wrap style={{ justifyContent: 'center' }}>
+        <Row gap={space.sm} wrap>
           {extra.map((o) => (
             <Button key={o.label} kind="secondary" small icon={o.icon} label={o.label} onPress={() => void openLink(o.url)} />
           ))}

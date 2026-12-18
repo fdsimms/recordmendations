@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import type { AlbumKind, HistoryItem, Person } from '../../shared/types';
-import { matchesFilters, NO_FILTERS, type ShelfFilters, type ShelfSort, sortShelf } from '../../shared/shelf';
+import { matchesFilters, NO_FILTERS, type ShelfFilters, type ShelfSort, showShelfTools, sortShelf } from '../../shared/shelf';
 import { useMe } from '../lib/session';
 import { useApi } from '../lib/useApi';
 import { AlbumArt } from '../ui/AlbumArt';
@@ -56,16 +56,17 @@ export function ShelfScreen() {
   }
   const rated = shown.filter((h) => h.direction === 'sent').flatMap((h) => h.ratings.map((r) => r.rating).filter((n): n is number => !!n));
   const avg = rated.length ? rated.reduce((a, b) => a + b, 0) / rated.length : null;
+  const tools = !!data && showShelfTools(data.length, { filter, person, filters, sort });
 
   return (
     <Screen wide topInset onRefresh={reload} refreshing={loading && !!data}>
       <View style={{ gap: space.md }}>
         <T v="display">Shelf</T>
-        {data && data.length > 0 ? <ShelfStats shared={data.length} average={avg} /> : null}
+        {data && tools ? <ShelfStats shared={data.length} average={avg} /> : null}
       </View>
       {error && !data ? <ErrorNote message={error} onRetry={reload} /> : null}
       {!data && !error ? <Loading /> : null}
-      {data && data.length > 0 ? (
+      {data && tools ? (
         <View style={{ gap: space.lg }}>
           <Choice<Filter>
             options={[

@@ -33,8 +33,10 @@ const light = {
   artEdge: 'rgba(34, 28, 46, 0.1)',
   // The hero cover's glow is a blurred copy of the cover itself; the page behind it is lit by another.
   coverGlowOpacity: 0.55,
-  // Low: a dark cover would otherwise turn the cream page gray.
-  ambientOpacity: 0.18,
+  // Blended by color only: the page keeps its own lightness and takes the cover's hue, so a dark
+  // cover no longer turns the cream page gray, and a gray one leaves it as it is.
+  ambientOpacity: 0.45,
+  ambientBlend: 'color' as 'color' | 'normal',
   scrim: 'rgba(20, 14, 28, 0.45)',
   /** The full-screen cover view is dark in both schemes, so the picture is the only thing lit. */
   lightbox: 'rgba(0, 0, 0, 0.94)',
@@ -68,6 +70,7 @@ const dark: typeof light = {
   artEdge: 'rgba(255, 255, 255, 0.18)',
   coverGlowOpacity: 0.8,
   ambientOpacity: 0.5,
+  ambientBlend: 'normal',
   scrim: 'rgba(0, 0, 0, 0.6)',
   lightbox: 'rgba(0, 0, 0, 0.94)',
   onLightbox: '#FFFFFF',

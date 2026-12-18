@@ -124,7 +124,7 @@ function GroupToday({ g, meId, many, dropHour, todayKey, onChange }: { g: TodayG
         </Card>
       ) : (
         <Card>
-          <T v="heading">{g.group.paused ? 'The club is paused.' : g.openToday ? 'Today is open.' : g.dropToday ? 'Nothing today yet.' : 'No album today.'}</T>
+          <T v="heading">{g.group.paused ? 'The group is paused.' : g.openToday ? 'Today is open.' : g.dropToday ? 'Nothing today yet.' : 'No album today.'}</T>
           <T soft>{g.dropToday || g.group.paused ? empty : empty.replace(/^No album today\. /, '')}</T>
           <Button
             label={club ? 'Add a pick' : `Send ${people.length === 1 ? people[0].name : 'them'} one`}
@@ -241,7 +241,7 @@ function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => vo
             : d.commentCount
               ? `Notes and ${d.commentCount} ${d.commentCount === 1 ? 'comment' : 'comments'}`
               : d.album.kind === 'album'
-                ? 'Write a note, pick favorite tracks'
+                ? 'Add a note and favorites'
                 : 'Write a note'
         }
         kind="secondary"
