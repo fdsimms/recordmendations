@@ -128,6 +128,15 @@ export function Screen({
   const c = useColors();
   const insets = useSafeAreaInsets();
   const miniPlayerInset = useMiniPlayerInset();
+  // The spinner is for a pull only. `refreshing` is true for any refetch (Clear on Today's New
+  // list, coming back to the tab), and iOS pushes the page down for the spinner and back up after.
+  const [pulled, setPulled] = React.useState(false);
+  const sawRefresh = React.useRef(false);
+  if (refreshing) sawRefresh.current = true;
+  else if (pulled && sawRefresh.current) {
+    sawRefresh.current = false;
+    setPulled(false);
+  }
   const page = (
     <ScrollView
       style={{ flex: 1, backgroundColor: backdrop ? 'transparent' : c.bg }}
@@ -139,7 +148,7 @@ export function Screen({
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode={keyboard ? 'interactive' : 'on-drag'}
       automaticallyAdjustKeyboardInsets={keyboard}
-      refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.inkSoft} /> : undefined}
+      refreshControl={onRefresh ? <RefreshControl refreshing={pulled && refreshing} onRefresh={() => { setPulled(true); onRefresh(); }} tintColor={c.inkSoft} /> : undefined}
       contentContainerStyle={[
         {
           paddingHorizontal: space.xl - 4,
