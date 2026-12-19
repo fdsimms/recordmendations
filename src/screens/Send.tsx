@@ -18,6 +18,7 @@ import { lengthLabel } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
 import { AppleMusicPicks } from '../ui/AppleMusicPicks';
 import { ListeningHints } from '../ui/ListeningHints';
+import { FindInApp } from '../ui/FindInApp';
 import { Icon } from '../ui/Icon';
 import { ResultRow } from '../ui/ResultRow';
 import { Button, Card, Choice, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
@@ -144,6 +145,7 @@ export function SendScreen() {
           </Row>
         ) : null}
       </View>
+      {!q.trim() && !show ? <FindInApp kind={mode === 'albums' ? 'album' : mode === 'podcasts' ? 'episode' : 'video'} me={me} /> : null}
       {error ? <ErrorNote message={error} /> : null}
       {link ? (
         <Card>

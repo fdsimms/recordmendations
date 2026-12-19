@@ -329,3 +329,34 @@ export function openUrlFor(
 export function lyricsSearchUrl(artist: string, title: string): string {
   return `https://genius.com/search?q=${encodeURIComponent(`${artist} ${title}`.replace(/\s+/g, ' ').trim())}`;
 }
+
+/** Each app's front page, as a web link: on the phone the app takes it if it's installed (the same links "Open in" uses). */
+const SERVICE_HOME: Record<Service, string> = {
+  spotify: 'https://open.spotify.com/',
+  appleMusic: 'https://music.apple.com/',
+  youtubeMusic: 'https://music.youtube.com/',
+};
+const PODCAST_SERVICE_HOME: Record<PodcastService, string> = {
+  applePodcasts: 'https://podcasts.apple.com/',
+  spotify: 'https://open.spotify.com/',
+  overcast: 'https://overcast.fm/',
+  pocketCasts: 'https://pocketcasts.com/',
+  youtube: 'https://www.youtube.com/',
+};
+/** Where a video or mix comes from: there's no one preferred app for these, so Send offers each place. */
+const VIDEO_SOURCE_HOMES: { label: string; url: string }[] = [
+  { label: 'YouTube', url: 'https://www.youtube.com/' },
+  { label: 'SoundCloud', url: 'https://soundcloud.com/' },
+  { label: 'Mixcloud', url: 'https://www.mixcloud.com/' },
+  { label: 'NTS', url: 'https://www.nts.live/' },
+];
+
+/**
+ * The apps Send offers to open so someone can find something there, copy its link and paste it back:
+ * their own music service for an album, their podcast app for an episode, and each source for a video or mix.
+ */
+export function findInAppLinks(kind: 'album' | 'episode' | 'video', me: { service: Service; podcastService: PodcastService }): { label: string; url: string }[] {
+  if (kind === 'video') return VIDEO_SOURCE_HOMES;
+  if (kind === 'episode') return [{ label: PODCAST_SERVICE_NAMES[me.podcastService], url: PODCAST_SERVICE_HOME[me.podcastService] }];
+  return [{ label: SERVICE_NAMES[me.service], url: SERVICE_HOME[me.service] }];
+}
