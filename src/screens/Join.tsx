@@ -37,7 +37,7 @@ export function JoinWithCode({ autoFocus }: { autoFocus?: boolean }) {
   );
 }
 
-/** A small "Join with a code" button that opens JoinWithCode in place (the Groups card in Settings). */
+/** A small "Join with a code" button that opens JoinWithCode in place (the Clubs tab). */
 export function JoinWithCodeButton() {
   const [open, setOpen] = useState(false);
   if (open) return <JoinWithCode autoFocus />;
