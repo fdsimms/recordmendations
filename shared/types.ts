@@ -216,7 +216,7 @@ export interface TodayGroup {
   /** In an album club: today is an album day, nothing is lined up and no pick was made, so anyone can suggest one now. */
   openToday: boolean;
   /** In an album club, today's pick when it's theirs: who has it so far and who has listened. */
-  myPick: { recId: string; album: Pick<Album, 'kind' | 'title' | 'artist' | 'artworkUrl'>; delivered: number; listened: number; members: number } | null;
+  myPick: { recId: string; album: Pick<Album, 'kind' | 'title' | 'artist' | 'artworkUrl' | 'links'>; delivered: number; listened: number; members: number } | null;
 }
 
 export interface TodayView {
