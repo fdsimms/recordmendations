@@ -390,7 +390,7 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     }
     let people = others
     if let group, group.isClub {
-      stack.addArrangedSubview(label("It goes to everyone in \(group.name) on your next turn.", style: .subheadline, color: .secondaryLabel))
+      stack.addArrangedSubview(label("If you add it, it goes to everyone in \(group.name) on your next turn.", style: .subheadline, color: .secondaryLabel))
     } else if people.count > 1 {
       let current = toId.flatMap { id in people.first { $0.id == id }?.name } ?? "Everyone"
       var options: [(String, Bool, () -> Void)] = [("Everyone", toId == nil, { [weak self] in
