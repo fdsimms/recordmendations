@@ -8,6 +8,7 @@ import { Button, Row, T } from '../ui/kit';
 import { Stars } from '../ui/Stars';
 import { radius, space, useColors } from '../ui/theme';
 import { PersonDot } from './PersonDot';
+import type { AvatarLook } from '../../shared/avatar';
 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
@@ -34,10 +35,10 @@ export function RatingPopup({ h, row, onClose }: { h: HistoryItem; row: TileRow;
   );
 }
 
-function Header({ name, title, sub, dashed, onClose }: { name: string | null; title: string; sub?: string; dashed?: boolean; onClose: () => void }) {
+function Header({ name, look, title, sub, dashed, onClose }: { name: string | null; look?: AvatarLook; title: string; sub?: string; dashed?: boolean; onClose: () => void }) {
   return (
     <Row style={{ alignItems: 'center' }}>
-      {name || dashed ? <PersonDot name={name} size={36} dashed={dashed} /> : null}
+      {name || dashed ? <PersonDot name={name} look={look} size={36} dashed={dashed} /> : null}
       <View style={{ flex: 1 }}>
         <T v="heading">{title}</T>
         {sub ? (
@@ -59,7 +60,7 @@ function Body({ h, row, onClose, onOpen }: { h: HistoryItem; row: TileRow; onClo
       const when = rater.review.reviewedAt ?? rater.review.listenedAt;
       return (
         <>
-          <Header name={rater.who.name} title={mine ? 'You' : rater.who.name} sub={when ? `Rated ${shortDate(when)}` : undefined} onClose={onClose} />
+          <Header name={rater.who.name} look={rater.who.avatar} title={mine ? 'You' : rater.who.name} sub={when ? `Rated ${shortDate(when)}` : undefined} onClose={onClose} />
           <Stars value={rater.rating} size={22} color={mine ? c.star : c.starOther} who={mine ? 'You' : rater.who.name} />
           <Said review={rater.review} />
           <Button label={`Open ${kindNoun(h.album.kind)}`} onPress={onOpen} />
@@ -133,7 +134,7 @@ function Rater({ rater }: { rater: TileRater }) {
   const c = useColors();
   return (
     <Row style={{ alignItems: 'flex-start' }}>
-      <PersonDot name={rater.who.name} size={28} />
+      <PersonDot name={rater.who.name} look={rater.who.avatar} size={28} />
       <View style={{ flex: 1, gap: 2 }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <T style={{ flexShrink: 1 }}>{rater.who.name}</T>

@@ -34,6 +34,8 @@ export interface UserRow {
   status_key_hash: string | null;
   share_listening: number;
   show_transcripts: number;
+  avatar_color: string | null;
+  avatar_emoji: string | null;
   activity_seen_at: string | null;
   created_at: string;
 }

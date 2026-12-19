@@ -11,7 +11,7 @@ import type { Ctx } from './context.ts';
 import { type DB, iso, newId } from './db.ts';
 import { HttpError, notFound } from './errors.ts';
 import { hasBlocked } from './blocks.ts';
-import { canSeeRec, displayName, recRow } from './views.ts';
+import { avatarOf, canSeeRec, displayName, recRow } from './views.ts';
 
 /** People who share a group, which is the only way to meet someone to block or report. */
 function sharesGroup(db: DB, a: string, b: string): boolean {
@@ -21,9 +21,9 @@ function sharesGroup(db: DB, a: string, b: string): boolean {
 export function blockedPeople(db: DB, userId: string): Person[] {
   return (
     db
-      .prepare('SELECT u.id, u.name, u.email FROM blocks b JOIN users u ON u.id = b.blocked_id WHERE b.blocker_id = ? ORDER BY b.created_at, b.rowid')
-      .all(userId) as { id: string; name: string | null; email: string }[]
-  ).map((u) => ({ id: u.id, name: displayName(u) }));
+      .prepare('SELECT u.id, u.name, u.email, u.avatar_color, u.avatar_emoji FROM blocks b JOIN users u ON u.id = b.blocked_id WHERE b.blocker_id = ? ORDER BY b.created_at, b.rowid')
+      .all(userId) as { id: string; name: string | null; email: string; avatar_color: string | null; avatar_emoji: string | null }[]
+  ).map((u) => ({ id: u.id, name: displayName(u), avatar: avatarOf(u) }));
 }
 
 export function blockUser(db: DB, user: UserRow, targetId: string, now: Date) {
@@ -144,14 +144,14 @@ export function groupReports(db: DB, user: UserRow, groupId: string): GroupRepor
     )
     .all(groupId, user.id) as { id: string; kind: ReportKind; reason: ReportReason; details: string; excerpt: string; subject_id: string | null; created_at: string; target_id: string }[];
   return rows.map((r) => {
-    const u = r.subject_id ? (db.prepare('SELECT id, name, email FROM users WHERE id = ?').get(r.subject_id) as { id: string; name: string | null; email: string } | undefined) : undefined;
+    const u = r.subject_id ? (db.prepare('SELECT id, name, email, avatar_color, avatar_emoji FROM users WHERE id = ?').get(r.subject_id) as { id: string; name: string | null; email: string; avatar_color: string | null; avatar_emoji: string | null } | undefined) : undefined;
     return {
       id: r.id,
       kind: r.kind,
       reason: r.reason,
       details: r.details,
       excerpt: r.excerpt,
-      about: u ? { id: u.id, name: displayName(u) } : null,
+      about: u ? { id: u.id, name: displayName(u), avatar: avatarOf(u) } : null,
       createdAt: r.created_at,
       recId: r.kind === 'rec' || r.kind === 'review' ? r.target_id : null,
     };

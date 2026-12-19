@@ -257,6 +257,11 @@ export const MIGRATIONS = [
   -- they submit. NULL when nothing is waiting to be submitted.
   ALTER TABLE deliveries ADD COLUMN draft TEXT;
   `,
+  `
+  -- Their avatar: a circle color and an emoji, each NULL until they pick one (shared/avatar.ts lists what's allowed).
+  ALTER TABLE users ADD COLUMN avatar_color TEXT;
+  ALTER TABLE users ADD COLUMN avatar_emoji TEXT;
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {

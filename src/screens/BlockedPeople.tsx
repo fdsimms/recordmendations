@@ -16,7 +16,7 @@ export function BlockedPeople() {
           <React.Fragment key={p.id}>
             {i > 0 ? <Divider /> : null}
             <Row>
-              <Avatar name={p.name} size={32} />
+              <Avatar name={p.name} look={p.avatar} size={32} />
               <T style={{ flex: 1 }} numberOfLines={1}>
                 {p.name}
               </T>

@@ -5,6 +5,7 @@
  * - A rec, its reviews and its comments are seen by its sender and by whoever it has reached.
  *   Another member it hasn't reached yet gets "isn't there" (404), so nothing is spoiled.
  */
+import { NO_AVATAR, type AvatarLook } from '../../shared/avatar.ts';
 import { SHARE_KINDS, trackKey, type ShareKind } from '../../shared/types.ts';
 import type { Activity, Comment, Delivery, Group, GroupMode, GroupShares, HistoryItem, Me, Person, QueuedRec, RecDetail, Review, ShelfReview, TodayView, Track } from '../../shared/types.ts';
 import { albumDayKey, isDropDay, listeningStreak, nextDropDay, type Cadence } from '../../shared/day.ts';
@@ -18,10 +19,13 @@ import { clubPending, pendingFor } from './drops.ts';
 
 export const displayName = (u: { name: string | null; email?: string }) => u.name?.trim() || (u.email ? u.email.split('@')[0] : 'Someone');
 
+export const avatarOf = (u: { avatar_color: string | null; avatar_emoji: string | null }): AvatarLook => ({ color: u.avatar_color, emoji: u.avatar_emoji });
+
 export function meView(u: UserRow): Me {
   return {
     id: u.id,
     name: displayName(u),
+    avatar: avatarOf(u),
     email: u.email,
     service: u.service as Service,
     podcastService: (u.podcast_service as PodcastService | null) ?? defaultPodcastService(u.service as Service),
@@ -39,8 +43,8 @@ export function meView(u: UserRow): Me {
 }
 
 function person(db: DB, id: string): Person {
-  const u = db.prepare('SELECT id, name, email FROM users WHERE id = ?').get(id) as { id: string; name: string | null; email: string } | undefined;
-  return u ? { id: u.id, name: displayName(u) } : { id, name: 'Someone who left' };
+  const u = db.prepare('SELECT id, name, email, avatar_color, avatar_emoji FROM users WHERE id = ?').get(id) as { id: string; name: string | null; email: string; avatar_color: string | null; avatar_emoji: string | null } | undefined;
+  return u ? { id: u.id, name: displayName(u), avatar: avatarOf(u) } : { id, name: 'Someone who left', avatar: NO_AVATAR };
 }
 
 /** A group's stored `shares` ('albums,episodes') as the set it means. Unknown words are dropped; nothing left means albums. */
@@ -54,11 +58,13 @@ export function groupShares(db: DB, groupId: string): GroupShares {
 }
 
 export function members(db: DB, groupId: string): Person[] {
-  return (db.prepare('SELECT u.id, u.name, u.email FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? ORDER BY m.joined_at, m.rowid').all(groupId) as {
+  return (db.prepare('SELECT u.id, u.name, u.email, u.avatar_color, u.avatar_emoji FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? ORDER BY m.joined_at, m.rowid').all(groupId) as {
     id: string;
     name: string | null;
     email: string;
-  }[]).map((u) => ({ id: u.id, name: displayName(u) }));
+    avatar_color: string | null;
+    avatar_emoji: string | null;
+  }[]).map((u) => ({ id: u.id, name: displayName(u), avatar: avatarOf(u) }));
 }
 
 export function isAdmin(db: DB, groupId: string, userId: string) {
@@ -116,6 +122,7 @@ function reviewFrom(db: DB, d: DeliveryRow): Review {
   return {
     userId: d.user_id,
     name: person(db, d.user_id).name,
+    avatar: person(db, d.user_id).avatar,
     dayKey: d.day_key,
     listenedAt: d.listened_at,
     rating: usesRatings(db, d.group_id) ? d.rating : null,
@@ -409,7 +416,7 @@ export function recDetail(db: DB, recId: string, viewer: string): RecDetail {
     db.prepare('SELECT * FROM comments WHERE rec_id = ? ORDER BY created_at').all(rec.id) as { id: string; user_id: string; body: string; created_at: string; moment_at: number | null; moment_text: string | null }[]
   )
     .filter((c) => !blocked.has(c.user_id))
-    .map((c) => ({ id: c.id, userId: c.user_id, name: person(db, c.user_id).name, body: c.body, createdAt: c.created_at, moment: c.moment_at !== null && c.moment_text ? { at: c.moment_at, text: c.moment_text } : null }));
+    .map((c) => ({ id: c.id, userId: c.user_id, name: person(db, c.user_id).name, avatar: person(db, c.user_id).avatar, body: c.body, createdAt: c.created_at, moment: c.moment_at !== null && c.moment_text ? { at: c.moment_at, text: c.moment_text } : null }));
   return {
     id: rec.id,
     groupId: rec.group_id,

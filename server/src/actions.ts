@@ -1,6 +1,7 @@
 /** Every change. Each checks that the person may make it: the app hides buttons, the server decides. */
 import { randomInt } from 'node:crypto';
 import { COMMENT_MAX, FAVORITE_LINE_MAX, GROUP_MEMBERS_MAX, GROUP_MODES, GROUP_NAME_MAX, groupTakes, kindNoun, NAME_MAX, NOTE_MAX, QUEUE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, SHARE_KINDS, trackKey, type AlbumKind, type GroupMode, type GroupShares, type ShareKind } from '../../shared/types.ts';
+import { AVATAR_COLORS, AVATAR_EMOJI } from '../../shared/avatar.ts';
 import { CADENCES, isValidTimeZone, shortDate, type Cadence } from '../../shared/day.ts';
 import { PODCAST_SERVICES, SERVICES, type PodcastService } from '../../shared/links.ts';
 import type { UserRow } from './auth.ts';
@@ -74,7 +75,7 @@ function keepAnAdmin(db: DB, groupId: string) {
 
 export function updateMe(db: DB, user: UserRow, body: Record<string, unknown>) {
   const sets: string[] = [];
-  const vals: (string | number)[] = [];
+  const vals: (string | number | null)[] = [];
   if ('name' in body) {
     const name = text(body.name, NAME_MAX, 'Your name');
     if (!name) throw new HttpError(400, 'Type the name people know you by.');
@@ -101,6 +102,13 @@ export function updateMe(db: DB, user: UserRow, body: Record<string, unknown>) {
     if (!Number.isInteger(h) || h < 0 || h > 23) throw new HttpError(400, 'Pick an hour of the day.');
     sets.push('drop_hour = ?');
     vals.push(h);
+  }
+  if ('avatar' in body) {
+    const a = (body.avatar ?? {}) as { color?: unknown; emoji?: unknown };
+    if (a.color != null && !AVATAR_COLORS.includes(a.color as string)) throw new HttpError(400, "That isn't one of the avatar colors. Pick one from the list.");
+    if (a.emoji != null && !AVATAR_EMOJI.includes(a.emoji as string)) throw new HttpError(400, "That isn't one of the avatar emoji. Pick one from the list.");
+    sets.push('avatar_color = ?', 'avatar_emoji = ?');
+    vals.push((a.color as string | null | undefined) ?? null, (a.emoji as string | null | undefined) ?? null);
   }
   for (const [key, col] of [
     ['pushDrops', 'push_drops'],
