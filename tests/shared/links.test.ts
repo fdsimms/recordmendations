@@ -161,9 +161,10 @@ describe('findInAppLinks', () => {
   const me = { service: 'appleMusic', podcastService: 'overcast' } as const;
   it("offers the person's own music service for an album and podcast app for an episode", () => {
     expect(findInAppLinks('album', me)).toEqual([{ label: 'Apple Music', url: 'https://music.apple.com/' }]);
-    expect(findInAppLinks('episode', me)).toEqual([{ label: 'Overcast', url: 'https://overcast.fm/' }]);
+    expect(findInAppLinks('episode', me)).toEqual([{ label: 'Overcast', url: 'https://overcast.fm/', appUrl: 'overcast://' }]);
   });
   it('offers every source for a video or mix', () => {
+    expect(findInAppLinks('episode', { ...me, podcastService: 'pocketCasts' })).toEqual([{ label: 'Pocket Casts', url: 'https://pocketcasts.com/', appUrl: 'pktc://' }]);
     expect(findInAppLinks('video', me).map((a) => a.label)).toEqual(['YouTube', 'SoundCloud', 'Mixcloud', 'NTS']);
   });
 });

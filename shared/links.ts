@@ -343,6 +343,14 @@ const PODCAST_SERVICE_HOME: Record<PodcastService, string> = {
   pocketCasts: 'https://pocketcasts.com/',
   youtube: 'https://www.youtube.com/',
 };
+/**
+ * Apps whose front page as a web link opens their website and not the app (Pocket Casts' universal links
+ * only cover a show or episode), so the phone tries the app's own address first and the web link if it isn't installed.
+ */
+const PODCAST_SERVICE_APP: Partial<Record<PodcastService, string>> = {
+  overcast: 'overcast://',
+  pocketCasts: 'pktc://',
+};
 /** Where a video or mix comes from: there's no one preferred app for these, so Send offers each place. */
 const VIDEO_SOURCE_HOMES: { label: string; url: string }[] = [
   { label: 'YouTube', url: 'https://www.youtube.com/' },
@@ -355,8 +363,11 @@ const VIDEO_SOURCE_HOMES: { label: string; url: string }[] = [
  * The apps Send offers to open so someone can find something there, copy its link and paste it back:
  * their own music service for an album, their podcast app for an episode, and each source for a video or mix.
  */
-export function findInAppLinks(kind: 'album' | 'episode' | 'video', me: { service: Service; podcastService: PodcastService }): { label: string; url: string }[] {
+export function findInAppLinks(kind: 'album' | 'episode' | 'video', me: { service: Service; podcastService: PodcastService }): { label: string; url: string; appUrl?: string }[] {
   if (kind === 'video') return VIDEO_SOURCE_HOMES;
-  if (kind === 'episode') return [{ label: PODCAST_SERVICE_NAMES[me.podcastService], url: PODCAST_SERVICE_HOME[me.podcastService] }];
+  if (kind === 'episode') {
+    const appUrl = PODCAST_SERVICE_APP[me.podcastService];
+    return [{ label: PODCAST_SERVICE_NAMES[me.podcastService], url: PODCAST_SERVICE_HOME[me.podcastService], ...(appUrl ? { appUrl } : {}) }];
+  }
   return [{ label: SERVICE_NAMES[me.service], url: SERVICE_HOME[me.service] }];
 }
