@@ -69,7 +69,7 @@ function RowContent({ row }: { row: TileRow }) {
     case 'rated':
       return (
         <>
-          <PersonDot name={row.rater.who.name} />
+          <PersonDot name={row.rater.who.name} look={row.rater.who.avatar} />
           <Stars value={row.rater.rating} size={11} color={row.mine ? c.star : c.starOther} who={row.mine ? 'You' : row.rater.who.name} />
         </>
       );
@@ -104,7 +104,7 @@ function RowContent({ row }: { row: TileRow }) {
           <View style={{ flexDirection: 'row' }}>
             {row.raters.slice(0, 3).map((r, i) => (
               <View key={r.who.id} style={{ marginLeft: i ? -6 : 0, borderRadius: 10, borderWidth: 1.5, borderColor: c.bg }}>
-                <Avatar name={r.who.name} size={18} />
+                <Avatar name={r.who.name} look={r.who.avatar} size={18} />
               </View>
             ))}
           </View>

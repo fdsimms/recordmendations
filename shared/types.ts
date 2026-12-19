@@ -1,6 +1,7 @@
 /** The shapes the API sends and the app reads. The server builds them in server/src/views.ts. */
 import type { AlbumLinks, PodcastService, Service } from './links.ts';
 import type { Cadence } from './day.ts';
+import type { AvatarLook } from './avatar.ts';
 
 export interface Track {
   disc: number;
@@ -93,6 +94,7 @@ export interface Listening {
 export interface Person {
   id: string;
   name: string;
+  avatar: AvatarLook;
 }
 
 export interface Me extends Person {
@@ -156,6 +158,7 @@ export const groupTakes = (shares: GroupShares, kind: AlbumKind) => shares.inclu
 export interface Review {
   userId: string;
   name: string;
+  avatar: AvatarLook;
   dayKey: string;
   listenedAt: string | null;
   rating: number | null;
@@ -168,6 +171,7 @@ export interface Comment {
   id: string;
   userId: string;
   name: string;
+  avatar: AvatarLook;
   body: string;
   createdAt: string;
   /** The part of a podcast episode this comment points at: where (seconds) and the words said there. */

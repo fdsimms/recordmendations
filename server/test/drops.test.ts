@@ -16,7 +16,7 @@ describe('the daily drop', () => {
     let today = (await t.call('GET', '/today', brittany.session)).body;
     expect(today.groups[0].today.album.title).toBe('In Rainbows');
     expect(today.groups[0].today.note).toBe('For your walk');
-    expect(today.groups[0].waiting).toEqual([{ from: { id: frankie.id, name: 'Frankie' }, count: 2 }]);
+    expect(today.groups[0].waiting).toEqual([{ from: { id: frankie.id, name: 'Frankie', avatar: { color: null, emoji: null } }, count: 2 }]);
     expect(t.pusher.sent.filter((p) => p.to.includes('Brittany'))).toHaveLength(1);
 
     // 6 AM the next morning in New York: still yesterday's album.

@@ -8,7 +8,7 @@ import { albumFromRow, type AlbumRow } from './albums.ts';
 import { blockedBy, hasBlocked } from './blocks.ts';
 import type { DB } from './db.ts';
 import { notFound } from './errors.ts';
-import { displayName, isMember, reviewsHiddenFrom, usesRatings } from './views.ts';
+import { avatarOf, displayName, isMember, reviewsHiddenFrom, usesRatings } from './views.ts';
 
 interface PickRow {
   id: string;
@@ -62,7 +62,7 @@ function toPick(db: DB, rec: PickRow, ratings: number[]): ProfilePick {
 }
 
 export function personProfile(db: DB, viewer: string, personId: string): PersonProfile {
-  const u = db.prepare('SELECT id, name, email FROM users WHERE id = ?').get(personId) as { id: string; name: string | null; email: string } | undefined;
+  const u = db.prepare('SELECT id, name, email, avatar_color, avatar_emoji FROM users WHERE id = ?').get(personId) as { id: string; name: string | null; email: string; avatar_color: string | null; avatar_emoji: string | null } | undefined;
   if (!u || hasBlocked(db, viewer, personId)) throw notFound('That person');
   const shared = db
     .prepare(
@@ -99,7 +99,7 @@ export function personProfile(db: DB, viewer: string, personId: string): PersonP
         )
         .get({ $viewer: viewer, $person: personId }) as { n: number }).n;
   return {
-    person: { id: u.id, name: displayName(u) },
+    person: { id: u.id, name: displayName(u), avatar: avatarOf(u) },
     isMe,
     since: shared[0]?.joined_at.slice(0, 10) ?? null,
     groups: shared.map((g) => ({ id: g.id, name: g.name })),

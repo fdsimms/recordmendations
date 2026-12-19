@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { font, personColor, radius, READABLE, size, space, useColors, useIsWide, WIDE } from './theme';
 import { Icon, type IconName } from './Icon';
+import type { AvatarLook } from '../../shared/avatar';
 import { useMiniPlayerInset } from '../lib/player';
 
 // ==== Type ====
@@ -418,11 +419,12 @@ export function Toggle({ label, hint, value, onChange }: { label: string; hint?:
 
 // ==== People and states ====
 
-export function Avatar({ name, size: s = 32 }: { name: string; size?: number }) {
+/** A person's circle: their chosen color and emoji, else a color from their name and their initial. `look` is left out only where the screen has just a name (an invite's preview). */
+export function Avatar({ name, look, size: s = 32 }: { name: string; look?: AvatarLook; size?: number }) {
   const c = useColors();
   return (
-    <View style={{ width: s, height: s, borderRadius: s / 2, backgroundColor: personColor(name, c), alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontFamily: font.display, fontSize: s * 0.45, color: c.highlightInk }}>{name.slice(0, 1).toUpperCase()}</Text>
+    <View style={{ width: s, height: s, borderRadius: s / 2, backgroundColor: look?.color ?? personColor(name, c), alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontFamily: look?.emoji ? undefined : font.display, fontSize: s * (look?.emoji ? 0.5 : 0.45), color: c.highlightInk }}>{look?.emoji ?? name.slice(0, 1).toUpperCase()}</Text>
     </View>
   );
 }

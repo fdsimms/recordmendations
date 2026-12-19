@@ -112,7 +112,7 @@ export function GroupScreen() {
               {i > 0 ? <Divider /> : null}
               <Row>
                 <Pressable onPress={() => router.push(`/person/${m.id}`)} accessibilityRole="button" accessibilityLabel={`${m.name}'s profile`}>
-                  <Avatar name={m.name} size={32} />
+                  <Avatar name={m.name} look={m.avatar} size={32} />
                 </Pressable>
                 <Row gap={space.sm} style={{ flex: 1 }}>
                   <Pressable onPress={() => router.push(`/person/${m.id}`)} accessibilityRole="button" style={{ flexShrink: 1 }}>

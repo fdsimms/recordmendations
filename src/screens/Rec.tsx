@@ -433,14 +433,14 @@ function ReviewCard({ r, todayKey, recId }: { r: Review; todayKey: string; recId
     <Card>
       <Row style={{ justifyContent: 'space-between' }}>
         <Row gap={space.sm}>
-          <Avatar name={r.name} size={28} />
+          <Avatar name={r.name} look={r.avatar} size={28} />
           <T style={{ fontFamily: font.semi }}>{r.name}</T>
         </Row>
         <Row gap={space.sm}>
           <T v="small" soft>
             {dayLabel(r.dayKey, todayKey)}
           </T>
-          {r.note ? <ReportButton target={{ kind: 'review', id: recId, userId: r.userId }} who={{ id: r.userId, name: r.name }} /> : null}
+          {r.note ? <ReportButton target={{ kind: 'review', id: recId, userId: r.userId }} who={{ id: r.userId, name: r.name, avatar: r.avatar }} /> : null}
         </Row>
       </Row>
       {r.rating ? <Stars value={r.rating} size={18} /> : null}
@@ -579,13 +579,13 @@ function Comments({ rec, onChange, pin, onClearPin }: { rec: RecDetail; onChange
             const own = cm.userId === me.id;
             return (
               <View key={cm.id} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' }}>
-                <Avatar name={cm.name} size={28} />
+                <Avatar name={cm.name} look={cm.avatar} size={28} />
                 <View style={{ flex: 1, backgroundColor: own ? c.fill : c.surface, borderRadius: 14, padding: space.md, gap: 4, borderWidth: own ? 0 : 1, borderColor: c.border }}>
                   <Row style={{ justifyContent: 'space-between' }}>
                     <T v="small" style={{ fontFamily: font.semi }}>
                       {cm.name}
                     </T>
-                    {!own ? <ReportButton target={{ kind: 'comment', id: cm.id }} who={{ id: cm.userId, name: cm.name }} onBlocked={cm.userId === rec.from.id ? () => router.back() : undefined} /> : null}
+                    {!own ? <ReportButton target={{ kind: 'comment', id: cm.id }} who={{ id: cm.userId, name: cm.name, avatar: cm.avatar }} onBlocked={cm.userId === rec.from.id ? () => router.back() : undefined} /> : null}
                     {own ? (
                       <IconButton
                         icon="trash"

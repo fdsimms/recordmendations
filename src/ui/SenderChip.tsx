@@ -23,7 +23,7 @@ export function SenderChip({ rec, meId }: { rec: Pick<RecDetail, 'from' | 'to' |
       accessibilityLabel={`${own ? 'You' : rec.from.name} ${what}. Open profile.`}
       style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.pill, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceOverArt, padding: 6, paddingRight: space.lg }}
     >
-      <Avatar name={rec.from.name} size={40} />
+      <Avatar name={rec.from.name} look={rec.from.avatar} size={40} />
       <View style={{ flexShrink: 1 }}>
         <T v="heading" numberOfLines={1}>
           {own ? 'You' : rec.from.name}
