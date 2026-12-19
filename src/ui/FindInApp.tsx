@@ -12,7 +12,7 @@ export function FindInApp({ kind, me }: { kind: 'album' | 'episode' | 'video'; m
     <View style={{ gap: space.sm }}>
       <Row gap={space.sm} wrap>
         {apps.map((a) => (
-          <Button key={a.label} kind="secondary" small icon="external" label={`Open ${a.label}`} onPress={() => void openLink(a.url)} />
+          <Button key={a.label} kind="secondary" small icon="external" label={`Open ${a.label}`} onPress={() => void openLink(a.url, a.appUrl)} />
         ))}
       </Row>
       <T v="small" soft>
