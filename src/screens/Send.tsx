@@ -22,6 +22,7 @@ import { FindInApp } from '../ui/FindInApp';
 import { Icon } from '../ui/Icon';
 import { ResultRow } from '../ui/ResultRow';
 import { Button, Card, Choice, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { accountCorner } from '../ui/AccountMenu';
 import { font, space, useColors } from '../ui/theme';
 
 type Mode = 'albums' | 'podcasts' | 'videos';
@@ -111,7 +112,7 @@ export function SendScreen() {
   const findLabel = !link ? '' : link.kind === 'video' ? 'Find this video' : link.kind === 'mix' ? 'Find this mix' : isPodcastLink(link) ? 'Find this episode' : 'Find this album';
 
   return (
-    <Screen topInset keyboard>
+    <Screen topInset corner={accountCorner} keyboard>
       <T v="display">{MODE_TITLE[mode]}</T>
       <Choice<Mode>
         options={[

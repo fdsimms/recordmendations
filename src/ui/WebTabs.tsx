@@ -1,6 +1,7 @@
 import type { Tabs } from 'expo-router';
 import React from 'react';
 import { Pressable, type PressableStateCallbackType, StyleSheet, Text, View } from 'react-native';
+import { AccountButton } from './AccountMenu';
 import { Wordmark } from './Wordmark';
 import { font, size, space, useColors, useIsWide, WIDE } from './theme';
 
@@ -61,6 +62,9 @@ export function WebTabs({ state, descriptors, emitter, navigateToTab }: TabBarPr
             </Pressable>
           );
         })}
+        <View style={{ marginLeft: 'auto', alignSelf: 'center' }}>
+          <AccountButton />
+        </View>
       </View>
     </View>
   );
