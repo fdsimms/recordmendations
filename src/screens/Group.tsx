@@ -3,7 +3,6 @@
  * Admins (`Group.admins`) can do everything; everyone else can share the link and leave. The server
  * decides (actions.ts requireAdmin); this only hides what someone can't do.
  */
-import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -12,6 +11,7 @@ import { SHARE_KINDS, type Group, type ShareKind } from '../../shared/types';
 import { del, messageOf, patch, post, put } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
 import { inviteLink } from '../lib/links';
+import { copyText } from '../lib/copy';
 import { shareLink } from '../lib/share';
 import { inviteMessage } from '../lib/inviteText';
 import { MODE_HINT, MODE_TITLE, ModeOptions } from './ModeOptions';
@@ -30,7 +30,6 @@ export function GroupScreen() {
   const { data: groups, error, reload } = useApi<Group[]>('/groups');
   const g = groups?.find((x) => x.id === id);
   const [name, setName] = useState<string | null>(null);
-  const [shared, setShared] = useState<string | null>(null);
 
   if (error && !groups) return <Screen><ErrorNote message={error} onRetry={reload} /></Screen>;
   if (!groups) return <Screen><Loading /></Screen>;
@@ -82,20 +81,14 @@ export function GroupScreen() {
               label="Share the link"
               icon="share"
               small
-              onPress={async () => {
-                const r = await shareLink(link, inviteMessage(g.name));
-                setShared(r === 'copied' ? 'Copied. Paste it into a text or email.' : null);
-              }}
+              onPress={() => void shareLink(link, inviteMessage(g.name))}
             />
             <Button
               label="Copy link"
               icon="copy"
               kind="secondary"
               small
-              onPress={async () => {
-                await Clipboard.setStringAsync(link);
-                setShared('Copied. Paste it into a text or email.');
-              }}
+              onPress={() => void copyText(link, 'Link copied', 'Paste it into a text or email.')}
             />
             <Button label="Print an invite" icon="print" kind="secondary" small onPress={() => router.push(`/invite-sheet/${g.id}`)} />
             {admin ? (
@@ -112,7 +105,6 @@ export function GroupScreen() {
               />
             ) : null}
           </Row>
-          {shared ? <T v="small" color={c.accent}>{shared}</T> : null}
         </Card>
       </Section>
 
