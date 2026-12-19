@@ -19,6 +19,7 @@ import { AlbumArt } from '../ui/AlbumArt';
 import { AppleMusicPicks } from '../ui/AppleMusicPicks';
 import { ListeningHints } from '../ui/ListeningHints';
 import { FindInApp } from '../ui/FindInApp';
+import { GroupPicker, queueFullNote } from '../ui/GroupPicker';
 import { Icon } from '../ui/Icon';
 import { ResultRow } from '../ui/ResultRow';
 import { Button, Card, Choice, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
@@ -40,6 +41,8 @@ export function SendScreen() {
   const { groupId } = useLocalSearchParams<{ groupId?: string }>();
   const { data: groups } = useApi<Group[]>('/groups');
   const me = useMe();
+  const { data: queue } = useApi<QueuedRec[]>('/queue');
+  const [picked, setPicked] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>('albums');
   const [q, setQ] = useState('');
   const [albums, setAlbums] = useState<AlbumCandidate[] | null>(null);
@@ -53,13 +56,18 @@ export function SendScreen() {
   const isLink = !!link;
   const seq = useRef(0);
   const canPaste = useClipboardHasText();
+  // Where this pick goes: the group chosen here, else the one Send was opened from, else the first that takes this kind.
+  const eligible = groups?.filter((g) => g.shares.includes(MODE_SHARE[mode])) ?? [];
+  const group = eligible.find((g) => g.id === picked) ?? eligible.find((g) => g.id === groupId) ?? eligible[0] ?? null;
+  const lined = group && queue ? linedUpIn(queue, group.id) : 0;
+  const full = !!group && lined >= QUEUE_MAX;
 
   useEffect(() => {
     setError(null);
     setShow(null);
     const term = q.trim();
     // Videos and mixes come by link only: searching YouTube needs a Google key and a daily quota.
-    if (!term || isLink || mode === 'videos') {
+    if (!term || isLink || mode === 'videos' || full) {
       setAlbums(null);
       setPodcasts(null);
       return;
@@ -74,7 +82,7 @@ export function SendScreen() {
       request.catch((e) => mine === seq.current && setError(messageOf(e))).finally(() => mine === seq.current && setSearching(false));
     }, 350);
     return () => clearTimeout(t);
-  }, [q, isLink, mode]);
+  }, [q, isLink, mode, full]);
 
   // A show picked from the results lists its recent episodes.
   useEffect(() => {
@@ -90,11 +98,12 @@ export function SendScreen() {
   }, [show]);
 
   const choose = async (body: { appleId?: string; url?: string; episodeId?: string; showId?: string }, key: string) => {
+    if (full) return;
     setOpening(key);
     setError(null);
     try {
       const album = await post<Album>('/albums/resolve', body);
-      router.push({ pathname: '/compose', params: { albumId: album.id, groupId: groupId ?? '' } });
+      router.push({ pathname: '/compose', params: { albumId: album.id, groupId: group?.id ?? '' } });
       setQ('');
     } catch (e) {
       setError(messageOf(e));
@@ -138,18 +147,22 @@ export function SendScreen() {
           autoCapitalize="none"
           returnKeyType="search"
           clearButtonMode="while-editing"
+          editable={!full}
+          style={full ? { opacity: 0.5 } : undefined}
           onSubmitEditing={() => isLink && void choose({ url: q }, 'link')}
         />
         {/* Only when there's something to paste: a disabled button under a field that already says "paste" is noise. */}
-        {!q && canPaste ? (
+        {!q && canPaste && !full ? (
           <Row>
             <Button label="Paste a link" kind="ghost" small icon="link" onPress={() => void paste()} />
           </Row>
         ) : null}
+        {group && eligible.length > 1 ? <GroupPicker groups={eligible} value={group.id} lined={lined} onChange={setPicked} /> : null}
+        {full ? <T soft>{queueFullNote(group, me.id)}</T> : null}
       </View>
       {!q.trim() && !show ? <FindInApp kind={mode === 'albums' ? 'album' : mode === 'podcasts' ? 'episode' : 'video'} me={me} /> : null}
       {error ? <ErrorNote message={error} /> : null}
-      {link ? (
+      {link && !full ? (
         <Card>
           <T>That's a link to {describeLink(link)}.</T>
           {link.kind === 'show' ? null : (
@@ -235,10 +248,10 @@ export function SendScreen() {
           </>
         )
       ) : null}
-      {mode === 'albums' && !q ? (
+      {mode === 'albums' && !q && !full ? (
         <>
           <AppleMusicPicks onPick={(appleId) => void choose({ appleId }, appleId)} busyKey={opening} />
-          <ListeningHints groupId={groupId || undefined} onPick={(appleId) => void choose({ appleId }, appleId)} busyKey={opening} />
+          <ListeningHints groupId={group?.id} onPick={(appleId) => void choose({ appleId }, appleId)} busyKey={opening} />
         </>
       ) : null}
       {!q ? <Queue place="bottom" /> : null}

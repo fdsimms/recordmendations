@@ -17,6 +17,7 @@ import { AlbumArt } from '../ui/AlbumArt';
 import { ArtGlow } from '../ui/ArtGlow';
 import { Button, Choice, ErrorNote, Field, Loading, Screen, T } from '../ui/kit';
 import { showToast } from '../ui/Toast';
+import { queueFullNote } from '../ui/GroupPicker';
 import { TrackPicker } from '../ui/TrackPicker';
 import { space } from '../ui/theme';
 
@@ -159,9 +160,7 @@ export function ComposeScreen() {
         </View>
       ) : null}
       {full ? (
-        <T soft>
-          You already have {QUEUE_MAX} lined up for {others.length === 1 && !club ? others[0].name : group?.name}. Add another once one of them goes out.
-        </T>
+        <T soft>{queueFullNote(group!, me.id)}</T>
       ) : null}
       {error ? <ErrorNote message={error} /> : null}
       <Button label={club ? 'Add to my picks' : 'Add to queue'} icon="send" onPress={() => void send()} busy={busy} disabled={!a || !group || full} />
