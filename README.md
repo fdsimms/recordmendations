@@ -1,7 +1,7 @@
 # Recordmendations
 
 One album a day, picked by someone who knows you. Frankie and Brittany each line up albums for the
-other, and every morning the next one arrives. It also works for a small group of friends.
+other, and every morning the next one arrives. It also works for a small club of friends.
 
 - **iPhone app** (Expo, built locally like Franki) and the **same app on the web** at
   [recordmendations.com](https://recordmendations.com/).
@@ -11,14 +11,14 @@ other, and every morning the next one arrives. It also works for a small group o
   Apple Music, YouTube Music, Bandcamp, Tidal or Deezer (a song link finds its album). On iPhone,
   share it straight from the music app: "Recordmendations" in the share sheet finds the album and
   sends it without leaving Spotify.
-- **Your queue.** Line up to two at a time in each group: one for next time and one in reserve for a
+- **Your queue.** Line up to two at a time in each club: one for next time and one in reserve for a
   busy week, but never so many that picking stops being a choice you make for that person, that
   week. A reminder the evening before (which you can turn off) says when it's your pick and nothing's
   lined up. Each person gets one album a day per group, at their own hour (7 AM by default) in their
   own time zone. When several people have albums lined up for you, they take turns. An album sent to
-  everyone in a group reaches each person on a day of their own. Albums lined up for you stay a
+  everyone in a club reaches each person on a day of their own. Albums lined up for you stay a
   surprise: you see how many are waiting and from whom, never which ones.
-- **Podcast episodes too.** A group can share albums, podcast episodes, videos and mixes, or any
+- **Podcast episodes too.** A club can share albums, podcast episodes, videos and mixes, or any
   combination of them (whoever started it chooses). Find an episode by searching for the show and
   picking from its recent episodes, or paste or share a link from Apple Podcasts, Spotify, Overcast
   or Pocket Casts. Everyone picks their own podcast app (Apple Podcasts, Spotify, Overcast, Pocket
@@ -32,38 +32,38 @@ other, and every morning the next one arrives. It also works for a small group o
 - **Say more than a note.** Along with why they'll like it, a pick can carry what it means to you and the
   tracks you love most, checked off from the album's own list. They show to the people it reaches, and
   you can change them any time. Each loved track can carry a line you love from it, in your own words. Every track has a Lyrics link that opens a Genius search: the app never shows lyrics itself, since there's no source of them that's both free and licensed.
-- **Videos and mixes.** A group can also share YouTube videos (a Tiny Desk concert, a live set, a
+- **Videos and mixes.** A club can also share YouTube videos (a Tiny Desk concert, a live set, a
   music documentary) and mixes on SoundCloud, Mixcloud or NTS. These come by link, pasted or shared
   from the app, and play on their own site in any web browser.
-- **Everyone gets the same.** A group can work the other way instead: everyone gets the same pick on
+- **Everyone gets the same.** A club can work the other way instead: everyone gets the same pick on
   the same day and talks about it in one thread, and the pick passes from member to member (someone
-  with nothing lined up is skipped). Good for a team or a group of friends. Whoever starts a group
+  with nothing lined up is skipped). Good for a team or a club of friends. Whoever starts a club
   picks which way it works, and how often picks come: every day, weekdays, or once a week on a chosen
   day. Nobody sees the others' ratings and notes until they've rated it themselves, so the first
   person to love (or hate) it doesn't sway everyone else.
-- **Ratings are optional.** A group can turn star ratings off and share notes and comments only.
+- **Ratings are optional.** A club can turn star ratings off and share notes and comments only.
   Ratings already given are kept, just hidden, and come back if it's turned on again.
 - **Listening.** Rate it (1 to 5), write a note (it saves as you type, like the old app), heart your
   favorite tracks, and talk about it in a comment thread with whoever sent it.
 - **Notifications** when your album arrives and when someone reviews or comments, on iPhone and in the
   web app (on an iPhone, the web app sends them once it's added to the Home Screen). Email is the
   fallback for a browser that can't.
-- **dundundun.** Settings can make a key that opens `GET /status` and nothing else: today's album per group, whether you've rated or noted it, and whether a pick is yours to line up. The dundundun app reads it and turns them into tasks. Only a hash of the key is stored, and it can't send albums or write reviews.
-- **Apple Music listening (iPhone only).** Two switches in Settings, both off until turned on. "Suggest albums from my Apple Music" shows the albums you play most at the top of Send, read on the phone through MusicKit (`modules/apple-music`) and sent nowhere. "Share what I'm playing" sends those albums to the server about once a day, and people who share a group with you see them under "What <name> has been playing" on Send and as "Playing lately" on your profile. Blocks hide it both ways, a report older than 30 days stops showing, and turning it off deletes it (`server/src/listening.ts`). It needs an Apple Music subscription to have anything to show. No key or server secret is involved: MusicKit makes its own developer token, once the **MusicKit App Service** is switched on for the app's ID (developer.apple.com, Certificates, Identifiers & Profiles, Identifiers, `com.fdsimms.recordmendations`, App Services). The Swift can't be built or run off a Mac, so check it on a phone after `npm run build:ios`.
+- **dundundun.** Settings can make a key that opens `GET /status` and nothing else: today's album per club, whether you've rated or noted it, and whether a pick is yours to line up. The dundundun app reads it and turns them into tasks. Only a hash of the key is stored, and it can't send albums or write reviews.
+- **Apple Music listening (iPhone only).** Two switches in Settings, both off until turned on. "Suggest albums from my Apple Music" shows the albums you play most at the top of Send, read on the phone through MusicKit (`modules/apple-music`) and sent nowhere. "Share what I'm playing" sends those albums to the server about once a day, and people who share a club with you see them under "What <name> has been playing" on Send and as "Playing lately" on your profile. Blocks hide it both ways, a report older than 30 days stops showing, and turning it off deletes it (`server/src/listening.ts`). It needs an Apple Music subscription to have anything to show. No key or server secret is involved: MusicKit makes its own developer token, once the **MusicKit App Service** is switched on for the app's ID (developer.apple.com, Certificates, Identifiers & Profiles, Identifiers, `com.fdsimms.recordmendations`, App Services). The Swift can't be built or run off a Mac, so check it on a phone after `npm run build:ios`.
 - **Playing an album in the app (iPhone, Apple Music listeners).** Once Apple Music is allowed, an album plays through MusicKit's own player on the person's subscription, with a scrubber and previous and next (`src/ui/AppleMusicAlbumPlayer.tsx`, `modules/apple-music`). Before that, or where MusicKit can't play it (no subscription, the web), the page shows Apple's embedded player as before, with a button to allow Apple Music. A bar above the tabs (`AppleMiniPlayer`) keeps it in reach on other screens. Starting an album stops an episode and the reverse, so only one thing plays. Nothing goes through our server. The Swift is unbuilt off a Mac, so check it on a phone after `npm run build:ios`.
 - **Light or dark**, or matching the device (the default), chosen in Settings and kept on that device.
-- **Profiles.** Tap a sender on an album's page, a person in a group, or "Your profile" in Settings to see what someone has sent: their picks, the groups you share, an average rating and what is between you. A group's page shows its totals and best rated picks. Only picks that have reached you appear (never ones lined up), only from groups you're both in, and ratings follow the same hiding rules as the album page.
+- **Profiles.** Tap a sender on an album's page, a person in a club, or "Your profile" in Settings to see what someone has sent: their picks, the clubs you share, an average rating and what is between you. A club's page shows its totals and best rated picks. Only picks that have reached you appear (never ones lined up), only from clubs you're both in, and ratings follow the same hiding rules as the album page.
 - **The shelf**: everything you've sent and been sent, by month, with what everyone thought.
-- **Admins.** Whoever starts a group is its admin, and can make others admins too. Admins can pause an album club (nothing goes out and the queue waits), change how
-  the group works, rename it, make new invite links and remove people; everyone can share the link and
-  leave. A group always has one: when the last admin leaves, whoever joined next takes over.
-- **Invite-only.** On the live server, a new email can only sign up after opening a group's invite
+- **Admins.** Whoever starts a club is its admin, and can make others admins too. Admins can pause a club where everyone gets the same pick (nothing goes out and the queue waits), change how
+  the club works, rename it, make new invite links and remove people; everyone can share the link and
+  leave. A club always has one: when the last admin leaves, whoever joined next takes over.
+- **Invite-only.** On the live server, a new email can only sign up after opening a club's invite
   link (or being on the `SIGNUP_EMAILS` list). Anyone with an account signs in as usual.
-- **Report and block.** A "…" button on a comment, a note, an album someone sent, or a person in a group opens a
+- **Report and block.** A "…" button on a comment, a note, an album someone sent, or a person in a club opens a
   sheet to report it, block them, or both. A report is saved and emailed to `REPORTS_EMAIL` with what
   was written. Blocking hides that person's comments, notes and albums from the person who blocked them
   (and stops their notifications and deliveries); they aren't told. Blocked people are listed in
-  Settings, where they can be unblocked. A group's admins also see its open reports on the group's page
+  Settings, where they can be unblocked. A club's admins also see its open reports on the club's page
   (never who reported) and can mark them handled.
 - **Word filter.** Every name, note and comment is refused, with a message saying which, if it holds a slur or
   tells someone to kill themselves (`server/src/wordFilter.ts`, matched by whole word, so ordinary
@@ -71,7 +71,7 @@ other, and every morning the next one arrives. It also works for a small group o
   nor are reports, so they can quote what they report.
 - **App Review account.** Apple's reviewers can't read an email or follow an invite, so one email
   (`REVIEW_EMAIL`) signs in with one fixed six-digit code (`REVIEW_CODE`) and no email is sent. The account
-  gets a "Demo group" with made-up members, an album that arrived today, another from yesterday, notes and
+  gets a "Demo club" with made-up members, an album that arrived today, another from yesterday, notes and
   comments to report or block. It's rebuilt on every sign-in, so deleting the account (which reviewers
   check) leaves nothing broken. It opens only that account and does nothing until both are set. Put the
   email and code in App Store Connect, under App Review Information, "Sign-in required".
@@ -80,7 +80,7 @@ other, and every morning the next one arrives. It also works for a small group o
   App Store Connect asks for), linked from Settings and the sign-in screen, which says that signing in agrees
   to the terms. The contact address in them is hello@recordmendations.com. If what the
   app keeps or who it sends data to changes, change the policy in the same PR.
-- **Printed invites.** "Print an invite" on a group's page makes a page to give someone: their name,
+- **Printed invites.** "Print an invite" on a club's page makes a page to give someone: their name,
   a note, and a QR code that opens the invite, with the link and code written out.
 
 ## How it's built
@@ -149,7 +149,7 @@ Once:
 ## Acting on a report
 
 The terms promise every report is looked at within 24 hours, and that what breaks them comes down,
-with the account that posted it. A group's admins can remove someone from their group; anything more
+with the account that posted it. A club's admins can remove someone from their club; anything more
 is done on the server with `server/scripts/moderate.ts` (logic in `server/src/takedown.ts`). Each
 report email ends with the commands for that report. Each one says what it would do, and only does
 it when run again with `--yes`:
@@ -168,7 +168,7 @@ Coming back would take a new invite link, and an admin who makes a new one shuts
 ## Bringing over the old app
 
 A one-off for Frankie and Brittany's history from the Airtable version, so it's a script rather than a
-feature. Both of you sign in to the new app once and put yourselves in a group (say "Us"). Then:
+feature. Both of you sign in to the new app once and put yourselves in a club (say "Us"). Then:
 
 1. In Airtable, open the old table and use the view menu's "Download CSV".
 2. Copy it onto the server: `fly ssh sftp shell`, then `put ~/Downloads/Table\ 1-Grid\ view.csv /data/old.csv`.

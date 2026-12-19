@@ -111,7 +111,7 @@ export function RecScreen() {
             {data.ratings ? 'Submit your rating to see what they said.' : 'Mark it as listened to see what they said.'}
           </T>
           <T v="small" soft>
-            In this group, everyone gives their own take before seeing the others'.
+            In this club, everyone gives their own take before seeing the others'.
           </T>
         </Card>
       ) : null}
@@ -287,13 +287,13 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
       {/* The button appears once there's something to send, as on Today, rather than waiting disabled under an empty form. */}
       {submitted && !waiting ? (
         <T v="small" soft>
-          Submitted. The group can see your take.
+          Submitted. The club can see your take.
         </T>
       ) : hasContent ? (
         <View style={{ gap: space.sm }}>
           <Button label={submitted ? 'Update your take' : 'Submit your take'} onPress={submit} busy={busy} />
           <T v="small" soft>
-            {submitted ? 'Your changes are saved here. The group sees them when you update.' : 'Your take is saved here. The group sees it when you submit.'}
+            {submitted ? 'Your changes are saved here. The club sees them when you update.' : 'Your take is saved here. The club sees it when you submit.'}
           </T>
         </View>
       ) : null}

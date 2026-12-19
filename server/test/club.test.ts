@@ -112,7 +112,7 @@ describe('album club', () => {
     expect((await t.call('GET', `/recs/${direct.body.id}`, dee.session)).body.to).toBeNull();
     const again = await t.call('POST', '/recs', dee.session, { groupId: g, albumId: (await t.call('GET', `/recs/${ben1.id}`, ana.session)).body.album.id });
     expect(again.status).toBe(409);
-    expect(again.body.error).toBe('The group already had this album on Dec 1, 2026.');
+    expect(again.body.error).toBe('The club already had this album on Dec 1, 2026.');
   });
 
   it('takes a pick out of the queue once its turn comes', async () => {
@@ -127,7 +127,7 @@ describe('album club', () => {
     const { t, g, ben } = await club();
     const res = await t.call('PATCH', `/groups/${g}/settings`, ben.session, { mode: 'each' });
     expect(res.status).toBe(403);
-    expect(res.body.error).toBe("Only the group's admins can change how its picks go out.");
+    expect(res.body.error).toBe("Only the club's admins can change how its picks go out.");
   });
 });
 

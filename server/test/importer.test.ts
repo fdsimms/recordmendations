@@ -47,7 +47,7 @@ describe('importing the old Airtable table', () => {
     const t = setup();
     const f = await t.person('Frankie');
     const g = await t.group('Us', [f]);
-    expect(() => importAirtable(t.db, g, CSV, { Frankie: f.id }, t.clock.now())).toThrow('Say who "Brittany" is in this group.');
+    expect(() => importAirtable(t.db, g, CSV, { Frankie: f.id }, t.clock.now())).toThrow('Say who "Brittany" is in this club.');
   });
 });
 

@@ -14,7 +14,7 @@ export const MODE_TITLE: Record<GroupMode, string> = {
 };
 
 export const MODE_HINT: Record<GroupMode, string> = {
-  each: 'Each person gets a different album, picked for them by someone else in the group. Best for two people.',
+  each: 'Each person gets a different album, picked for them by someone else in the club. Best for two people.',
   club: "Everyone gets the same album on the same day and talks about it together. Members take turns picking. Ratings and notes stay hidden until you've added yours.",
 };
 

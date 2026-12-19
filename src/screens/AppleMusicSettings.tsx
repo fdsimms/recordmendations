@@ -45,7 +45,7 @@ export function AppleMusicSettings() {
         />
         <Toggle
           label="Share what I'm playing"
-          hint="People in your groups can see the albums you play most, to help them pick for you. Turn it off and they're deleted."
+          hint="People in your clubs can see the albums you play most, to help them pick for you. Turn it off and they're deleted."
           value={me.shareListening}
           onChange={(on) => void share(on)}
         />

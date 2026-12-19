@@ -55,7 +55,7 @@ export function SettingsScreen() {
             </T>
           </View>
         </View>
-        <ListRow title="Your profile" subtitle="What you've sent and the groups you're in" onPress={() => router.push(`/person/${me.id}`)} />
+        <ListRow title="Your profile" subtitle="What you've sent and the clubs you're in" onPress={() => router.push(`/person/${me.id}`)} />
         <Field
           label="Your name"
           value={name}
@@ -136,13 +136,13 @@ export function SettingsScreen() {
 
       <BlockedPeople />
 
-      <Section title="Groups">
+      <Section title="Clubs">
         <Card style={{ gap: space.sm }}>
           {groups?.map((g) => (
             <ListRow key={g.id} title={g.name} subtitle={g.members.map((m) => m.name).join(', ')} onPress={() => router.push(`/group/${g.id}`)} />
           ))}
           {groups?.length ? <Divider /> : null}
-          <Button label="Start a group" kind="ghost" icon="plus" onPress={() => router.push('/group-new')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
+          <Button label="Start a club" kind="ghost" icon="plus" onPress={() => router.push('/group-new')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
           <JoinWithCodeButton />
         </Card>
       </Section>

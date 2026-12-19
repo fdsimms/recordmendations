@@ -47,7 +47,7 @@ export function normalizeEmail(raw: unknown): string {
 }
 
 export const INVITE_ONLY_MESSAGE =
-  "Recordmendations is invite-only for now. Ask someone in a group for their invite link, open it, and then sign up.";
+  "Recordmendations is invite-only for now. Ask someone in a club for their invite link, open it, and then sign up.";
 
 /**
  * Whether this email may be sent a code. Anyone with an account always may. While sign-ups are

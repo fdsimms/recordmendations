@@ -69,13 +69,13 @@ function RootStack() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
         <Stack.Screen name="rec/[id]" options={pushedPage({ title: '' })} />
         <Stack.Screen name="compose" options={{ presentation: 'modal', title: 'New recordmendation', headerLeft: CloseButton }} />
-        <Stack.Screen name="group/[id]" options={pushedPage({ title: 'Group' })} />
+        <Stack.Screen name="group/[id]" options={pushedPage({ title: 'Club' })} />
         <Stack.Screen name="person/[id]" options={pushedPage({ title: '' })} />
         <Stack.Screen name="invite-sheet/[id]" options={pushedPage({ title: 'Print an invite' })} />
-        <Stack.Screen name="group-new" options={{ presentation: 'modal', title: 'Start a group', headerLeft: CloseButton }} />
+        <Stack.Screen name="group-new" options={{ presentation: 'modal', title: 'Start a club', headerLeft: CloseButton }} />
       </Stack.Protected>
       <Stack.Screen name="signin" options={{ headerShown: false, title: 'Signing in' }} />
-      <Stack.Screen name="join/[code]" options={{ title: 'Join a group' }} />
+      <Stack.Screen name="join/[code]" options={{ title: 'Join a club' }} />
     </Stack>
   );
 }
