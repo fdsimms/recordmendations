@@ -43,7 +43,8 @@ describe('matchesFilters', () => {
 
   it('counts the filters in use', () => {
     expect(activeFilterCount(NO_FILTERS)).toBe(0);
-    expect(activeFilterCount({ kind: 'mix', listened: 'listened', rating: 'all' })).toBe(2);
+    expect(activeFilterCount({ kind: 'mix', listened: 'listened', rating: 'all', person: null })).toBe(2);
+    expect(activeFilterCount({ ...NO_FILTERS, person: 'u' })).toBe(1);
   });
 });
 
@@ -94,14 +95,14 @@ describe('yourRating and othersRating', () => {
 });
 
 describe('showShelfTools', () => {
-  const plain = { filter: 'all', person: null, filters: NO_FILTERS, sort: 'newest' as const };
+  const plain = { filter: 'all', filters: NO_FILTERS, sort: 'newest' as const };
   it('waits until there is enough on the shelf to filter', () => {
     expect(showShelfTools(SHELF_TOOLS_FROM - 1, plain)).toBe(false);
     expect(showShelfTools(SHELF_TOOLS_FROM, plain)).toBe(true);
   });
   it('stays while anything is filtered or sorted, however little is left', () => {
     expect(showShelfTools(1, { ...plain, filter: 'sent' })).toBe(true);
-    expect(showShelfTools(1, { ...plain, person: 'u' })).toBe(true);
+    expect(showShelfTools(1, { ...plain, filters: { ...NO_FILTERS, person: 'u' } })).toBe(true);
     expect(showShelfTools(1, { ...plain, filters: { ...NO_FILTERS, rating: 'five' } })).toBe(true);
     expect(showShelfTools(1, { ...plain, sort: 'title' })).toBe(true);
   });
