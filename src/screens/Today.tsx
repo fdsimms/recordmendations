@@ -18,6 +18,7 @@ import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Columns, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { accountCorner } from '../ui/AccountMenu';
 import { Stars } from '../ui/Stars';
+import { HeroCover, useHeroSize } from '../ui/TodayHero';
 import { font, radius, space, useColors } from '../ui/theme';
 import { Wordmark } from '../ui/Wordmark';
 import { JoinWithCode } from './Join';
@@ -41,6 +42,8 @@ export function TodayScreen() {
     setData((v) => v && { ...v, groups: v.groups.map((g) => (g.today?.id === d.id ? { ...g, today: d } : g)) });
 
   // The first of today's albums lights the top of the page.
+  // One album and nothing else to pick from: the page gives it room and a play button.
+  const solo = data ? data.groups.filter((g) => g.today || g.myPick).length === 1 : false;
   const glowArt = data?.groups.find((g) => g.today?.album.artworkUrl)?.today?.album.artworkUrl;
 
   return (
@@ -61,7 +64,7 @@ export function TodayScreen() {
       {data ? (
         <Columns
           main={data.groups.length === 0 ? <NoGroups /> : data.groups.map((g) => (
-            <GroupToday key={g.group.id} g={g} meId={me.id} many={data.groups.length > 1} dropHour={data.dropHour} todayKey={data.dayKey} onChange={updateDelivery} />
+            <GroupToday key={g.group.id} g={g} meId={me.id} many={data.groups.length > 1} solo={solo} dropHour={data.dropHour} todayKey={data.dayKey} onChange={updateDelivery} />
           ))}
           side={
             data.activity.length > 0 || data.backlog.length > 0 ? (
@@ -100,7 +103,7 @@ function NoGroups() {
   );
 }
 
-function GroupToday({ g, meId, many, dropHour, todayKey, onChange }: { g: TodayGroup; meId: string; many: boolean; dropHour: number; todayKey: string; onChange: (d: Delivery) => void }) {
+function GroupToday({ g, meId, many, solo, dropHour, todayKey, onChange }: { g: TodayGroup; meId: string; many: boolean; solo: boolean; dropHour: number; todayKey: string; onChange: (d: Delivery) => void }) {
   const people = others(g, meId);
   const club = g.group.mode === 'club';
   const heading = club || people.length !== 1 || many ? g.group.name : `From ${people[0].name}`;
@@ -115,9 +118,9 @@ function GroupToday({ g, meId, many, dropHour, todayKey, onChange }: { g: TodayG
   else empty = waitingTotal > 0 ? `${from} ${waitingTotal === 1 ? 'has one' : `${g.waiting.length === 1 ? 'has' : 'have'} ${waitingTotal}`} lined up for you. ${next}` : `When ${names(people)} ${people.length === 1 ? 'lines' : 'line'} one up for you, it arrives here.`;
   return (
     <Section title={heading}>
-      {g.myPick ? <MyPickCard pick={g.myPick} groupName={g.group.name} /> : null}
+      {g.myPick ? <MyPickCard pick={g.myPick} groupName={g.group.name} solo={solo} /> : null}
       {g.today ? (
-        <TodayCard d={g.today} onChange={onChange} />
+        <TodayCard d={g.today} onChange={onChange} solo={solo} />
       ) : g.myPick ? null : people.length === 0 ? (
         <Card>
           <T>Nobody else is in {g.group.name} yet.</T>
@@ -145,7 +148,30 @@ function GroupToday({ g, meId, many, dropHour, todayKey, onChange }: { g: TodayG
 }
 
 /** Where everyone gets the same pick, the day it's yours: who has it and who has listened so far. */
-function MyPickCard({ pick, groupName }: { pick: NonNullable<TodayGroup['myPick']>; groupName: string }) {
+function MyPickCard({ pick, groupName, solo }: { pick: NonNullable<TodayGroup['myPick']>; groupName: string; solo: boolean }) {
+  const me = useMe();
+  const heroSize = useHeroSize();
+  const listened = `${pick.listened} of ${pick.members} in ${groupName} ${pick.listened === 1 ? 'has' : 'have'} listened`;
+  if (solo) {
+    return (
+      <Card style={{ padding: space.xl, gap: space.lg, alignItems: 'stretch' }}>
+        <T v="label" center>
+          Today's {kindNoun(pick.album.kind)} is your pick
+        </T>
+        <View style={{ alignItems: 'center' }}>
+          <HeroCover recId={pick.recId} album={pick.album} me={me} size={heroSize} />
+        </View>
+        <View style={{ gap: 4 }}>
+          <T v="title">{pick.album.title}</T>
+          <T soft>{pick.album.artist}</T>
+        </View>
+        <T v="small" soft>
+          {listened}
+        </T>
+        <Button label="Open details" kind="secondary" onPress={() => router.push(`/rec/${pick.recId}`)} />
+      </Card>
+    );
+  }
   return (
     <Card onPress={() => router.push(`/rec/${pick.recId}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
       <AlbumArt uri={pick.album.artworkUrl} size={72} radius={8} />
@@ -158,15 +184,16 @@ function MyPickCard({ pick, groupName }: { pick: NonNullable<TodayGroup['myPick'
           {pick.album.artist}
         </T>
         <T v="small" soft>
-          {pick.listened} of {pick.members} in {groupName} {pick.listened === 1 ? 'has' : 'have'} listened
+          {listened}
         </T>
       </View>
     </Card>
   );
 }
 
-function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => void }) {
+function TodayCard({ d, onChange, solo }: { d: Delivery; onChange: (d: Delivery) => void; solo: boolean }) {
   const me = useMe();
+  const heroSize = useHeroSize();
   const c = useColors();
   const [saving, setSaving] = useState(false);
   const rate = async (rating: number | null) => {
@@ -205,7 +232,11 @@ function TodayCard({ d, onChange }: { d: Delivery; onChange: (d: Delivery) => vo
     <Card style={{ padding: space.xl, gap: space.lg, backgroundColor: c.surfaceOverArt }}>
       <Pressable onPress={() => router.push(`/rec/${d.recId}`)} accessibilityRole="button" accessibilityLabel={`${d.album.title} by ${d.album.artist}. Open details.`} style={{ gap: space.lg }}>
         <View style={{ alignItems: 'center' }}>
-          <AlbumArt uri={d.album.artworkUrl} size={d.album.kind === 'video' ? 300 : 210} wide={d.album.kind === 'video'} record={d.album.kind === 'album'} />
+          {solo ? (
+            <HeroCover recId={d.recId} album={d.album} me={me} size={heroSize} />
+          ) : (
+            <AlbumArt uri={d.album.artworkUrl} size={d.album.kind === 'video' ? 300 : 210} wide={d.album.kind === 'video'} record={d.album.kind === 'album'} />
+          )}
         </View>
         <View style={{ gap: space.md }}>
           <AlbumTitle album={d.album} big />

@@ -194,6 +194,7 @@ describe('pausing an album club', () => {
     // Ben's turn hadn't passed, so his first pick is still the one that goes out.
     expect((await todayFor(t, cy)).today.album.title).toBe('In Rainbows');
     expect((await todayFor(t, ben)).myPick.album.title).toBe('In Rainbows');
+    expect((await todayFor(t, ben)).myPick.album.links).toBeDefined();
   });
 
   it('is for admins only, and only for a club', async () => {
