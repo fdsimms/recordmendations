@@ -7,6 +7,7 @@ import { matchesFilters, NO_FILTERS, type ShelfFilters, type ShelfSort, showShel
 import { useMe } from '../lib/session';
 import { useApi } from '../lib/useApi';
 import { AlbumArt } from '../ui/AlbumArt';
+import { ArtWash } from '../ui/ArtWash';
 import { Choice, ErrorNote, Loading, Screen, T } from '../ui/kit';
 import { font, space, WIDE, WIDE_FROM } from '../ui/theme';
 import { SORT_LABEL, ShelfFilterPanel } from './ShelfFilters';
@@ -100,6 +101,7 @@ export function ShelfScreen() {
                   accessibilityLabel={`${h.album.title} by ${h.album.artist}, ${pickLabel(h)}`}
                   style={({ pressed }) => ({ width: tile, gap: 4, opacity: pressed ? 0.7 : 1 })}
                 >
+                  <ArtWash uri={h.album.artworkUrl} bleed={WASH_BLEED} />
                   <View>
                     <AlbumArt uri={h.album.artworkUrl} size={tile} radius={8} />
                     <PickBadge h={h} />
@@ -125,5 +127,8 @@ export function ShelfScreen() {
     </Screen>
   );
 }
+
+// How far a tile's color wash reaches past it; under half the gap between tiles, so neighbors never touch.
+const WASH_BLEED = space.md / 2 - 1;
 
 const KIND_LABEL: Record<AlbumKind, string> = { album: 'Album', episode: 'Podcast', video: 'Video', mix: 'Mix' };
