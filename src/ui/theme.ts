@@ -37,6 +37,8 @@ const light = {
   // cover no longer turns the cream page gray, and a gray one leaves it as it is.
   ambientOpacity: 0.45,
   ambientBlend: 'color' as 'color' | 'normal',
+  /** The wash behind a shelf tile: lighter than the page's, since text sits right on it. */
+  tileWashOpacity: 0.4,
   scrim: 'rgba(20, 14, 28, 0.45)',
   /** The full-screen cover view is dark in both schemes, so the picture is the only thing lit. */
   lightbox: 'rgba(0, 0, 0, 0.94)',
@@ -71,6 +73,7 @@ const dark: typeof light = {
   coverGlowOpacity: 0.8,
   ambientOpacity: 0.5,
   ambientBlend: 'normal',
+  tileWashOpacity: 0.3,
   scrim: 'rgba(0, 0, 0, 0.6)',
   lightbox: 'rgba(0, 0, 0, 0.94)',
   onLightbox: '#FFFFFF',

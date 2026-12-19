@@ -7,7 +7,9 @@ import { matchesFilters, NO_FILTERS, type ShelfFilters, type ShelfSort, showShel
 import { useMe } from '../lib/session';
 import { useApi } from '../lib/useApi';
 import { AlbumArt } from '../ui/AlbumArt';
+import { ArtWash } from '../ui/ArtWash';
 import { Choice, ErrorNote, Loading, Screen, T } from '../ui/kit';
+import { accountCorner } from '../ui/AccountMenu';
 import { font, space, WIDE, WIDE_FROM } from '../ui/theme';
 import { SORT_LABEL, ShelfFilterPanel } from './ShelfFilters';
 import { ShelfStats } from './ShelfStats';
@@ -21,7 +23,6 @@ export function ShelfScreen() {
   const me = useMe();
   const { data, error, loading, reload } = useApi<HistoryItem[]>('/history');
   const [filter, setFilter] = useState<Filter>('all');
-  const [person, setPerson] = useState<string | null>(null);
   const [filters, setFilters] = useState<ShelfFilters>(NO_FILTERS);
   const [sort, setSort] = useState<ShelfSort>('newest');
   const { width } = useWindowDimensions();
@@ -43,8 +44,7 @@ export function ShelfScreen() {
   const shown = sortShelf((data ?? []).filter(
     (h) =>
       (filter === 'all' || h.direction === filter) &&
-      matchesFilters(h, filters) &&
-      (!person || (h.direction === 'received' ? h.from.id === person : h.ratings.some((r) => r.who.id === person))),
+      matchesFilters(h, filters),
   ), sort);
   // Only a date order is grouped by month; any other order is one run under its own name.
   const byDate = sort === 'newest' || sort === 'oldest';
@@ -56,10 +56,10 @@ export function ShelfScreen() {
   }
   const rated = shown.filter((h) => h.direction === 'sent').flatMap((h) => h.ratings.map((r) => r.rating).filter((n): n is number => !!n));
   const avg = rated.length ? rated.reduce((a, b) => a + b, 0) / rated.length : null;
-  const tools = !!data && showShelfTools(data.length, { filter, person, filters, sort });
+  const tools = !!data && showShelfTools(data.length, { filter, filters, sort });
 
   return (
-    <Screen wide topInset onRefresh={reload} refreshing={loading && !!data}>
+    <Screen wide topInset corner={accountCorner} onRefresh={reload} refreshing={loading && !!data}>
       <View style={{ gap: space.md }}>
         <T v="display">Shelf</T>
         {data && tools ? <ShelfStats shared={data.length} average={avg} /> : null}
@@ -77,10 +77,7 @@ export function ShelfScreen() {
             value={filter}
             onChange={setFilter}
           />
-          {people.length > 1 ? (
-            <Choice<string | null> options={[{ value: null, label: 'Everyone' }, ...people.map((p) => ({ value: p.id as string | null, label: p.name }))]} value={person} onChange={setPerson} />
-          ) : null}
-          <ShelfFilterPanel kinds={kinds} filters={filters} onFilters={setFilters} sort={sort} onSort={setSort} />
+          <ShelfFilterPanel kinds={kinds} people={people} filters={filters} onFilters={setFilters} sort={sort} onSort={setSort} />
         </View>
       ) : null}
       {data && data.length === 0 ? (
@@ -100,6 +97,7 @@ export function ShelfScreen() {
                   accessibilityLabel={`${h.album.title} by ${h.album.artist}, ${pickLabel(h)}`}
                   style={({ pressed }) => ({ width: tile, gap: 4, opacity: pressed ? 0.7 : 1 })}
                 >
+                  <ArtWash uri={h.album.artworkUrl} bleed={WASH_BLEED} />
                   <View>
                     <AlbumArt uri={h.album.artworkUrl} size={tile} radius={8} />
                     <PickBadge h={h} />
@@ -125,5 +123,8 @@ export function ShelfScreen() {
     </Screen>
   );
 }
+
+// How far a tile's color wash reaches past it; under half the gap between tiles, so neighbors never touch.
+const WASH_BLEED = space.md / 2 - 1;
 
 const KIND_LABEL: Record<AlbumKind, string> = { album: 'Album', episode: 'Podcast', video: 'Video', mix: 'Mix' };
