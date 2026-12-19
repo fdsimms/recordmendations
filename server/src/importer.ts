@@ -121,11 +121,11 @@ export function importAirtable(db: DB, groupId: string, csv: string, people: Rec
   const ids = new Map<string, string>();
   for (const n of names) {
     const id = people[n];
-    if (!id || !isMember(db, groupId, id)) throw new HttpError(400, `Say who "${n}" is in this group.`);
+    if (!id || !isMember(db, groupId, id)) throw new HttpError(400, `Say who "${n}" is in this club.`);
     ids.set(n, id);
   }
   const all = [...new Set(ids.values())];
-  if (all.length !== 2) throw new HttpError(400, 'The old app was for two people, so pick two different people in the group.');
+  if (all.length !== 2) throw new HttpError(400, 'The old app was for two people, so pick two different people in the club.');
   let added = 0;
   tx(db, () => {
     for (const r of rows) {

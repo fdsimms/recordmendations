@@ -34,7 +34,7 @@ export function GroupScreen() {
 
   if (error && !groups) return <Screen><ErrorNote message={error} onRetry={reload} /></Screen>;
   if (!groups) return <Screen><Loading /></Screen>;
-  if (!g) return <Screen><T>You're not in this group anymore.</T></Screen>;
+  if (!g) return <Screen><T>You're not in this club anymore.</T></Screen>;
 
   const link = inviteLink(g.inviteCode);
   const admin = g.admins.includes(me.id);
@@ -52,7 +52,7 @@ export function GroupScreen() {
       <Stack.Screen options={{ title: g.name }} />
       <GroupProfile groupId={g.id} memberCount={g.members.length} />
       {admin ? (
-      <Section title="Group name">
+      <Section title="Club name">
         <Field
           value={name ?? g.name}
           onChangeText={setName}
@@ -64,7 +64,7 @@ export function GroupScreen() {
               await patch(`/groups/${g.id}`, { name });
               invalidate();
             } catch (e) {
-              notify("Couldn't rename the group", messageOf(e));
+              notify("Couldn't rename the club", messageOf(e));
             }
           }}
         />
@@ -105,7 +105,7 @@ export function GroupScreen() {
                 kind="secondary"
                 small
                 onPress={async () => {
-                  if (!(await confirm('Make a new link?', "The old link and any printed invites stop working. People already in the group stay.", 'Make a new link'))) return;
+                  if (!(await confirm('Make a new link?', "The old link and any printed invites stop working. People already in the club stay.", 'Make a new link'))) return;
                   await post(`/groups/${g.id}/invite`);
                   invalidate();
                 }}
@@ -182,7 +182,7 @@ export function GroupScreen() {
         </Card>
         {admin && g.admins.length === 1 ? null : (
           <T v="small" soft>
-            {admin ? `The admins are ${adminNames}.` : `${adminNames.charAt(0).toUpperCase()}${adminNames.slice(1)} ${g.admins.length === 1 ? 'is the admin' : 'are the admins'}: they can change how the group works, rename it and invite with a new link.`}
+            {admin ? `The admins are ${adminNames}.` : `${adminNames.charAt(0).toUpperCase()}${adminNames.slice(1)} ${g.admins.length === 1 ? 'is the admin' : 'are the admins'}: they can change how the club works, rename it and invite with a new link.`}
           </T>
         )}
       </Section>
@@ -199,7 +199,7 @@ export function GroupScreen() {
           // The server makes whoever joined next an admin when the last one leaves (keepAnAdmin).
           const next = admin && g.admins.length === 1 ? g.members.find((m) => m.id !== me.id) : undefined;
           const message = alone
-            ? "You're the only one in it, so the group and its albums are deleted."
+            ? "You're the only one in it, so the club and its albums are deleted."
             : `You stop getting picks from it, and your queue there won't go out. What you already got stays.${next ? ` ${next.name} becomes the admin.` : ''}`;
           if (!(await confirm(`Leave ${g.name}?`, message, 'Leave'))) return;
           try {
@@ -207,7 +207,7 @@ export function GroupScreen() {
             invalidate();
             router.back();
           } catch (e) {
-            notify("Couldn't leave the group", messageOf(e));
+            notify("Couldn't leave the club", messageOf(e));
           }
         }}
       />
@@ -233,9 +233,9 @@ export function NewGroupScreen() {
   };
   return (
     <Screen keyboard>
-      <T soft>A group is the people who send each other albums: the two of you, or a few friends. You'll get a link to invite them next.</T>
-      <Field label="Group name" value={name} onChangeText={setName} placeholder="e.g. Us, or Record Club" autoFocus maxLength={40} returnKeyType="done" onSubmitEditing={() => name.trim() && void create()} error={error} />
-      <Button label="Start the group" onPress={() => void create()} busy={busy} disabled={!name.trim()} />
+      <T soft>A club is the people who send each other albums: the two of you, or a few friends. You'll get a link to invite them next.</T>
+      <Field label="Club name" value={name} onChangeText={setName} placeholder="e.g. Us, or Record Club" autoFocus maxLength={40} returnKeyType="done" onSubmitEditing={() => name.trim() && void create()} error={error} />
+      <Button label="Start the club" onPress={() => void create()} busy={busy} disabled={!name.trim()} />
     </Screen>
   );
 }
@@ -257,7 +257,7 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
       await patch(`/groups/${g.id}/settings`, changes);
       invalidate();
     } catch (e) {
-      notify("Couldn't change the group", messageOf(e));
+      notify("Couldn't change the club", messageOf(e));
     }
   };
   const often = g.cadence === 'weekly' ? `Once a week, on ${WEEKDAY_NAMES[g.weeklyDay]}s` : CADENCE_LABEL[g.cadence];
@@ -269,7 +269,7 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
             {MODE_TITLE[g.mode]}. {often}. Shares {g.shares.map((k) => SHARES_LABEL[k].toLowerCase()).join(', ')}.
             {g.ratings ? '' : ' No ratings, just notes and comments.'}
           </T>
-          {g.paused ? <T soft>Paused. No picks go out until an admin resumes the group.</T> : null}
+          {g.paused ? <T soft>Paused. No picks go out until an admin resumes the club.</T> : null}
           <T v="small" soft>
             {MODE_HINT[g.mode]} Only {adminNames} can change this.
           </T>
@@ -285,7 +285,7 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
         {g.mode === 'club' ? (
           <>
             <Toggle
-              label="Pause the group"
+              label="Pause the club"
               hint={g.paused ? 'Paused. No picks go out and nobody loses their turn. Everything lined up waits here.' : 'Stops picks from going out. Everything lined up waits, and picks start again when you turn this off.'}
               value={g.paused}
               onChange={(paused) => void save({ paused })}
@@ -301,7 +301,7 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
               <Toggle
                 key={k}
                 label={SHARES_LABEL[k]}
-                hint={on && g.shares.length === 1 ? `${SHARES_HINT[k]} A group shares at least one kind.` : SHARES_HINT[k]}
+                hint={on && g.shares.length === 1 ? `${SHARES_HINT[k]} A club shares at least one kind.` : SHARES_HINT[k]}
                 value={on}
                 onChange={(next) => {
                   // The last kind left can't be turned off: a group has to share something.

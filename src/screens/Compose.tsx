@@ -50,7 +50,7 @@ export function ComposeScreen() {
   // What happens to a club pick depends on the day, so say which: the same state `deliverDue` goes by.
   const noun = a ? kindNoun(a.kind) : 'album';
   const nextLabel = clubToday && today ? upcomingDayLabel(clubToday.nextDropDay, today.dayKey) : '';
-  const clubHint = !group || !clubToday || !today ? null : clubToday.group.paused ? `${group.name} is paused. If you add this ${noun}, it goes out when the group resumes.` : clubToday.openToday ? `If you add this ${noun}, it goes to everyone in ${group.name} today.` : clubToday.waiting.length > 0 ? `Other picks are lined up first. If you add this ${noun}, it goes to everyone in ${group.name} after them.` : `If you add this ${noun}, it goes to everyone in ${group.name} ${nextLabel === 'tomorrow' ? nextLabel : `on ${nextLabel}`}.`;
+  const clubHint = !group || !clubToday || !today ? null : clubToday.group.paused ? `${group.name} is paused. If you add this ${noun}, it goes out when the club resumes.` : clubToday.openToday ? `If you add this ${noun}, it goes to everyone in ${group.name} today.` : clubToday.waiting.length > 0 ? `Other picks are lined up first. If you add this ${noun}, it goes to everyone in ${group.name} after them.` : `If you add this ${noun}, it goes to everyone in ${group.name} ${nextLabel === 'tomorrow' ? nextLabel : `on ${nextLabel}`}.`;
   // Two lined up at most (QUEUE_MAX): said here, before they've written a note for nothing.
   const full = !!group && !!queue && linedUpIn(queue, group.id) >= QUEUE_MAX;
   // In a pair there's one person to send to; in a bigger group, everyone by default.
@@ -63,8 +63,8 @@ export function ComposeScreen() {
   if (groups.length === 0 && allGroups!.length > 0) {
     return (
       <Screen>
-        <T v="heading">None of your groups take {a.kind === 'episode' ? 'podcast episodes' : a.kind === 'album' ? 'albums' : 'videos and mixes'}</T>
-        <T soft>Whoever started a group can change what it shares on the group's page, under "Shareables".</T>
+        <T v="heading">None of your clubs take {a.kind === 'episode' ? 'podcast episodes' : a.kind === 'album' ? 'albums' : 'videos and mixes'}</T>
+        <T soft>Whoever started a club can change what it shares on the club's page, under "Shareables".</T>
         <Button label="Back" kind="secondary" onPress={() => router.back()} />
       </Screen>
     );
@@ -72,9 +72,9 @@ export function ComposeScreen() {
   if (groups.length === 0) {
     return (
       <Screen>
-        <T v="heading">Start a group first</T>
-        <T soft>Albums go to the people in a group. Start one and invite them.</T>
-        <Button label="Start a group" onPress={() => router.replace('/group-new')} />
+        <T v="heading">Start a club first</T>
+        <T soft>Albums go to the people in a club. Start one and invite them.</T>
+        <Button label="Start a club" onPress={() => router.replace('/group-new')} />
       </Screen>
     );
   }
@@ -110,7 +110,7 @@ export function ComposeScreen() {
       </View>
       {groups.length > 1 ? (
         <View style={{ gap: space.lg }}>
-          <T v="label">Group</T>
+          <T v="label">Club</T>
           <Choice options={groups.map((g) => ({ value: g.id as string | null, label: g.name }))} value={groupId} onChange={(v) => setGroupId(v)} />
         </View>
       ) : null}

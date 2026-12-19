@@ -70,11 +70,11 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
       meId = m.id
       guard let first = groups.first else {
         if g.isEmpty {
-          showMessage(title: "Start a group first", detail: "Albums go to the people in a group. Open Recordmendations to start one and invite them.")
+          showMessage(title: "Start a club first", detail: "Albums go to the people in a club. Open Recordmendations to start one and invite them.")
         } else {
           showMessage(
-            title: "None of your groups take \(a.shareKind == "episodes" ? "podcast episodes" : a.shareKind == "videos" ? "videos and mixes" : "albums")",
-            detail: "Whoever started a group can change what it shares on the group's page, under \"What it shares\"."
+            title: "None of your clubs take \(a.shareKind == "episodes" ? "podcast episodes" : a.shareKind == "videos" ? "videos and mixes" : "albums")",
+            detail: "Whoever started a club can change what it shares on the club's page, under \"What it shares\"."
           )
         }
         return
@@ -135,7 +135,7 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     let loved = (album.tracks ?? []).map { $0.key }.filter { favorites.contains($0) }
     let who = toId.flatMap { id in others.first { $0.id == id }?.name }
     let club = group?.isClub == true
-    let groupName = group?.name ?? "the group"
+    let groupName = group?.name ?? "the club"
     let noun = album.noun
     let picked = "\(album.title), \(album.artist)"
     Task {
@@ -386,7 +386,7 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
           self?.showForm()
         }))
       }
-      stack.addArrangedSubview(picker("Group", current: group.name, options: options))
+      stack.addArrangedSubview(picker("Club", current: group.name, options: options))
     }
     let people = others
     if let group, group.isClub {

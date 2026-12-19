@@ -66,6 +66,6 @@ export function personListening(db: DB, viewer: string, personId: string, now: D
 
 /** The listening of the other people the reader shares a group with (or only one group, which they must be in), for those who share it. */
 export function friendsListening(db: DB, viewer: string, groupId: string | undefined, now: Date): Listening[] {
-  if (groupId && !isMember(db, groupId, viewer)) throw notFound('That group');
+  if (groupId && !isMember(db, groupId, viewer)) throw notFound('That club');
   return visibleListening(db, viewer, { groupId }, now);
 }
