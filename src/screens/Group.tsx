@@ -11,7 +11,6 @@ import { SHARE_KINDS, type Group, type ShareKind } from '../../shared/types';
 import { del, messageOf, patch, post, put } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
 import { inviteLink } from '../lib/links';
-import { copyText } from '../lib/copy';
 import { shareLink } from '../lib/share';
 import { inviteMessage } from '../lib/inviteText';
 import { MODE_HINT, MODE_TITLE, ModeOptions } from './ModeOptions';
@@ -19,6 +18,7 @@ import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
 import { GroupProfile } from './GroupProfile';
 import { GroupReports } from './GroupReports';
+import { CopyButton } from '../ui/CopyButton';
 import { ReportButton } from '../ui/Moderation';
 import { Avatar, Button, Card, Choice, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, Toggle } from '../ui/kit';
 import { radius, space, useColors } from '../ui/theme';
@@ -83,13 +83,7 @@ export function GroupScreen() {
               small
               onPress={() => void shareLink(link, inviteMessage(g.name))}
             />
-            <Button
-              label="Copy link"
-              icon="copy"
-              kind="secondary"
-              small
-              onPress={() => void copyText(link, 'Link copied', 'Paste it into a text or email.')}
-            />
+            <CopyButton label="Copy link" text={link} kind="secondary" small />
             <Button label="Print an invite" icon="print" kind="secondary" small onPress={() => router.push(`/invite-sheet/${g.id}`)} />
             {admin ? (
               <Button

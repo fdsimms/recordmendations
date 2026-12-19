@@ -3,8 +3,8 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { API_URL, del, messageOf, post } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
-import { copyText } from '../lib/copy';
 import { useMe } from '../lib/session';
+import { CopyButton } from '../ui/CopyButton';
 import { Button, Card, T } from '../ui/kit';
 import { space } from '../ui/theme';
 
@@ -56,7 +56,7 @@ export function StatusKeyCard() {
             Key (shown once)
           </T>
           <T selectable>{shown}</T>
-          <Button label="Copy key" kind="secondary" icon="copy" onPress={() => void copyText(shown, 'Key copied', 'Enter it in dundundun.')} style={{ alignSelf: 'flex-start' }} />
+          <CopyButton label="Copy key" text={shown} kind="secondary" style={{ alignSelf: 'flex-start' }} />
         </View>
       ) : null}
       <Button label={has ? 'Make a new key' : 'Make a key'} kind="secondary" disabled={busy} onPress={() => void make()} style={{ alignSelf: 'flex-start' }} />
