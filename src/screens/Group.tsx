@@ -16,6 +16,7 @@ import { inviteMessage } from '../lib/inviteText';
 import { MODE_HINT, MODE_TITLE, ModeOptions } from './ModeOptions';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
+import { GroupColor } from './GroupColor';
 import { GroupProfile } from './GroupProfile';
 import { GroupReports } from './GroupReports';
 import { CopyButton } from '../ui/CopyButton';
@@ -69,6 +70,8 @@ export function GroupScreen() {
         />
       </Section>
       ) : null}
+
+      {admin ? <GroupColor g={g} /> : null}
 
       <Section title="Invite">
         <Card>

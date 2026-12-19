@@ -220,11 +220,18 @@ export function Row({ children, gap = space.md, style, wrap }: { children: React
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap }, wrap && { flexWrap: 'wrap' }, style]}>{children}</View>;
 }
 
-export function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+export function Section({ title, action, leading, children }: { title: string; action?: React.ReactNode; leading?: React.ReactNode; children: React.ReactNode }) {
   return (
     <View style={{ gap: space.lg }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <T v="label">{title}</T>
+        {leading ? (
+          <Row gap={space.sm} style={{ flexShrink: 1 }}>
+            {leading}
+            <T v="label">{title}</T>
+          </Row>
+        ) : (
+          <T v="label">{title}</T>
+        )}
         {action}
       </Row>
       {children}
@@ -355,7 +362,7 @@ export function Choice<V extends string | number | null>({
   value,
   onChange,
 }: {
-  options: { value: V; label: string }[];
+  options: { value: V; label: string; color?: string }[];
   value: V;
   onChange: (v: V) => void;
 }) {
@@ -374,6 +381,9 @@ export function Choice<V extends string | number | null>({
               onChange(o.value);
             }}
             style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
               paddingVertical: 9,
               paddingHorizontal: 15,
               borderRadius: radius.pill,
@@ -384,6 +394,7 @@ export function Choice<V extends string | number | null>({
               opacity: pressed ? 0.8 : 1,
             })}
           >
+            {o.color ? <View style={{ width: 12, height: 12, borderRadius: 4, backgroundColor: o.color }} /> : null}
             <Text style={{ color: on ? c.onPrimary : c.ink, fontFamily: font.semi, fontSize: size.small }}>{o.label}</Text>
           </Pressable>
         );

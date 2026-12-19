@@ -168,7 +168,10 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     return c.json(views.groupsFor(db, c.get('user').id).find((g) => g.id === id));
   });
   app.patch('/groups/:id', async (c) => {
-    act.renameGroup(db, c.get('user'), c.req.param('id'), (await body(c)).name);
+    const b = await body(c);
+    // A body with a color changes the color; one without changes the name, as it always did.
+    if ('color' in b) act.setGroupColor(db, c.get('user'), c.req.param('id'), b.color);
+    if ('name' in b || !('color' in b)) act.renameGroup(db, c.get('user'), c.req.param('id'), b.name);
     return c.json({ ok: true });
   });
   app.patch('/groups/:id/settings', async (c) => {

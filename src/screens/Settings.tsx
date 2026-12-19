@@ -16,6 +16,7 @@ import { AvatarPicker } from './AvatarPicker';
 import { TranscriptSettings } from './TranscriptSettings';
 import { BlockedPeople } from './BlockedPeople';
 import { Avatar, Button, Card, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
+import { ClubTile } from '../ui/ClubTile';
 import { accountCorner } from '../ui/AccountMenu';
 import { PickerRow } from '../ui/PickerRow';
 import { ALL_HOURS } from '../ui/HourChoice';
@@ -48,6 +49,17 @@ export function SettingsScreen() {
   return (
     <Screen topInset corner={accountCorner} keyboard>
       <T v="display">Settings</T>
+      <Section title="Clubs">
+        <Card style={{ gap: space.sm }}>
+          {groups?.map((g) => (
+            <ListRow key={g.id} leading={<ClubTile name={g.name} color={g.color} />} title={g.name} subtitle={g.members.map((m) => m.name).join(', ')} onPress={() => router.push(`/group/${g.id}`)} />
+          ))}
+          {groups?.length ? <Divider /> : null}
+          <Button label="Start a club" kind="ghost" icon="plus" onPress={() => router.push('/group-new')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
+          <JoinWithCodeButton />
+        </Card>
+      </Section>
+
       <Card>
         <Pressable onPress={() => setPickingAvatar(true)} accessibilityRole="button" accessibilityLabel="Change your avatar" style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <Avatar name={me.name} look={me.avatar} size={44} />
@@ -153,17 +165,6 @@ export function SettingsScreen() {
       </Section>
 
       <BlockedPeople />
-
-      <Section title="Clubs">
-        <Card style={{ gap: space.sm }}>
-          {groups?.map((g) => (
-            <ListRow key={g.id} title={g.name} subtitle={g.members.map((m) => m.name).join(', ')} onPress={() => router.push(`/group/${g.id}`)} />
-          ))}
-          {groups?.length ? <Divider /> : null}
-          <Button label="Start a club" kind="ghost" icon="plus" onPress={() => router.push('/group-new')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
-          <JoinWithCodeButton />
-        </Card>
-      </Section>
 
       {/* Another app reading what's due, which most people never use, so it sits near the end rather than among the everyday settings. */}
       <Section title="Connections">

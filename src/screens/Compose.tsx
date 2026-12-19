@@ -111,7 +111,7 @@ export function ComposeScreen() {
       {groups.length > 1 ? (
         <View style={{ gap: space.lg }}>
           <T v="label">Club</T>
-          <Choice options={groups.map((g) => ({ value: g.id as string | null, label: g.name }))} value={groupId} onChange={(v) => setGroupId(v)} />
+          <Choice options={groups.map((g) => ({ value: g.id as string | null, label: g.name, color: g.color }))} value={groupId} onChange={(v) => setGroupId(v)} />
         </View>
       ) : null}
       {club ? (

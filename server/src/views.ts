@@ -6,6 +6,7 @@
  *   Another member it hasn't reached yet gets "isn't there" (404), so nothing is spoiled.
  */
 import { NO_AVATAR, type AvatarLook } from '../../shared/avatar.ts';
+import { clubColor } from '../../shared/clubColor.ts';
 import { SHARE_KINDS, trackKey, type ShareKind } from '../../shared/types.ts';
 import type { Activity, Comment, Delivery, Group, GroupMode, GroupShares, HistoryItem, Me, Person, QueuedRec, RecDetail, Review, ShelfReview, TodayView, Track } from '../../shared/types.ts';
 import { albumDayKey, isDropDay, listeningStreak, nextDropDay, type Cadence } from '../../shared/day.ts';
@@ -78,7 +79,7 @@ export function isMember(db: DB, groupId: string, userId: string) {
 export function groupsFor(db: DB, userId: string): Group[] {
   const rows = db
     .prepare('SELECT g.* FROM groups g JOIN members m ON m.group_id = g.id WHERE m.user_id = ? ORDER BY m.joined_at, m.rowid')
-    .all(userId) as unknown as { id: string; name: string; invite_code: string; mode: GroupMode; cadence: Cadence; weekly_day: number; shares: string; ratings: number; paused: number }[];
+    .all(userId) as unknown as { id: string; name: string; invite_code: string; mode: GroupMode; cadence: Cadence; weekly_day: number; shares: string; ratings: number; paused: number; color: string | null }[];
   return rows.map((g) => ({
     id: g.id,
     name: g.name,
@@ -90,6 +91,7 @@ export function groupsFor(db: DB, userId: string): Group[] {
     shares: parseShares(g.shares),
     ratings: !!g.ratings,
     paused: !!g.paused,
+    color: clubColor(g.id, g.color),
     admins: (db.prepare('SELECT user_id FROM members WHERE group_id = ? AND admin = 1 ORDER BY joined_at, rowid').all(g.id) as { user_id: string }[]).map((m) => m.user_id),
   }));
 }
@@ -207,7 +209,7 @@ export function todayView(db: DB, user: UserRow, now: Date): TodayView {
     const pending = g.mode === 'club' ? clubPending(db, g.id).filter((p) => p.senderId !== user.id && !hasBlocked(db, user.id, p.senderId)) : pendingFor(db, g.id, user.id);
     for (const p of pending) bySender.set(p.senderId, (bySender.get(p.senderId) ?? 0) + 1);
     return {
-      group: { id: g.id, name: g.name, mode: g.mode, cadence: g.cadence, weeklyDay: g.weeklyDay, shares: g.shares, paused: g.paused },
+      group: { id: g.id, name: g.name, mode: g.mode, cadence: g.cadence, weeklyDay: g.weeklyDay, shares: g.shares, paused: g.paused, color: g.color },
       members: g.members,
       today: today ? deliveryView(db, today) : null,
       waiting: [...bySender].map(([id, count]) => ({ from: person(db, id), count })),
