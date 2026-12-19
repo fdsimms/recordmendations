@@ -27,6 +27,8 @@ const light = {
   pink: '#F08CFF',
   highlightInk: '#221C2E',
   star: '#D94FD9',
+  /** Other people's stars, so yours stand apart from theirs. */
+  starOther: '#B87A0A',
   record: '#18141F',
   recordGroove: '#2E2838',
   recordRim: '#18141F',
@@ -65,6 +67,7 @@ const dark: typeof light = {
   pink: '#D978EA',
   highlightInk: '#15111C',
   star: '#EE8BFF',
+  starOther: '#F2B84B',
   record: '#352C44',
   recordGroove: '#54496A',
   recordRim: '#9A8FB0',

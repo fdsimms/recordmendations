@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { activeFilterCount, listenedTo, matchesFilters, NO_FILTERS, othersRating, scoreOf, SHELF_TOOLS_FROM, showShelfTools, sortShelf, yourRating } from '../../shared/shelf.ts';
+import { activeFilterCount, listenedTo, matchesFilters, NO_FILTERS, scoreOf, SHELF_TOOLS_FROM, showShelfTools, sortShelf, tileRows } from '../../shared/shelf.ts';
 import type { AlbumKind, HistoryItem } from '../../shared/types.ts';
 
 const who = { id: 'u', name: 'Josh' } as HistoryItem['from'];
+const SAID = { listenedAt: null, reviewedAt: null, note: '', favoriteTracks: [] };
 function item(id: string, title: string, o: { kind?: AlbumKind; artist?: string; ratings?: [number | null, boolean][] } = {}): HistoryItem {
   return {
     recId: id, direction: 'received', dayKey: '2026-12-01', groupId: 'g', groupName: 'G',
     album: { id, kind: o.kind ?? 'album', title, artist: o.artist ?? 'Artist', artworkUrl: null, year: null },
-    from: who, to: null, commentCount: 0, otherRatings: [],
-    ratings: (o.ratings ?? []).map(([rating, listened]) => ({ who, rating, listened })),
+    from: who, to: null, commentCount: 0, otherRatings: [], ratingsOn: true, hiddenReviews: 0,
+    ratings: (o.ratings ?? []).map(([rating, listened]) => ({ who, rating, listened, review: SAID })),
   };
 }
 
@@ -70,27 +71,50 @@ describe('sortShelf', () => {
   });
 });
 
-describe('yourRating and othersRating', () => {
+describe('tileRows', () => {
   const ben = { id: 'b', name: 'Ben' } as HistoryItem['from'];
   const cy = { id: 'c', name: 'Cy' } as HistoryItem['from'];
-  const sent = (ratings: [typeof ben, number | null][]): HistoryItem => ({ ...item('s', 'S'), direction: 'sent', ratings: ratings.map(([w, rating]) => ({ who: w, rating, listened: true })) });
+  const dee = { id: 'd', name: 'Dee' } as HistoryItem['from'];
+  const r = (w: typeof ben, rating: number | null) => ({ who: w, rating, listened: true, review: SAID });
+  const sent = (...ratings: ReturnType<typeof r>[]): HistoryItem => ({ ...item('s', 'S'), direction: 'sent', ratings });
+  const kinds = (h: HistoryItem) => tileRows(h).map((row) => row.kind);
 
-  it('gives you your rating on one you were sent, and none on your own pick', () => {
-    expect(yourRating(item('a', 'A', { ratings: [[4, true]] }))).toBe(4);
-    expect(yourRating(item('a', 'A', { ratings: [[null, true]] }))).toBeNull();
-    expect(yourRating(sent([[ben, 5]]))).toBeNull();
+  it('shows nothing when the group has ratings off, whoever has or hasn\'t rated', () => {
+    expect(tileRows({ ...sent(r(ben, null)), ratingsOn: false })).toEqual([]);
+    expect(tileRows({ ...item('a', 'A', { ratings: [[null, true]] }), ratingsOn: false, hiddenReviews: 2 })).toEqual([]);
   });
 
-  it('names one other rater, averages several, and ignores unrated ones', () => {
-    expect(othersRating(sent([[ben, 5], [cy, null]]))).toEqual({ kind: 'one', name: 'Ben', rating: 5 });
-    expect(othersRating(sent([[ben, 5], [cy, 4]]))).toEqual({ kind: 'average', average: 4.5, count: 2 });
-    expect(othersRating(sent([[ben, null]]))).toBeNull();
+  it('puts your rating first on a pick you were sent, or asks for it', () => {
+    expect(tileRows(item('a', 'A', { ratings: [[4, true]] }))).toEqual([{ kind: 'rated', mine: true, rater: { who, rating: 4, review: SAID } }]);
+    expect(tileRows(item('a', 'A', { ratings: [[null, true]] }))).toEqual([{ kind: 'prompt', who }]);
   });
 
-  it('reads the others of a received rec from otherRatings, never from your own rating', () => {
-    const got = { ...item('r', 'R', { ratings: [[3, true]] }), otherRatings: [{ who: ben, rating: 5 }] };
-    expect(othersRating(got)).toEqual({ kind: 'one', name: 'Ben', rating: 5 });
-    expect(othersRating(item('r', 'R', { ratings: [[3, true]] }))).toBeNull();
+  it('gives you no row on your own pick, which you don\'t rate', () => {
+    expect(kinds(sent(r(ben, 5)))).toEqual(['rated']);
+    expect(tileRows(sent(r(ben, 5)))[0]).toMatchObject({ mine: false, rater: { who: ben } });
+  });
+
+  it('names one other rater and averages several', () => {
+    expect(tileRows(sent(r(ben, 5), r(cy, null)))).toEqual([{ kind: 'rated', mine: false, rater: { who: ben, rating: 5, review: SAID } }]);
+    const group = tileRows(sent(r(ben, 5), r(cy, 4), r(dee, null)));
+    expect(group).toHaveLength(1);
+    expect(group[0]).toMatchObject({ kind: 'group', average: 4.5 });
+  });
+
+  it('waits on the one person a pick went to, or on everyone', () => {
+    expect(tileRows(sent(r(ben, null)))).toEqual([{ kind: 'waiting', who: ben }]);
+    expect(tileRows(sent(r(ben, null), r(cy, null)))).toEqual([{ kind: 'waiting', who: null }]);
+  });
+
+  it('reads the others of a received pick from otherRatings, never from your own rating', () => {
+    const got = { ...item('r', 'R', { ratings: [[3, true]] }), otherRatings: [{ who: ben, rating: 5, review: SAID }] };
+    expect(kinds(got)).toEqual(['rated', 'rated']);
+    expect(tileRows(got)[1]).toMatchObject({ mine: false, rater: { who: ben } });
+    expect(kinds(item('r', 'R', { ratings: [[3, true]] }))).toEqual(['rated']);
+  });
+
+  it('says that reviews are held back instead of leaving them out', () => {
+    expect(tileRows({ ...item('r', 'R', { ratings: [[null, false]] }), hiddenReviews: 2 })).toEqual([{ kind: 'prompt', who }, { kind: 'hidden', count: 2 }]);
   });
 });
 

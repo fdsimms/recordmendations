@@ -77,6 +77,26 @@ describe('album club', () => {
     expect(await others(ana)).toEqual(['Cy 5']);
   });
 
+  it('counts the held-back reviews on the shelf, and sends what someone wrote only once you have rated', async () => {
+    const { t, ana, cy, ben1 } = await club();
+    t.clock.set('2026-12-01T13:00:00Z');
+    const rate = async (who: { session: string }, body: object) => {
+      const d = (await todayFor(t, who)).today;
+      await t.call('PATCH', `/deliveries/${d.id}`, who.session, { ...body, submit: true });
+    };
+    const tile = async (who: { session: string }) => (await t.call('GET', '/history', who.session)).body.find((h: { recId: string }) => h.recId === ben1.id);
+    await rate(ana, { rating: 4, note: 'Slow burn.' });
+    await todayFor(t, cy);
+    const held = await tile(cy);
+    expect(held.hiddenReviews).toBe(1);
+    expect(held.otherRatings).toEqual([]);
+    expect(JSON.stringify(held)).not.toContain('Slow burn.');
+    await rate(cy, { rating: 5 });
+    const open = await tile(cy);
+    expect(open.hiddenReviews).toBe(0);
+    expect(open.otherRatings[0].review.note).toBe('Slow burn.');
+  });
+
   it('keeps queued picks a surprise until their turn', async () => {
     const { t, ana, cy1 } = await club();
     t.clock.set('2026-12-01T13:00:00Z');
