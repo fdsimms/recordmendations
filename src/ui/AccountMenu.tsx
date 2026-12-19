@@ -34,7 +34,7 @@ export function AccountButton() {
         onPress={open}
         style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
       >
-        <Avatar name={me.name} size={BUTTON} />
+        <Avatar name={me.name} look={me.avatar} size={BUTTON} />
       </Pressable>
       {anchor ? <AccountMenu anchor={anchor} onClose={() => setAnchor(null)} /> : null}
     </>
@@ -75,7 +75,7 @@ function AccountMenu({ anchor, onClose }: { anchor: { top: number; right: number
         }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md }}>
-          <Avatar name={me.name} size={40} />
+          <Avatar name={me.name} look={me.avatar} size={40} />
           <View style={{ flex: 1 }}>
             <T v="heading" numberOfLines={1}>
               {me.name}

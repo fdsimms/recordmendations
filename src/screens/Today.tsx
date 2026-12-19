@@ -243,7 +243,7 @@ function TodayCard({ d, onChange, solo }: { d: Delivery; onChange: (d: Delivery)
           <AlbumFacts album={d.album} />
         </View>
         <Row gap={space.sm}>
-          <Avatar name={d.from.name} size={24} />
+          <Avatar name={d.from.name} look={d.from.avatar} size={24} />
           <T v="small" soft>
             {d.club ? `${d.from.name}'s pick for ${d.groupName}` : `Picked by ${d.from.name}${d.toEveryone ? ' for everyone' : ''}`}
           </T>

@@ -1,7 +1,7 @@
 /** Settings: your name, where you listen, when your album arrives, notifications, your groups, and your account. */
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { PODCAST_SERVICE_NAMES, PODCAST_SERVICES, SERVICE_NAMES, SERVICES } from '../../shared/links';
 import type { Group, Me } from '../../shared/types';
 import { hourLabel } from '../../shared/day';
@@ -12,9 +12,10 @@ import { useMe, useSession } from '../lib/session';
 import { useApi } from '../lib/useApi';
 import { AboutLinks } from './AboutLinks';
 import { AppleMusicSettings } from './AppleMusicSettings';
+import { AvatarPicker } from './AvatarPicker';
 import { TranscriptSettings } from './TranscriptSettings';
 import { BlockedPeople } from './BlockedPeople';
-import { Button, Card, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
+import { Avatar, Button, Card, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
 import { accountCorner } from '../ui/AccountMenu';
 import { PickerRow } from '../ui/PickerRow';
 import { ALL_HOURS } from '../ui/HourChoice';
@@ -29,6 +30,7 @@ export function SettingsScreen() {
   const { data: groups } = useApi<Group[]>('/groups');
   const appearance = useAppearance();
   const [name, setName] = useState(me.name);
+  const [pickingAvatar, setPickingAvatar] = useState(false);
   const [permission, setPermission] = useState<'granted' | 'denied' | 'undetermined'>('undetermined');
   useEffect(() => {
     void pushPermission().then(setPermission);
@@ -47,6 +49,15 @@ export function SettingsScreen() {
     <Screen topInset corner={accountCorner} keyboard>
       <T v="display">Settings</T>
       <Card>
+        <Pressable onPress={() => setPickingAvatar(true)} accessibilityRole="button" accessibilityLabel="Change your avatar" style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          <Avatar name={me.name} look={me.avatar} size={44} />
+          <View style={{ flex: 1 }}>
+            <T>Your avatar</T>
+            <T v="small" soft>
+              Choose a color and an emoji
+            </T>
+          </View>
+        </Pressable>
         <Field
           label="Your name"
           value={name}
@@ -57,6 +68,22 @@ export function SettingsScreen() {
           onSubmitEditing={() => name.trim() && void save({ name: name.trim() })}
         />
       </Card>
+
+      {pickingAvatar ? (
+        <AvatarPicker
+          name={me.name}
+          look={me.avatar}
+          onClose={() => setPickingAvatar(false)}
+          onSave={async (avatar) => {
+            try {
+              await updateMe({ avatar });
+              setPickingAvatar(false);
+            } catch (e) {
+              notify("Couldn't save your avatar", messageOf(e));
+            }
+          }}
+        />
+      ) : null}
 
       <Section title="Listening">
         <Card style={{ gap: space.lg }}>

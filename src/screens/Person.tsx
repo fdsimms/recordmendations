@@ -34,7 +34,7 @@ export function PersonScreen() {
     <Screen>
       <Stack.Screen options={{ title: data.person.name }} />
       <View style={{ alignItems: 'center', gap: space.sm, paddingTop: space.lg }}>
-        <Avatar name={data.person.name} size={96} />
+        <Avatar name={data.person.name} look={data.person.avatar} size={96} />
         <T v="display">{data.person.name}</T>
         {data.since ? (
           <T soft>
