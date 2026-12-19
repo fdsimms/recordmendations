@@ -10,9 +10,11 @@ export interface ShelfFilters {
   kind: KindFilter;
   listened: ListenedFilter;
   rating: RatingFilter;
+  /** One person's id: what they sent you, or what you sent them. `null` is everyone. */
+  person: string | null;
 }
 
-export const NO_FILTERS: ShelfFilters = { kind: 'all', listened: 'all', rating: 'all' };
+export const NO_FILTERS: ShelfFilters = { kind: 'all', listened: 'all', rating: 'all', person: null };
 
 /** What a rec scored: your own rating for one you were sent, the average of what it got for one you sent. */
 export function scoreOf(h: HistoryItem): number | null {
@@ -42,6 +44,7 @@ export function listenedTo(h: HistoryItem): boolean {
 
 export function matchesFilters(h: HistoryItem, f: ShelfFilters): boolean {
   if (f.kind !== 'all' && h.album.kind !== f.kind) return false;
+  if (f.person && !(h.direction === 'received' ? h.from.id === f.person : h.ratings.some((r) => r.who.id === f.person))) return false;
   if (f.listened !== 'all' && listenedTo(h) !== (f.listened === 'listened')) return false;
   const score = scoreOf(h);
   if (f.rating === 'five') return score !== null && score >= 5;
@@ -51,7 +54,7 @@ export function matchesFilters(h: HistoryItem, f: ShelfFilters): boolean {
 }
 
 export function activeFilterCount(f: ShelfFilters): number {
-  return (f.kind !== 'all' ? 1 : 0) + (f.listened !== 'all' ? 1 : 0) + (f.rating !== 'all' ? 1 : 0);
+  return (f.kind !== 'all' ? 1 : 0) + (f.listened !== 'all' ? 1 : 0) + (f.rating !== 'all' ? 1 : 0) + (f.person ? 1 : 0);
 }
 
 /** How many things the shelf holds before its stats, filters and sort are shown: below it, the covers say it all. */
@@ -61,8 +64,8 @@ export const SHELF_TOOLS_FROM = 6;
  * Whether the shelf shows its stats, filters and sort. Once anything is filtered or sorted they stay,
  * so a shelf that shrinks never hides what's narrowing it.
  */
-export function showShelfTools(count: number, state: { filter: string; person: string | null; filters: ShelfFilters; sort: ShelfSort }): boolean {
-  return count >= SHELF_TOOLS_FROM || state.filter !== 'all' || state.person !== null || activeFilterCount(state.filters) > 0 || state.sort !== 'newest';
+export function showShelfTools(count: number, state: { filter: string; filters: ShelfFilters; sort: ShelfSort }): boolean {
+  return count >= SHELF_TOOLS_FROM || state.filter !== 'all' || activeFilterCount(state.filters) > 0 || state.sort !== 'newest';
 }
 
 const text = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });

@@ -16,6 +16,7 @@ import { AlbumArt } from '../ui/AlbumArt';
 import { ArtGlow } from '../ui/ArtGlow';
 import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Columns, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { accountCorner } from '../ui/AccountMenu';
 import { Stars } from '../ui/Stars';
 import { font, radius, space, useColors } from '../ui/theme';
 import { Wordmark } from '../ui/Wordmark';
@@ -43,7 +44,7 @@ export function TodayScreen() {
   const glowArt = data?.groups.find((g) => g.today?.album.artworkUrl)?.today?.album.artworkUrl;
 
   return (
-    <Screen wide topInset onRefresh={reload} refreshing={loading && !!data} backdrop={glowArt ? <ArtGlow uri={glowArt} /> : undefined}>
+    <Screen wide topInset corner={accountCorner} onRefresh={reload} refreshing={loading && !!data} backdrop={glowArt ? <ArtGlow uri={glowArt} /> : undefined}>
       <View style={{ gap: space.md }}>
         {nameInNav ? null : <Wordmark size={26} />}
         {data ? (
@@ -92,8 +93,8 @@ function NoGroups() {
   return (
     <Card>
       <T v="title">Start with someone</T>
-      <T soft>Recordmendations is for two people or a small group. Each of you lines up albums for the others, and one arrives each day.</T>
-      <Button label="Start a group" icon="plus" onPress={() => router.push('/group-new')} />
+      <T soft>Recordmendations is for two people or a small club. Each of you lines up albums for the others, and one arrives each day.</T>
+      <Button label="Start a club" icon="plus" onPress={() => router.push('/group-new')} />
       <JoinWithCode />
     </Card>
   );
@@ -110,7 +111,7 @@ function GroupToday({ g, meId, many, dropHour, todayKey, onChange }: { g: TodayG
   // Their own picks aren't counted in `waiting`, so on a day off just say when the next one comes.
   if (g.group.paused) empty = 'Picks start again when an admin resumes it. Anything lined up is waiting.';
   else if (!g.dropToday) empty = `No album today. ${next}`;
-  else if (club) empty = waitingTotal > 0 ? `${from} ${g.waiting.length === 1 ? 'has' : 'have'} picks lined up. ${next}` : 'Nobody has a pick lined up. Anyone can add one, and it goes out to the group right away.';
+  else if (club) empty = waitingTotal > 0 ? `${from} ${g.waiting.length === 1 ? 'has' : 'have'} picks lined up. ${next}` : 'Nobody has a pick lined up. Anyone can add one, and it goes out to the club right away.';
   else empty = waitingTotal > 0 ? `${from} ${waitingTotal === 1 ? 'has one' : `${g.waiting.length === 1 ? 'has' : 'have'} ${waitingTotal}`} lined up for you. ${next}` : `When ${names(people)} ${people.length === 1 ? 'lines' : 'line'} one up for you, it arrives here.`;
   return (
     <Section title={heading}>
@@ -124,7 +125,7 @@ function GroupToday({ g, meId, many, dropHour, todayKey, onChange }: { g: TodayG
         </Card>
       ) : (
         <Card>
-          <T v="heading">{g.group.paused ? 'The group is paused.' : g.openToday ? 'Today is open.' : g.dropToday ? 'Nothing today yet.' : 'No album today.'}</T>
+          <T v="heading">{g.group.paused ? 'The club is paused.' : g.openToday ? 'Today is open.' : g.dropToday ? 'Nothing today yet.' : 'No album today.'}</T>
           <T soft>{g.dropToday || g.group.paused ? empty : empty.replace(/^No album today\. /, '')}</T>
           <Button
             label={club ? 'Add a pick' : `Send ${people.length === 1 ? people[0].name : 'them'} one`}

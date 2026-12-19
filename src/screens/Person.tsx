@@ -27,7 +27,7 @@ export function PersonScreen() {
   const mine = stars(data.myAverage);
   const topStats = [
     ...(data.isMe ? [{ value: String(data.sent), label: 'Sent' }] : []),
-    { value: String(data.groups.length), label: data.groups.length === 1 ? 'Group' : 'Groups' },
+    { value: String(data.groups.length), label: data.groups.length === 1 ? 'Club' : 'Clubs' },
     ...(average ? [{ value: average, label: 'Average rating' }] : []),
   ];
   return (

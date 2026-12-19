@@ -55,13 +55,13 @@ const trackKeys = (v: unknown, onAlbum?: string[]): string[] => {
 };
 
 const requireMember = (db: DB, groupId: string, userId: string) => {
-  if (!isMember(db, groupId, userId)) throw notFound('That group');
+  if (!isMember(db, groupId, userId)) throw notFound('That club');
 };
 
 /** Admin-only changes: `what` finishes "Only the group's admins can ...". */
 const requireAdmin = (db: DB, groupId: string, userId: string, what: string) => {
   requireMember(db, groupId, userId);
-  if (!isAdmin(db, groupId, userId)) throw new HttpError(403, `Only the group's admins can ${what}.`);
+  if (!isAdmin(db, groupId, userId)) throw new HttpError(403, `Only the club's admins can ${what}.`);
 };
 
 /** A group always has an admin: when the last one goes, whoever joined first among the rest becomes one. */
@@ -166,8 +166,8 @@ export function normalizeInviteCode(raw: unknown): string {
 }
 
 export function createGroup(db: DB, user: UserRow, name: unknown, now: Date): string {
-  const n = text(name, GROUP_NAME_MAX, 'A group name');
-  if (!n) throw new HttpError(400, 'Give the group a name.');
+  const n = text(name, GROUP_NAME_MAX, 'A club name');
+  if (!n) throw new HttpError(400, 'Give the club a name.');
   const id = newId();
   tx(db, () => {
     db.prepare('INSERT INTO groups (id, name, invite_code, created_by, created_at) VALUES (?, ?, ?, ?, ?)').run(id, n, newInviteCode(db), user.id, iso(now));
@@ -178,8 +178,8 @@ export function createGroup(db: DB, user: UserRow, name: unknown, now: Date): st
 
 export function renameGroup(db: DB, user: UserRow, groupId: string, name: unknown) {
   requireAdmin(db, groupId, user.id, 'rename it');
-  const n = text(name, GROUP_NAME_MAX, 'A group name');
-  if (!n) throw new HttpError(400, 'Give the group a name.');
+  const n = text(name, GROUP_NAME_MAX, 'A club name');
+  if (!n) throw new HttpError(400, 'Give the club a name.');
   db.prepare('UPDATE groups SET name = ? WHERE id = ?').run(n, groupId);
 }
 
@@ -193,9 +193,9 @@ export function updateGroupSettings(db: DB, user: UserRow, groupId: string, body
     if (body.mode !== 'club') db.prepare('UPDATE groups SET paused = 0 WHERE id = ?').run(groupId);
   }
   if ('paused' in body) {
-    if (typeof body.paused !== 'boolean') throw new HttpError(400, 'Pause or resume the group.');
+    if (typeof body.paused !== 'boolean') throw new HttpError(400, 'Pause or resume the club.');
     const mode = (db.prepare('SELECT mode FROM groups WHERE id = ?').get(groupId) as { mode: string }).mode;
-    if (body.paused && mode !== 'club') throw new HttpError(400, 'Only an album club, where everyone gets the same pick, can be paused.');
+    if (body.paused && mode !== 'club') throw new HttpError(400, 'Only a club where everyone gets the same pick can be paused.');
     db.prepare('UPDATE groups SET paused = ? WHERE id = ?').run(body.paused ? 1 : 0, groupId);
   }
   if ('cadence' in body) {
@@ -239,7 +239,7 @@ export function joinGroup(db: DB, user: UserRow, code: unknown, now: Date): stri
   const { groupId } = invitePreview(db, code);
   if (isMember(db, groupId, user.id)) return groupId;
   const { n } = db.prepare('SELECT COUNT(*) AS n FROM members WHERE group_id = ?').get(groupId) as { n: number };
-  if (n >= GROUP_MEMBERS_MAX) throw new HttpError(409, `That group is full (${GROUP_MEMBERS_MAX} people).`);
+  if (n >= GROUP_MEMBERS_MAX) throw new HttpError(409, `That club is full (${GROUP_MEMBERS_MAX} people).`);
   db.prepare('INSERT INTO members (group_id, user_id, joined_at) VALUES (?, ?, ?)').run(groupId, user.id, iso(now));
   return groupId;
 }
@@ -266,10 +266,10 @@ export function removeMember(db: DB, user: UserRow, groupId: string, memberId: s
 export function setAdmin(db: DB, user: UserRow, groupId: string, memberId: string, admin: unknown) {
   requireAdmin(db, groupId, user.id, 'choose who else is one');
   if (typeof admin !== 'boolean') throw new HttpError(400, 'Say whether they should be an admin.');
-  if (!isMember(db, groupId, memberId)) throw new HttpError(400, "That person isn't in this group anymore.");
+  if (!isMember(db, groupId, memberId)) throw new HttpError(400, "That person isn't in this club anymore.");
   if (!admin) {
     const others = db.prepare('SELECT COUNT(*) AS n FROM members WHERE group_id = ? AND admin = 1 AND user_id != ?').get(groupId, memberId) as { n: number };
-    if (others.n === 0) throw new HttpError(409, 'A group needs at least one admin. Make someone else an admin first.');
+    if (others.n === 0) throw new HttpError(409, 'A club needs at least one admin. Make someone else an admin first.');
   }
   db.prepare('UPDATE members SET admin = ? WHERE group_id = ? AND user_id = ?').run(admin ? 1 : 0, groupId, memberId);
 }
@@ -305,7 +305,7 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
   const kind = (db.prepare('SELECT kind FROM albums WHERE id = ?').get(albumId) as { kind: AlbumKind }).kind;
   const shares = groupShares(db, groupId);
   if (!groupTakes(shares, kind)) {
-    throw new HttpError(409, `${g.name} only shares ${sharesPhrase(shares)}. Whoever started it can change that on the group's page.`);
+    throw new HttpError(409, `${g.name} only shares ${sharesPhrase(shares)}. Whoever started it can change that on the club's page.`);
   }
   const club = g.mode === 'club';
   const lined = linedUp(db, user.id, groupId);
@@ -319,8 +319,8 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
   }
   // In an album club every pick goes to the whole group.
   const to = body.toUserId && !club ? String(body.toUserId) : null;
-  if (to === user.id) throw new HttpError(400, "Pick someone else: albums you send go to the others in the group.");
-  if (to && !isMember(db, groupId, to)) throw new HttpError(400, "That person isn't in this group anymore.");
+  if (to === user.id) throw new HttpError(400, "Pick someone else: albums you send go to the others in the club.");
+  if (to && !isMember(db, groupId, to)) throw new HttpError(400, "That person isn't in this club anymore.");
   const note = text(body.note, REC_NOTE_MAX, 'A note');
   const meaning = text(body.meaning, REC_MEANING_MAX, 'What it means to you');
   const favorites = trackKeys(body.favoriteTracks ?? [], getAlbum(db, albumId).tracks.map(trackKey));
@@ -329,11 +329,11 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
     const had = db
       .prepare('SELECT c.day_key FROM club_days c JOIN recs r ON r.id = c.rec_id WHERE c.group_id = ? AND r.album_id = ? ORDER BY c.day_key LIMIT 1')
       .get(groupId, albumId) as { day_key: string } | undefined;
-    if (had) throw new HttpError(409, `The group already had this ${kindNoun(kind)} on ${shortDate(had.day_key)}.`);
+    if (had) throw new HttpError(409, `The club already had this ${kindNoun(kind)} on ${shortDate(had.day_key)}.`);
     const queued = db
       .prepare('SELECT 1 FROM recs r WHERE r.group_id = ? AND r.sender_id = ? AND r.album_id = ? AND r.withdrawn_at IS NULL AND NOT EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = r.id)')
       .get(groupId, user.id, albumId);
-    if (queued) throw new HttpError(409, `This ${kindNoun(kind)} is already in your queue for the group.`);
+    if (queued) throw new HttpError(409, `This ${kindNoun(kind)} is already in your queue for the club.`);
   } else if (to) {
     const had = db
       .prepare(
@@ -348,7 +348,7 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
     if (queued) throw new HttpError(409, `This ${kindNoun(kind)} is already in your queue for them.`);
   } else {
     const queued = db.prepare('SELECT 1 FROM recs WHERE group_id = ? AND sender_id = ? AND album_id = ? AND withdrawn_at IS NULL AND to_user_id IS NULL').get(groupId, user.id, albumId);
-    if (queued) throw new HttpError(409, `You've already sent this ${kindNoun(kind)} to everyone in this group.`);
+    if (queued) throw new HttpError(409, `You've already sent this ${kindNoun(kind)} to everyone in this club.`);
   }
   const { max } = db.prepare('SELECT MAX(position) AS max FROM recs WHERE group_id = ? AND sender_id = ?').get(groupId, user.id) as { max: number | null };
   const id = newId();
@@ -390,11 +390,11 @@ export function editRec(db: DB, user: UserRow, recId: string, body: { note?: unk
   if ('toUserId' in body) {
     const to = body.toUserId ? String(body.toUserId) : null;
     if (to && (db.prepare('SELECT mode FROM groups WHERE id = ?').get(rec.group_id) as { mode: string }).mode === 'club') {
-      throw new HttpError(400, 'In this group every pick goes to everyone.');
+      throw new HttpError(400, 'In this club every pick goes to everyone.');
     }
     if (db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ?').get(recId)) throw new HttpError(409, "This album has already reached someone, so who it's for can't change.");
     if (to === user.id) throw new HttpError(400, 'Pick someone else.');
-    if (to && !isMember(db, rec.group_id, to)) throw new HttpError(400, "That person isn't in this group anymore.");
+    if (to && !isMember(db, rec.group_id, to)) throw new HttpError(400, "That person isn't in this club anymore.");
     db.prepare('UPDATE recs SET to_user_id = ? WHERE id = ?').run(to, recId);
   }
 }

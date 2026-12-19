@@ -23,7 +23,7 @@ export interface ReviewAccount {
   code: string;
 }
 
-const GROUP_NAME = 'Demo group';
+const GROUP_NAME = 'Demo club';
 const MAYA = 'demo-maya@recordmendations.invalid';
 const THEO = 'demo-theo@recordmendations.invalid';
 

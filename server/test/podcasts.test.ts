@@ -135,7 +135,7 @@ describe('sending episodes', () => {
     const { t, a, b, g } = await pair();
     const res = await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.episode('5000'), toUserId: b.id });
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe("Us only shares albums. Whoever started it can change that on the group's page.");
+    expect(res.body.error).toBe("Us only shares albums. Whoever started it can change that on the club's page.");
   });
 
   it('sends an episode once the group takes them, worded as an episode', async () => {

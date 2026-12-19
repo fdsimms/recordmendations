@@ -1,8 +1,9 @@
 /** The shelf's extra filters and its sort order, folded away behind one button so the cover wall stays the main thing. */
 import React, { useState } from 'react';
-import type { AlbumKind } from '../../shared/types';
+import type { AlbumKind, Person } from '../../shared/types';
 import { activeFilterCount, type KindFilter, type ListenedFilter, NO_FILTERS, type RatingFilter, type ShelfFilters, type ShelfSort } from '../../shared/shelf';
 import { Button, Card, Choice, T } from '../ui/kit';
+import { PickerRow } from '../ui/PickerRow';
 import { space } from '../ui/theme';
 
 export const SORT_LABEL: Record<ShelfSort, string> = { newest: 'Newest', oldest: 'Oldest', rating: 'Highest rated', title: 'Title', artist: 'Artist' };
@@ -10,6 +11,7 @@ const KIND_LABEL: Record<AlbumKind, string> = { album: 'Albums', episode: 'Podca
 
 export function ShelfFilterPanel({
   kinds,
+  people,
   filters,
   onFilters,
   sort,
@@ -17,6 +19,8 @@ export function ShelfFilterPanel({
 }: {
   /** The kinds on the shelf, so a type with nothing on it isn't offered. */
   kinds: AlbumKind[];
+  /** Everyone else on the shelf. A list, not pills, so it holds as many people as you're connected to. */
+  people: Person[];
   filters: ShelfFilters;
   onFilters: (f: ShelfFilters) => void;
   sort: ShelfSort;
@@ -36,6 +40,14 @@ export function ShelfFilterPanel({
       />
       {open ? (
         <Card style={{ gap: space.lg }}>
+          {people.length > 1 ? (
+            <PickerRow<string>
+              label="Person"
+              options={[{ value: '', label: 'Everyone' }, ...people.map((p) => ({ value: p.id, label: p.name }))]}
+              value={filters.person ?? ''}
+              onChange={(person) => onFilters({ ...filters, person: person || null })}
+            />
+          ) : null}
           {kinds.length > 1 ? (
             <Group label="Type">
               <Choice<KindFilter>
