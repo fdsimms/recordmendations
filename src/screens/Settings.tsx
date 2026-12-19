@@ -1,28 +1,32 @@
-/** Settings: your name, where you listen, when your album arrives, notifications, and your account. */
+/** Settings: your name, where you listen, when your album arrives, notifications, your groups, and your account. */
+import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { PODCAST_SERVICE_NAMES, PODCAST_SERVICES, SERVICE_NAMES, SERVICES } from '../../shared/links';
-import type { Me } from '../../shared/types';
+import type { Group, Me } from '../../shared/types';
 import { hourLabel } from '../../shared/day';
 import { del, messageOf } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
 import { pushCopy, pushPermission, pushSupported, registerForPush } from '../lib/push';
 import { useMe, useSession } from '../lib/session';
+import { useApi } from '../lib/useApi';
 import { AboutLinks } from './AboutLinks';
 import { AppleMusicSettings } from './AppleMusicSettings';
 import { TranscriptSettings } from './TranscriptSettings';
 import { BlockedPeople } from './BlockedPeople';
-import { Button, Card, Divider, Field, Screen, Section, T, Toggle } from '../ui/kit';
+import { Button, Card, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
 import { accountCorner } from '../ui/AccountMenu';
 import { PickerRow } from '../ui/PickerRow';
 import { ALL_HOURS } from '../ui/HourChoice';
 import { useAppearance, type AppearanceChoice } from '../ui/appearance';
 import { space } from '../ui/theme';
+import { JoinWithCodeButton } from './Join';
 import { StatusKeyCard } from './StatusKeyCard';
 
 export function SettingsScreen() {
   const me = useMe();
   const { updateMe, signOut, forget } = useSession();
+  const { data: groups } = useApi<Group[]>('/groups');
   const appearance = useAppearance();
   const [name, setName] = useState(me.name);
   const [permission, setPermission] = useState<'granted' | 'denied' | 'undetermined'>('undetermined');
@@ -122,6 +126,17 @@ export function SettingsScreen() {
       </Section>
 
       <BlockedPeople />
+
+      <Section title="Clubs">
+        <Card style={{ gap: space.sm }}>
+          {groups?.map((g) => (
+            <ListRow key={g.id} title={g.name} subtitle={g.members.map((m) => m.name).join(', ')} onPress={() => router.push(`/group/${g.id}`)} />
+          ))}
+          {groups?.length ? <Divider /> : null}
+          <Button label="Start a club" kind="ghost" icon="plus" onPress={() => router.push('/group-new')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
+          <JoinWithCodeButton />
+        </Card>
+      </Section>
 
       {/* Another app reading what's due, which most people never use, so it sits near the end rather than among the everyday settings. */}
       <Section title="Connections">
