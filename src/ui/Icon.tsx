@@ -33,6 +33,8 @@ const PATHS = {
   skipNext: 'M5 5v14l10-7z M18 5v14',
   skipPrevious: 'M19 5v14L9 12z M6 5v14',
   print: 'M7 9V3h10v6 M7 17H4v-7h16v7h-3 M7 14h10v7H7z',
+  signOut: 'M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5 M16 8l4 4-4 4 M20 12H9',
+  gear: null,
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -80,6 +82,15 @@ export function Icon({ name, size = 24, color, strokeWidth = 2, fill }: { name: 
         <>
           <Circle cx={12} cy={12} r={9} {...common} />
           <Path d="M12 7v5l3.5 2" {...common} />
+        </>
+      );
+      break;
+    case 'gear':
+      body = (
+        <>
+          <Path d="M4 7h8 M18 7h2 M4 17h2 M12 17h8" {...common} />
+          <Circle cx={15} cy={7} r={2.5} {...common} />
+          <Circle cx={9} cy={17} r={2.5} {...common} />
         </>
       );
       break;

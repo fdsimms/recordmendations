@@ -14,7 +14,8 @@ import { AboutLinks } from './AboutLinks';
 import { AppleMusicSettings } from './AppleMusicSettings';
 import { TranscriptSettings } from './TranscriptSettings';
 import { BlockedPeople } from './BlockedPeople';
-import { Avatar, Button, Card, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
+import { Button, Card, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
+import { accountCorner } from '../ui/AccountMenu';
 import { PickerRow } from '../ui/PickerRow';
 import { ALL_HOURS } from '../ui/HourChoice';
 import { useAppearance, type AppearanceChoice } from '../ui/appearance';
@@ -43,19 +44,9 @@ export function SettingsScreen() {
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   return (
-    <Screen topInset keyboard>
+    <Screen topInset corner={accountCorner} keyboard>
       <T v="display">Settings</T>
       <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <Avatar name={me.name} size={44} />
-          <View style={{ flex: 1 }}>
-            <T v="heading">{me.name}</T>
-            <T v="small" soft>
-              {me.email}
-            </T>
-          </View>
-        </View>
-        <ListRow title="Your profile" subtitle="What you've sent and the groups you're in" onPress={() => router.push(`/person/${me.id}`)} />
         <Field
           label="Your name"
           value={name}

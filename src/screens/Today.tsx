@@ -16,6 +16,7 @@ import { AlbumArt } from '../ui/AlbumArt';
 import { ArtGlow } from '../ui/ArtGlow';
 import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Columns, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { accountCorner } from '../ui/AccountMenu';
 import { Stars } from '../ui/Stars';
 import { font, radius, space, useColors } from '../ui/theme';
 import { Wordmark } from '../ui/Wordmark';
@@ -43,7 +44,7 @@ export function TodayScreen() {
   const glowArt = data?.groups.find((g) => g.today?.album.artworkUrl)?.today?.album.artworkUrl;
 
   return (
-    <Screen wide topInset onRefresh={reload} refreshing={loading && !!data} backdrop={glowArt ? <ArtGlow uri={glowArt} /> : undefined}>
+    <Screen wide topInset corner={accountCorner} onRefresh={reload} refreshing={loading && !!data} backdrop={glowArt ? <ArtGlow uri={glowArt} /> : undefined}>
       <View style={{ gap: space.md }}>
         {nameInNav ? null : <Wordmark size={26} />}
         {data ? (

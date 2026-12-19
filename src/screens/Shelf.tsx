@@ -8,6 +8,7 @@ import { useMe } from '../lib/session';
 import { useApi } from '../lib/useApi';
 import { AlbumArt } from '../ui/AlbumArt';
 import { Choice, ErrorNote, Loading, Screen, T } from '../ui/kit';
+import { accountCorner } from '../ui/AccountMenu';
 import { font, space, WIDE, WIDE_FROM } from '../ui/theme';
 import { SORT_LABEL, ShelfFilterPanel } from './ShelfFilters';
 import { ShelfStats } from './ShelfStats';
@@ -59,7 +60,7 @@ export function ShelfScreen() {
   const tools = !!data && showShelfTools(data.length, { filter, person, filters, sort });
 
   return (
-    <Screen wide topInset onRefresh={reload} refreshing={loading && !!data}>
+    <Screen wide topInset corner={accountCorner} onRefresh={reload} refreshing={loading && !!data}>
       <View style={{ gap: space.md }}>
         <T v="display">Shelf</T>
         {data && tools ? <ShelfStats shared={data.length} average={avg} /> : null}
