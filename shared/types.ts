@@ -289,6 +289,14 @@ export interface RecDetail {
   comments: Comment[];
 }
 
+/** What one person said about an album, as a shelf tile's popup shows it. Track titles, not keys. */
+export interface ShelfReview {
+  listenedAt: string | null;
+  reviewedAt: string | null;
+  note: string;
+  favoriteTracks: string[];
+}
+
 export interface HistoryItem {
   recId: string;
   direction: 'received' | 'sent';
@@ -299,12 +307,16 @@ export interface HistoryItem {
   from: Person;
   to: Person | null;
   /** For received: their own rating. For sent: the ratings it got. */
-  ratings: { who: Person; rating: number | null; listened: boolean }[];
+  ratings: { who: Person; rating: number | null; listened: boolean; review: ShelfReview }[];
   /**
    * For received: what the others it went to gave it (reviewsHiddenFrom decides when you may see
    * them). Always empty for sent, whose `ratings` are already everyone else's.
    */
-  otherRatings: { who: Person; rating: number }[];
+  otherRatings: { who: Person; rating: number; review: ShelfReview }[];
+  /** False when the group doesn't use star ratings: every rating above is null, which isn't "not rated yet". */
+  ratingsOn: boolean;
+  /** For received: how many others have reviewed it while reviewsHiddenFrom keeps theirs from you. */
+  hiddenReviews: number;
   commentCount: number;
 }
 

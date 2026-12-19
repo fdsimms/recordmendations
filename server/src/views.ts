@@ -5,8 +5,8 @@
  * - A rec, its reviews and its comments are seen by its sender and by whoever it has reached.
  *   Another member it hasn't reached yet gets "isn't there" (404), so nothing is spoiled.
  */
-import { SHARE_KINDS, type ShareKind } from '../../shared/types.ts';
-import type { Activity, Comment, Delivery, Group, GroupMode, GroupShares, HistoryItem, Me, Person, QueuedRec, RecDetail, Review, TodayView } from '../../shared/types.ts';
+import { SHARE_KINDS, trackKey, type ShareKind } from '../../shared/types.ts';
+import type { Activity, Comment, Delivery, Group, GroupMode, GroupShares, HistoryItem, Me, Person, QueuedRec, RecDetail, Review, ShelfReview, TodayView, Track } from '../../shared/types.ts';
 import { albumDayKey, isDropDay, listeningStreak, nextDropDay, type Cadence } from '../../shared/day.ts';
 import { defaultPodcastService, type PodcastService, type Service } from '../../shared/links.ts';
 import type { UserRow } from './auth.ts';
@@ -384,6 +384,18 @@ export function reviewsHiddenFrom(db: DB, rec: { id: string; sender_id: string; 
   return !mine || (usesRatings(db, rec.group_id) ? mine.rating === null : mine.listened_at === null);
 }
 
+/** How many others have reviewed a rec that reviewsHiddenFrom is keeping from the viewer. */
+function hiddenReviewCount(deliveries: DeliveryRow[], viewer: string, blocked: Set<string>): number {
+  return deliveries.filter((d) => d.user_id !== viewer && d.reviewed_at !== null && !blocked.has(d.user_id)).length;
+}
+
+/** What a shelf tile's popup says about one delivery; favorites are named by track, since a tile has no tracklist. */
+function shelfReview(d: Pick<DeliveryRow, 'listened_at' | 'reviewed_at' | 'review' | 'favorite_tracks'>, tracks: Pick<Track, 'disc' | 'number' | 'title'>[]): ShelfReview {
+  const titles = new Map(tracks.map((t) => [trackKey(t), t.title]));
+  const keys = JSON.parse(d.favorite_tracks) as string[];
+  return { listenedAt: d.listened_at, reviewedAt: d.reviewed_at, note: d.review, favoriteTracks: keys.flatMap((k) => titles.get(k) ?? []) };
+}
+
 export function recDetail(db: DB, recId: string, viewer: string): RecDetail {
   const rec = recRow(db, recId);
   if (!rec || !canSeeRec(db, rec, viewer)) throw notFound('That album');
@@ -414,7 +426,7 @@ export function recDetail(db: DB, recId: string, viewer: string): RecDetail {
     club: picked || (group.mode === 'club' && deliveries.length === 0),
     myDelivery: mine ? deliveryView(db, mine) : null,
     reviews: (hidden ? deliveries.filter((d) => d.user_id === viewer) : deliveries.filter((d) => !blocked.has(d.user_id))).map((d) => (d.user_id === viewer ? myReviewFrom(db, d) : reviewFrom(db, d))),
-    hiddenReviews: hidden ? deliveries.filter((d) => d.user_id !== viewer && d.reviewed_at !== null && !blocked.has(d.user_id)).length : 0,
+    hiddenReviews: hidden ? hiddenReviewCount(deliveries, viewer, blocked) : 0,
     ratings: usesRatings(db, rec.group_id),
     waitingFor: rec.sender_id === viewer && !rec.withdrawn_at ? waitingFor(db, rec) : [],
     comments,
@@ -440,9 +452,9 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
     if (blocked.has(d.sender_id)) continue;
     const a = albumFromRow(db.prepare('SELECT * FROM albums WHERE id = ?').get(d.album_id) as unknown as AlbumRow);
     // What everyone else it went to gave it, held back by the same rule as the album's own page.
-    const others = reviewsHiddenFrom(db, { id: d.rec_id, sender_id: d.sender_id, group_id: d.group_id }, userId)
-      ? []
-      : (db.prepare('SELECT user_id, rating FROM deliveries WHERE rec_id = ? AND user_id != ? AND rating IS NOT NULL ORDER BY day_key, delivered_at').all(d.rec_id, userId) as { user_id: string; rating: number }[]).filter((o) => !blocked.has(o.user_id));
+    const hidden = reviewsHiddenFrom(db, { id: d.rec_id, sender_id: d.sender_id, group_id: d.group_id }, userId);
+    const theirs = (db.prepare('SELECT * FROM deliveries WHERE rec_id = ? AND user_id != ? ORDER BY day_key, delivered_at').all(d.rec_id, userId) as unknown as DeliveryRow[]).filter((o) => !blocked.has(o.user_id));
+    const others = hidden ? [] : theirs.filter((o) => o.rating !== null);
     items.push({
       recId: d.rec_id,
       direction: 'received',
@@ -452,8 +464,10 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
       album: { id: a.id, kind: a.kind, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, year: a.year },
       from: person(db, d.sender_id),
       to: d.to_user_id ? person(db, d.to_user_id) : null,
-      ratings: [{ who: person(db, userId), rating: usesRatings(db, d.group_id) ? d.rating : null, listened: !!d.listened_at }],
-      otherRatings: usesRatings(db, d.group_id) ? others.map((o) => ({ who: person(db, o.user_id), rating: o.rating })) : [],
+      ratings: [{ who: person(db, userId), rating: usesRatings(db, d.group_id) ? d.rating : null, listened: !!d.listened_at, review: shelfReview(d, a.tracks) }],
+      otherRatings: usesRatings(db, d.group_id) ? others.map((o) => ({ who: person(db, o.user_id), rating: o.rating as number, review: shelfReview(o, a.tracks) })) : [],
+      ratingsOn: usesRatings(db, d.group_id),
+      hiddenReviews: hidden ? hiddenReviewCount(theirs, userId, blocked) : 0,
       commentCount: commentCount(d.rec_id),
     });
   }
@@ -465,7 +479,7 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
     )
     .all(params) as unknown as (RecRow & { group_name: string; first_day: string })[];
   for (const r of sent) {
-    const ds = db.prepare('SELECT user_id, rating, listened_at FROM deliveries WHERE rec_id = ? ORDER BY day_key').all(r.id) as { user_id: string; rating: number | null; listened_at: string | null }[];
+    const ds = db.prepare('SELECT * FROM deliveries WHERE rec_id = ? ORDER BY day_key').all(r.id) as unknown as DeliveryRow[];
     if (opts.personId && !ds.some((d) => d.user_id === opts.personId)) continue;
     const visibleDs = ds.filter((d) => !blocked.has(d.user_id));
     const a = getAlbum(db, r.album_id);
@@ -478,8 +492,10 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
       album: { id: a.id, kind: a.kind, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, year: a.year },
       from: person(db, userId),
       to: r.to_user_id ? person(db, r.to_user_id) : null,
-      ratings: visibleDs.map((d) => ({ who: person(db, d.user_id), rating: usesRatings(db, r.group_id) ? d.rating : null, listened: !!d.listened_at })),
+      ratings: visibleDs.map((d) => ({ who: person(db, d.user_id), rating: usesRatings(db, r.group_id) ? d.rating : null, listened: !!d.listened_at, review: shelfReview(d, a.tracks) })),
       otherRatings: [],
+      ratingsOn: usesRatings(db, r.group_id),
+      hiddenReviews: 0,
       commentCount: commentCount(r.id),
     });
   }

@@ -1,5 +1,5 @@
 /** The shelf's filters and sorting, so the screen only draws what these decide. */
-import type { AlbumKind, HistoryItem } from './types.ts';
+import type { AlbumKind, HistoryItem, Person, ShelfReview } from './types.ts';
 
 export type KindFilter = 'all' | AlbumKind;
 export type ListenedFilter = 'all' | 'listened' | 'not-listened';
@@ -22,19 +22,44 @@ export function scoreOf(h: HistoryItem): number | null {
   return given.length ? given.reduce((a, b) => a + b, 0) / given.length : null;
 }
 
-/** Your own rating of a rec you were sent. A rec you sent has none: you don't rate your own pick. */
-export function yourRating(h: HistoryItem): number | null {
-  return h.direction === 'received' ? (h.ratings[0]?.rating ?? null) : null;
+/** One person's rating on a tile, with what they wrote for the popup. */
+export interface TileRater {
+  who: Person;
+  rating: number;
+  review: ShelfReview;
 }
 
-export type OthersRating = { kind: 'one'; name: string; rating: number } | { kind: 'average'; average: number; count: number };
+/**
+ * One line under a tile, each led by a circle for whoever it's about:
+ * - `rated`: one person's stars, yours (`mine`) or theirs;
+ * - `prompt`: you haven't rated it yet;
+ * - `waiting`: someone you sent it to hasn't rated it (`who` null when it went to several);
+ * - `hidden`: others have reviewed it, but a club keeps theirs from you until you rate;
+ * - `group`: several people's ratings, averaged.
+ */
+export type TileRow =
+  | { kind: 'rated'; mine: boolean; rater: TileRater }
+  | { kind: 'prompt'; who: Person }
+  | { kind: 'waiting'; who: Person | null }
+  | { kind: 'hidden'; count: number }
+  | { kind: 'group'; average: number; raters: TileRater[] };
 
-/** What the other people gave it: one person by name, or several as an average and how many gave one. */
-export function othersRating(h: HistoryItem): OthersRating | null {
-  const given = (h.direction === 'received' ? h.otherRatings : h.ratings).flatMap((r) => (r.rating ? [{ name: r.who.name, rating: r.rating }] : []));
-  if (given.length === 0) return null;
-  if (given.length === 1) return { kind: 'one', ...given[0] };
-  return { kind: 'average', average: given.reduce((n, r) => n + r.rating, 0) / given.length, count: given.length };
+/** What a shelf tile says about ratings: yours first, then the others'. Nothing when the group has ratings off. */
+export function tileRows(h: HistoryItem): TileRow[] {
+  if (!h.ratingsOn) return [];
+  const rows: TileRow[] = [];
+  const rater = (r: { who: Person; rating: number | null; review: ShelfReview }): TileRater | null => (r.rating ? { who: r.who, rating: r.rating, review: r.review } : null);
+  const mine = h.direction === 'received' ? h.ratings[0] : undefined;
+  if (mine) {
+    const own = rater(mine);
+    rows.push(own ? { kind: 'rated', mine: true, rater: own } : { kind: 'prompt', who: mine.who });
+  }
+  if (h.hiddenReviews > 0) rows.push({ kind: 'hidden', count: h.hiddenReviews });
+  const others = (h.direction === 'received' ? h.otherRatings : h.ratings).flatMap((r) => rater(r) ?? []);
+  if (others.length === 1) rows.push({ kind: 'rated', mine: false, rater: others[0] });
+  else if (others.length > 1) rows.push({ kind: 'group', average: others.reduce((n, r) => n + r.rating, 0) / others.length, raters: others });
+  else if (h.direction === 'sent') rows.push({ kind: 'waiting', who: h.ratings.length === 1 ? h.ratings[0].who : null });
+  return rows;
 }
 
 /** Whether you listened (received) or anyone it went to did (sent). A rating counts as having listened. */
