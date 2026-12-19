@@ -10,7 +10,7 @@ import UIKit
 class ShareViewController: UIViewController, UITextFieldDelegate {
   private static let noteMax = 280 // REC_NOTE_MAX in shared/types.ts
   private static let meaningMax = 500 // REC_MEANING_MAX in shared/types.ts
-  private static let dismissDelay: TimeInterval = 1.6
+  private static let dismissDelay: TimeInterval = 2.5
 
   // The app's colors (src/ui/theme.ts): plum ink buttons on cream, reversed in dark mode, and the
   // mint and pink highlights behind an album's title and artist.
@@ -137,20 +137,25 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     let club = group?.isClub == true
     let groupName = group?.name ?? "the group"
     let noun = album.noun
+    let picked = "\(album.title), \(album.artist)"
     Task {
       do {
         let sent = try await api.send(groupId: groupId, albumId: album.id, to: toId, note: text, meaning: meant, favoriteTracks: loved)
         if club {
           showDone(
             title: sent.deliveredNow ? "Sent" : "Added to your picks",
-            detail: sent.deliveredNow ? "It's today's \(noun) in \(groupName)." : "It goes out to everyone on your next turn."
+            detail: sent.deliveredNow ? "It's today's \(noun) in \(groupName)." : "It goes out to everyone on your next turn.",
+            picked: picked,
+            seeInApp: !sent.deliveredNow
           )
         } else {
           showDone(
             title: sent.deliveredNow ? "Sent" : "Added to your queue",
             detail: sent.deliveredNow
               ? (who.map { "It's \($0)'s \(noun) for today." } ?? "It's today's \(noun) for whoever didn't have one yet.")
-              : "It goes out after anything ahead of it in your queue."
+              : "It goes out after anything ahead of it in your queue.",
+            picked: picked,
+            seeInApp: !sent.deliveredNow
           )
         }
       } catch let failure as ShareApi.Failure {
@@ -443,7 +448,8 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     meaning.isEnabled = !busy
   }
 
-  private func showDone(title: String, detail: String) {
+  /// `picked` names what was found from the link, so a wrong match shows; `seeInApp` points a queued pick to where it waits (the Send tab's queue).
+  private func showDone(title: String, detail: String, picked: String, seeInApp: Bool) {
     view.endEditing(true)
     clearCard()
     let mark = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
@@ -453,6 +459,10 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     stack.addArrangedSubview(mark)
     stack.addArrangedSubview(label(title, style: .headline, center: true))
     stack.addArrangedSubview(label(detail, style: .subheadline, color: .secondaryLabel, center: true))
+    stack.addArrangedSubview(label(picked, style: .footnote, color: .secondaryLabel, center: true))
+    if seeInApp {
+      stack.addArrangedSubview(label("See it under Send in the app.", style: .footnote, color: .secondaryLabel, center: true))
+    }
     DispatchQueue.main.asyncAfter(deadline: .now() + Self.dismissDelay) { [weak self] in
       self?.extensionContext?.completeRequest(returningItems: nil)
     }
