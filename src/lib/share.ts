@@ -1,5 +1,6 @@
-import * as Clipboard from 'expo-clipboard';
 import { Platform, Share } from 'react-native';
+import { showToast } from '../ui/Toast';
+import { copyText } from './copy';
 
 /** The share sheet on the phone; on the web, the browser's share where it has one, or a copy. Returns what happened. */
 export async function shareLink(url: string, message: string): Promise<'shared' | 'copied' | 'cancelled'> {
@@ -15,6 +16,7 @@ export async function shareLink(url: string, message: string): Promise<'shared' 
       return 'cancelled';
     }
   }
-  await Clipboard.setStringAsync(url);
+  if (!(await copyText(url))) return 'cancelled';
+  showToast({ title: 'Link copied', message: 'Paste it into a text or email.' });
   return 'copied';
 }
