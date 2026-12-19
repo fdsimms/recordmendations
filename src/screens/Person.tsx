@@ -42,7 +42,7 @@ export function PersonScreen() {
           </T>
         ) : null}
         {data.groups.length > 0 ? (
-          <T soft>{data.isMe ? 'Your groups' : 'Groups you share'}</T>
+          <T soft>{data.isMe ? 'Your clubs' : 'Clubs you share'}</T>
         ) : null}
         <Row wrap gap={space.sm} style={{ justifyContent: 'center' }}>
           {data.groups.map((g) => (
