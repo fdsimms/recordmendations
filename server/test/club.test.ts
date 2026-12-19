@@ -77,6 +77,26 @@ describe('album club', () => {
     expect(await others(ana)).toEqual(['Cy 5']);
   });
 
+  it('counts the held-back reviews on the shelf, and sends what someone wrote only once you have rated', async () => {
+    const { t, ana, cy, ben1 } = await club();
+    t.clock.set('2026-12-01T13:00:00Z');
+    const rate = async (who: { session: string }, body: object) => {
+      const d = (await todayFor(t, who)).today;
+      await t.call('PATCH', `/deliveries/${d.id}`, who.session, { ...body, submit: true });
+    };
+    const tile = async (who: { session: string }) => (await t.call('GET', '/history', who.session)).body.find((h: { recId: string }) => h.recId === ben1.id);
+    await rate(ana, { rating: 4, note: 'Slow burn.' });
+    await todayFor(t, cy);
+    const held = await tile(cy);
+    expect(held.hiddenReviews).toBe(1);
+    expect(held.otherRatings).toEqual([]);
+    expect(JSON.stringify(held)).not.toContain('Slow burn.');
+    await rate(cy, { rating: 5 });
+    const open = await tile(cy);
+    expect(open.hiddenReviews).toBe(0);
+    expect(open.otherRatings[0].review.note).toBe('Slow burn.');
+  });
+
   it('keeps queued picks a surprise until their turn', async () => {
     const { t, ana, cy1 } = await club();
     t.clock.set('2026-12-01T13:00:00Z');
@@ -112,7 +132,7 @@ describe('album club', () => {
     expect((await t.call('GET', `/recs/${direct.body.id}`, dee.session)).body.to).toBeNull();
     const again = await t.call('POST', '/recs', dee.session, { groupId: g, albumId: (await t.call('GET', `/recs/${ben1.id}`, ana.session)).body.album.id });
     expect(again.status).toBe(409);
-    expect(again.body.error).toBe('The group already had this album on Dec 1, 2026.');
+    expect(again.body.error).toBe('The club already had this album on Dec 1, 2026.');
   });
 
   it('takes a pick out of the queue once its turn comes', async () => {
@@ -127,7 +147,7 @@ describe('album club', () => {
     const { t, g, ben } = await club();
     const res = await t.call('PATCH', `/groups/${g}/settings`, ben.session, { mode: 'each' });
     expect(res.status).toBe(403);
-    expect(res.body.error).toBe("Only the group's admins can change how its picks go out.");
+    expect(res.body.error).toBe("Only the club's admins can change how its picks go out.");
   });
 });
 
@@ -194,6 +214,7 @@ describe('pausing an album club', () => {
     // Ben's turn hadn't passed, so his first pick is still the one that goes out.
     expect((await todayFor(t, cy)).today.album.title).toBe('In Rainbows');
     expect((await todayFor(t, ben)).myPick.album.title).toBe('In Rainbows');
+    expect((await todayFor(t, ben)).myPick.album.links).toBeDefined();
   });
 
   it('is for admins only, and only for a club', async () => {

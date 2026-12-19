@@ -136,7 +136,7 @@ export async function reportContent(ctx: Ctx, user: UserRow, input: ReportInput)
  * the admin looking (they can't review a report about themselves; it still reaches the owner's email).
  */
 export function groupReports(db: DB, user: UserRow, groupId: string): GroupReport[] {
-  if (!isAdmin(db, groupId, user.id)) throw new HttpError(403, "Only the group's admins can see reports.");
+  if (!isAdmin(db, groupId, user.id)) throw new HttpError(403, "Only the club's admins can see reports.");
   const rows = db
     .prepare(
       `SELECT id, kind, reason, details, excerpt, subject_id, created_at, target_id FROM reports
@@ -159,7 +159,7 @@ export function groupReports(db: DB, user: UserRow, groupId: string): GroupRepor
 }
 
 export function resolveReport(db: DB, user: UserRow, groupId: string, reportId: string, now: Date) {
-  if (!isAdmin(db, groupId, user.id)) throw new HttpError(403, "Only the group's admins can handle reports.");
+  if (!isAdmin(db, groupId, user.id)) throw new HttpError(403, "Only the club's admins can handle reports.");
   const res = db.prepare('UPDATE reports SET resolved_at = ? WHERE id = ? AND group_id = ? AND resolved_at IS NULL').run(iso(now), reportId, groupId);
   if (!res.changes) throw notFound('That report');
 }

@@ -14,7 +14,8 @@ import { AboutLinks } from './AboutLinks';
 import { AppleMusicSettings } from './AppleMusicSettings';
 import { TranscriptSettings } from './TranscriptSettings';
 import { BlockedPeople } from './BlockedPeople';
-import { Avatar, Button, Card, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
+import { Button, Card, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
+import { accountCorner } from '../ui/AccountMenu';
 import { PickerRow } from '../ui/PickerRow';
 import { ALL_HOURS } from '../ui/HourChoice';
 import { useAppearance, type AppearanceChoice } from '../ui/appearance';
@@ -43,19 +44,9 @@ export function SettingsScreen() {
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   return (
-    <Screen topInset keyboard>
+    <Screen topInset corner={accountCorner} keyboard>
       <T v="display">Settings</T>
       <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <Avatar name={me.name} size={44} />
-          <View style={{ flex: 1 }}>
-            <T v="heading">{me.name}</T>
-            <T v="small" soft>
-              {me.email}
-            </T>
-          </View>
-        </View>
-        <ListRow title="Your profile" subtitle="What you've sent and the groups you're in" onPress={() => router.push(`/person/${me.id}`)} />
         <Field
           label="Your name"
           value={name}
@@ -136,13 +127,13 @@ export function SettingsScreen() {
 
       <BlockedPeople />
 
-      <Section title="Groups">
+      <Section title="Clubs">
         <Card style={{ gap: space.sm }}>
           {groups?.map((g) => (
             <ListRow key={g.id} title={g.name} subtitle={g.members.map((m) => m.name).join(', ')} onPress={() => router.push(`/group/${g.id}`)} />
           ))}
           {groups?.length ? <Divider /> : null}
-          <Button label="Start a group" kind="ghost" icon="plus" onPress={() => router.push('/group-new')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
+          <Button label="Start a club" kind="ghost" icon="plus" onPress={() => router.push('/group-new')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
           <JoinWithCodeButton />
         </Card>
       </Section>

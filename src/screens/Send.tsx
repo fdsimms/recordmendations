@@ -22,6 +22,7 @@ import { FindInApp } from '../ui/FindInApp';
 import { Icon } from '../ui/Icon';
 import { ResultRow } from '../ui/ResultRow';
 import { Button, Card, Choice, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { accountCorner } from '../ui/AccountMenu';
 import { font, space, useColors } from '../ui/theme';
 
 type Mode = 'albums' | 'podcasts' | 'videos';
@@ -111,8 +112,9 @@ export function SendScreen() {
   const findLabel = !link ? '' : link.kind === 'video' ? 'Find this video' : link.kind === 'mix' ? 'Find this mix' : isPodcastLink(link) ? 'Find this episode' : 'Find this album';
 
   return (
-    <Screen topInset keyboard>
+    <Screen topInset corner={accountCorner} keyboard>
       <T v="display">{MODE_TITLE[mode]}</T>
+      {!q ? <Queue place="top" /> : null}
       <Choice<Mode>
         options={[
           { value: 'albums', label: 'Albums' },
@@ -124,7 +126,7 @@ export function SendScreen() {
       />
       {groups && groups.length > 0 && !takesMode ? (
         <Card>
-          <T soft>None of your groups take {MODE_WORDS[mode]} yet. Whoever started a group can turn them on in the group's page, under "Shareables".</T>
+          <T soft>None of your clubs take {MODE_WORDS[mode]} yet. Whoever started a club can turn them on in the club's page, under "Shareables".</T>
         </Card>
       ) : null}
       <View style={{ gap: space.md }}>
@@ -239,7 +241,7 @@ export function SendScreen() {
           <ListeningHints groupId={groupId || undefined} onPick={(appleId) => void choose({ appleId }, appleId)} busyKey={opening} />
         </>
       ) : null}
-      {!q ? <Queue /> : null}
+      {!q ? <Queue place="bottom" /> : null}
     </Screen>
   );
 }
@@ -284,13 +286,18 @@ function EpisodeRow({ e, withShow, onPress, busy }: { e: EpisodeCandidate; withS
   return <ResultRow art={e.artworkUrl} title={e.title} detail={detail} onPress={onPress} busy={busy} />;
 }
 
-/** What you've lined up in each group, in order. The arrows move one up or down. */
-function Queue() {
+/**
+ * What you've lined up in each group, in order. The arrows move one up or down. A queue with picks in it is
+ * the first thing on the page ('top'); an empty one only explains itself, so it waits below the search ('bottom')
+ * rather than pushing the search down.
+ */
+function Queue({ place }: { place: 'top' | 'bottom' }) {
   const { data: queue, error, reload, setData } = useApi<QueuedRec[]>('/queue');
   const { data: groups } = useApi<Group[]>('/groups');
   const c = useColors();
   if (error && !queue) return <ErrorNote message={error} onRetry={reload} />;
   if (!queue || !groups) return null;
+  if ((queue.length === 0) !== (place === 'bottom')) return null;
   if (queue.length === 0) {
     return (
       <Section title="Your queue">
@@ -299,7 +306,7 @@ function Queue() {
             <Icon name="queue" size={18} color={c.accent} />
             <T v="heading">Nothing lined up yet</T>
           </Row>
-          <T soft>Find something above that you think they'll love. It waits here until it's someone's album of the day, and you can change the order or take it out until then.</T>
+          <T soft>Find something that you think they'll love. It waits here until it's someone's album of the day, and you can change the order or take it out until then.</T>
         </Card>
       </Section>
     );

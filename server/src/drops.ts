@@ -209,7 +209,7 @@ export async function announce(ctx: Ctx, deliveryIds: string[], quietFor?: strin
       const appUrl = `${ctx.webUrl}rec/${d.rec_id}`;
       const lines = [
         club
-          ? `Today's ${noun} in ${d.group_name} is ${sender}'s pick: ${what}. Everyone in the group got it today.`
+          ? `Today's ${noun} in ${d.group_name} is ${sender}'s pick: ${what}. Everyone in the club got it today.`
           : `${sender} picked ${what} for you today${where}.`,
       ];
       if (d.note) lines.push(`"${d.note}"`);

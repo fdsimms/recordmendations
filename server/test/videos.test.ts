@@ -73,7 +73,7 @@ describe('sending videos and mixes', () => {
     const { t, a, b, g } = await pair();
     const v = (await t.call('POST', '/albums/resolve', a.session, { url: 'https://youtu.be/QrR_gm6RqCo' })).body;
     const res = await t.call('POST', '/recs', a.session, { groupId: g, albumId: v.id, toUserId: b.id });
-    expect(res.body.error).toBe("Us only shares albums. Whoever started it can change that on the group's page.");
+    expect(res.body.error).toBe("Us only shares albums. Whoever started it can change that on the club's page.");
   });
 
   it('sends a video to a group that takes them, worded as a video', async () => {

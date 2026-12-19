@@ -109,7 +109,7 @@ export function SignInScreen() {
           <T v="small" soft>
             {invited
               ? "New here? Enter your email and we'll make your account."
-              : 'Recordmendations is invite-only for now. New here? Ask someone in a group for their invite link, open it, and then sign up.'}
+              : 'Recordmendations is invite-only for now. New here? Ask someone in a club for their invite link, open it, and then sign up.'}
           </T>
           <T v="small" soft>
             By signing in, you agree to the Terms of use below.

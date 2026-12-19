@@ -113,7 +113,7 @@ export function personProfile(db: DB, viewer: string, personId: string): PersonP
 }
 
 export function groupProfile(db: DB, viewer: string, groupId: string): GroupProfile {
-  if (!isMember(db, groupId, viewer)) throw notFound('That group');
+  if (!isMember(db, groupId, viewer)) throw notFound('That club');
   const blocked = blockedBy(db, viewer);
   const recs = visiblePicks(db, viewer, { groupId });
   const rated = recs.map((r) => ({ r, ratings: visibleRatings(db, r, viewer, blocked) }));

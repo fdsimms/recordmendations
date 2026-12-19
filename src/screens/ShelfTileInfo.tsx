@@ -1,22 +1,27 @@
 /** What a shelf tile says besides the cover, title and artist: whose pick it was, and who rated it. */
-import React from 'react';
-import { View } from 'react-native';
-import { othersRating, yourRating } from '../../shared/shelf';
+import React, { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { tileRows, type TileRow } from '../../shared/shelf';
 import type { HistoryItem } from '../../shared/types';
-import { Star } from '../ui/Icon';
-import { T } from '../ui/kit';
+import { Icon, Star } from '../ui/Icon';
+import { Avatar, T } from '../ui/kit';
 import { Stars } from '../ui/Stars';
-import { font, useColors } from '../ui/theme';
+import { font, personColor, useColors } from '../ui/theme';
+import { PersonDot } from './PersonDot';
+import { RatingPopup } from './ShelfRatingPopup';
 
 export const pickLabel = (h: HistoryItem) => (h.direction === 'received' ? `${h.from.name}'s pick` : 'Your pick');
 
 /** Sits on the cover's top-left corner, so the tile's text is only title, artist and ratings. */
 export function PickBadge({ h }: { h: HistoryItem }) {
   const c = useColors();
+  // The dot is the picker's circle color, the same one their rating circle has below.
+  const picker = h.direction === 'received' ? h.from.name : (h.ratings[0]?.who.name ?? null);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, right: 6, flexDirection: 'row' }}>
-      <View style={{ maxWidth: '100%', paddingHorizontal: 6, height: 20, justifyContent: 'center', borderRadius: 10, backgroundColor: c.surfaceOverArt }}>
-        <T v="small" numberOfLines={1} style={{ fontFamily: font.semi, fontSize: 11, lineHeight: 14 }}>
+      <View style={{ maxWidth: '100%', paddingHorizontal: 6, height: 20, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, backgroundColor: c.surfaceOverArt }}>
+        {h.direction === 'received' ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: personColor(picker ?? '', c) }} /> : null}
+        <T v="small" numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semi, fontSize: 11, lineHeight: 14 }}>
           {pickLabel(h)}
         </T>
       </View>
@@ -24,46 +29,103 @@ export function PickBadge({ h }: { h: HistoryItem }) {
   );
 }
 
-/** Your rating, then the others', each on a line named for whose it is. Only the lines that exist are drawn. */
+const DOT = 20;
+
+function rowLabel(row: TileRow): string {
+  switch (row.kind) {
+    case 'rated':
+      return `${row.mine ? 'You' : row.rater.who.name} rated it ${row.rater.rating} out of 5. Show their review.`;
+    case 'prompt':
+      return "You haven't rated this yet. Show details.";
+    case 'waiting':
+      return `${row.who?.name ?? 'Nobody'} hasn't rated it yet. Show details.`;
+    case 'hidden':
+      return `${row.count === 1 ? '1 person has' : `${row.count} people have`} rated it. Hidden until you rate. Show details.`;
+    case 'group':
+      return `Average rating ${row.average.toFixed(1)} from ${row.raters.length} people. Show who.`;
+  }
+}
+
+/** Your rating, then the others', each a circle for the person and their stars. Tapping one opens what they wrote. */
 export function TileRatings({ h }: { h: HistoryItem }) {
-  const c = useColors();
-  const mine = yourRating(h);
-  const others = othersRating(h);
+  const rows = tileRows(h);
+  const [open, setOpen] = useState<TileRow | null>(null);
+  if (rows.length === 0) return null;
   return (
-    <>
-      {mine ? (
-        <Line label="You">
-          <Stars value={mine} size={12} who="You" />
-        </Line>
-      ) : null}
-      {others?.kind === 'one' ? (
-        <Line label={others.name}>
-          <Stars value={others.rating} size={12} who={others.name} />
-        </Line>
-      ) : null}
-      {others?.kind === 'average' ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }} accessible accessibilityLabel={`Average rating ${others.average.toFixed(1)} from ${others.count} people`}>
-          <Star size={12} filled color={c.star} outline={c.border} />
-          <T v="small" style={{ fontFamily: font.semi }}>
-            {others.average.toFixed(1)}
-          </T>
-          <T v="small" soft>
-            ({others.count})
-          </T>
-        </View>
-      ) : null}
-    </>
+    <View style={{ gap: 4 }}>
+      {rows.map((row, i) => (
+        <Pressable key={i} onPress={() => setOpen(row)} hitSlop={8} accessibilityRole="button" accessibilityLabel={rowLabel(row)} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: DOT + 2 }}>
+          <RowContent row={row} />
+        </Pressable>
+      ))}
+      {open ? <RatingPopup h={h} row={open} onClose={() => setOpen(null)} /> : null}
+    </View>
   );
 }
 
-function Line({ label, children }: { label: string; children: React.ReactNode }) {
+function RowContent({ row }: { row: TileRow }) {
+  const c = useColors();
+  switch (row.kind) {
+    case 'rated':
+      return (
+        <>
+          <PersonDot name={row.rater.who.name} />
+          <Stars value={row.rater.rating} size={11} color={row.mine ? c.star : c.starOther} who={row.mine ? 'You' : row.rater.who.name} />
+        </>
+      );
+    case 'prompt':
+      return (
+        <>
+          <PersonDot name={row.who.name} dashed />
+          <EmptyStars color={c.accent} />
+        </>
+      );
+    case 'waiting':
+      return (
+        <>
+          <PersonDot name={row.who?.name ?? null} dashed />
+          <EmptyStars color={c.inkFaint} />
+        </>
+      );
+    case 'hidden':
+      return (
+        <>
+          <View style={{ width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.inkFaint, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="lock" size={11} color={c.inkSoft} />
+          </View>
+          <T v="small" soft numberOfLines={1} style={{ flexShrink: 1 }}>
+            Rate to see
+          </T>
+        </>
+      );
+    case 'group':
+      return (
+        <>
+          <View style={{ flexDirection: 'row' }}>
+            {row.raters.slice(0, 3).map((r, i) => (
+              <View key={r.who.id} style={{ marginLeft: i ? -6 : 0, borderRadius: 10, borderWidth: 1.5, borderColor: c.bg }}>
+                <Avatar name={r.who.name} size={18} />
+              </View>
+            ))}
+          </View>
+          <Star size={12} filled color={c.starOther} outline={c.border} />
+          <T v="small" style={{ fontFamily: font.semi }}>
+            {row.average.toFixed(1)}
+          </T>
+          <T v="small" soft>
+            ({row.raters.length})
+          </T>
+        </>
+      );
+  }
+}
+
+function EmptyStars({ color }: { color: string }) {
   return (
-    <View style={{ gap: 2 }}>
-      {children}
-      {/* Under the stars, not beside them: a tile is a third of the screen, and beside five stars a name like "Kristen" was cut to "Kris...". */}
-      <T v="small" soft numberOfLines={2}>
-        {label}
-      </T>
+    <View style={{ flexDirection: 'row', gap: 2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Star key={n} size={11} filled={false} color={color} outline={color} />
+      ))}
     </View>
   );
 }

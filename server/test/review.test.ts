@@ -22,7 +22,7 @@ describe('the App Review account', () => {
     const { session } = (await signIn(t)).body;
     const today = (await t.call('GET', '/today', session)).body;
     expect(today.groups).toHaveLength(1);
-    expect(today.groups[0].group.name).toBe('Demo group');
+    expect(today.groups[0].group.name).toBe('Demo club');
     expect(today.groups[0].members.map((m: any) => m.name).sort()).toEqual(['App Review', 'Maya', 'Theo']);
     expect(today.groups[0].today.album.title).toBe('Kind of Blue');
     expect(today.backlog.map((d: any) => d.album.title)).toEqual(['Rumours']);
@@ -43,7 +43,7 @@ describe('the App Review account', () => {
     expect(groups).toHaveLength(1);
     expect(groups[0].members.map((m: any) => m.name).sort()).toEqual(['App Review', 'Maya', 'Theo']);
     expect((await t.call('GET', '/today', again)).body.groups[0].today.album.title).toBe('Kind of Blue');
-    expect(t.db.prepare("SELECT COUNT(*) AS n FROM groups WHERE name = 'Demo group'").get()).toEqual({ n: 1 });
+    expect(t.db.prepare("SELECT COUNT(*) AS n FROM groups WHERE name = 'Demo club'").get()).toEqual({ n: 1 });
   });
 
   it('opens nothing but that one account, and only with its code', async () => {

@@ -111,12 +111,15 @@ export function Screen({
   wide,
   backdrop,
   onScroll,
+  corner,
 }: {
   children: React.ReactNode;
   /** Called with the scroll offset as the page scrolls (a header that appears once a big title has left). */
   onScroll?: (y: number) => void;
   /** Drawn behind the page and staying put while it scrolls (`ArtGlow`). */
   backdrop?: React.ReactNode;
+  /** Sits in the page's top right corner and scrolls with it: a tab's `AccountButton`. (On the web that's in `WebTabs` instead, so pass nothing there.) */
+  corner?: React.ReactNode;
   /** A page that uses the room on a desktop window (Today, Shelf); the rest stay a column. */
   wide?: boolean;
   topInset?: boolean;
@@ -162,6 +165,11 @@ export function Screen({
         contentStyle,
       ]}
     >
+      {corner ? (
+        <View style={{ position: 'absolute', top: (topInset ? insets.top : 0) + PAGE_TOP, right: space.xl - 4 }}>
+          {corner}
+        </View>
+      ) : null}
       {children}
     </ScrollView>
   );
