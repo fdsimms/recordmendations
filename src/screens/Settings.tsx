@@ -48,6 +48,17 @@ export function SettingsScreen() {
   return (
     <Screen topInset corner={accountCorner} keyboard>
       <T v="display">Settings</T>
+      <Section title="Clubs">
+        <Card style={{ gap: space.sm }}>
+          {groups?.map((g) => (
+            <ListRow key={g.id} title={g.name} subtitle={g.members.map((m) => m.name).join(', ')} onPress={() => router.push(`/group/${g.id}`)} />
+          ))}
+          {groups?.length ? <Divider /> : null}
+          <Button label="Start a club" kind="ghost" icon="plus" onPress={() => router.push('/group-new')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
+          <JoinWithCodeButton />
+        </Card>
+      </Section>
+
       <Card>
         <Pressable onPress={() => setPickingAvatar(true)} accessibilityRole="button" accessibilityLabel="Change your avatar" style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <Avatar name={me.name} look={me.avatar} size={44} />
@@ -153,17 +164,6 @@ export function SettingsScreen() {
       </Section>
 
       <BlockedPeople />
-
-      <Section title="Clubs">
-        <Card style={{ gap: space.sm }}>
-          {groups?.map((g) => (
-            <ListRow key={g.id} title={g.name} subtitle={g.members.map((m) => m.name).join(', ')} onPress={() => router.push(`/group/${g.id}`)} />
-          ))}
-          {groups?.length ? <Divider /> : null}
-          <Button label="Start a club" kind="ghost" icon="plus" onPress={() => router.push('/group-new')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
-          <JoinWithCodeButton />
-        </Card>
-      </Section>
 
       {/* Another app reading what's due, which most people never use, so it sits near the end rather than among the everyday settings. */}
       <Section title="Connections">
