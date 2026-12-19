@@ -2,6 +2,7 @@
 import { randomInt } from 'node:crypto';
 import { COMMENT_MAX, FAVORITE_LINE_MAX, GROUP_MEMBERS_MAX, GROUP_MODES, GROUP_NAME_MAX, groupTakes, kindNoun, NAME_MAX, NOTE_MAX, QUEUE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, SHARE_KINDS, trackKey, type AlbumKind, type GroupMode, type GroupShares, type ShareKind } from '../../shared/types.ts';
 import { AVATAR_COLORS, AVATAR_EMOJI } from '../../shared/avatar.ts';
+import { CLUB_COLORS } from '../../shared/clubColor.ts';
 import { CADENCES, isValidTimeZone, shortDate, type Cadence } from '../../shared/day.ts';
 import { PODCAST_SERVICES, SERVICES, type PodcastService } from '../../shared/links.ts';
 import type { UserRow } from './auth.ts';
@@ -189,6 +190,13 @@ export function renameGroup(db: DB, user: UserRow, groupId: string, name: unknow
   const n = text(name, GROUP_NAME_MAX, 'A club name');
   if (!n) throw new HttpError(400, 'Give the club a name.');
   db.prepare('UPDATE groups SET name = ? WHERE id = ?').run(n, groupId);
+}
+
+/** The color shown beside the club's name. Admins only, like its name. */
+export function setGroupColor(db: DB, user: UserRow, groupId: string, color: unknown) {
+  requireAdmin(db, groupId, user.id, 'change its color');
+  if (typeof color !== 'string' || !CLUB_COLORS.includes(color)) throw new HttpError(400, 'Pick one of the colors shown.');
+  db.prepare('UPDATE groups SET color = ? WHERE id = ?').run(color, groupId);
 }
 
 /** How the group's picks go out, how often, what it shares and whether it rates. Admins only: they change what everyone gets and when. */

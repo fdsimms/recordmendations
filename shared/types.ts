@@ -140,6 +140,8 @@ export interface Group {
   ratings: boolean;
   /** True while an admin has paused this album club: nothing goes out, and the queue waits. */
   paused: boolean;
+  /** The club's color (shared/clubColor.ts): the one an admin chose, or one picked from its id. Always set. */
+  color: string;
   /** Member ids of its admins, who change how it works, rename it, make invite links and remove people. Never empty. */
   admins: string[];
 }
@@ -208,7 +210,7 @@ export interface Delivery {
 }
 
 export interface TodayGroup {
-  group: Pick<Group, 'id' | 'name' | 'mode' | 'cadence' | 'weeklyDay' | 'shares' | 'paused'>;
+  group: Pick<Group, 'id' | 'name' | 'mode' | 'cadence' | 'weeklyDay' | 'shares' | 'paused' | 'color'>;
   members: Person[];
   today: Delivery | null;
   /** How many albums are lined up for them in this group, and from whom (never which ones). */

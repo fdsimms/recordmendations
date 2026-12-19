@@ -22,6 +22,7 @@ import { FindInApp } from '../ui/FindInApp';
 import { Icon } from '../ui/Icon';
 import { ResultRow } from '../ui/ResultRow';
 import { Button, Card, Choice, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { ClubTile } from '../ui/ClubTile';
 import { accountCorner } from '../ui/AccountMenu';
 import { font, space, useColors } from '../ui/theme';
 
@@ -335,6 +336,7 @@ function Queue({ place }: { place: 'top' | 'bottom' }) {
           return (
             <Section
               key={g.id}
+              leading={groups.length > 1 ? <ClubTile name={g.name} color={g.color} size={24} /> : undefined}
               title={g.mode === 'club' ? `Your picks for ${g.name}` : groups.length > 1 ? `Your queue in ${g.name}` : 'Your queue'}
               action={
                 <T v="small" soft>

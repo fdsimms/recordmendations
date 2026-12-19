@@ -16,6 +16,7 @@ import { AlbumArt } from '../ui/AlbumArt';
 import { ArtGlow } from '../ui/ArtGlow';
 import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Columns, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { ClubTile } from '../ui/ClubTile';
 import { accountCorner } from '../ui/AccountMenu';
 import { Stars } from '../ui/Stars';
 import { HeroCover, useHeroSize } from '../ui/TodayHero';
@@ -117,7 +118,7 @@ function GroupToday({ g, meId, many, solo, dropHour, todayKey, onChange }: { g: 
   else if (club) empty = waitingTotal > 0 ? `${from} ${g.waiting.length === 1 ? 'has' : 'have'} picks lined up. ${next}` : 'Nobody has a pick lined up. Anyone can add one, and it goes out to the club right away.';
   else empty = waitingTotal > 0 ? `${from} ${waitingTotal === 1 ? 'has one' : `${g.waiting.length === 1 ? 'has' : 'have'} ${waitingTotal}`} lined up for you. ${next}` : `When ${names(people)} ${people.length === 1 ? 'lines' : 'line'} one up for you, it arrives here.`;
   return (
-    <Section title={heading}>
+    <Section title={heading} leading={many ? <ClubTile name={g.group.name} color={g.group.color} size={24} /> : undefined}>
       {g.myPick ? <MyPickCard pick={g.myPick} groupName={g.group.name} solo={solo} /> : null}
       {g.today ? (
         <TodayCard d={g.today} onChange={onChange} solo={solo} />

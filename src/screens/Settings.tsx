@@ -16,6 +16,7 @@ import { AvatarPicker } from './AvatarPicker';
 import { TranscriptSettings } from './TranscriptSettings';
 import { BlockedPeople } from './BlockedPeople';
 import { Avatar, Button, Card, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
+import { ClubTile } from '../ui/ClubTile';
 import { accountCorner } from '../ui/AccountMenu';
 import { PickerRow } from '../ui/PickerRow';
 import { ALL_HOURS } from '../ui/HourChoice';
@@ -51,7 +52,7 @@ export function SettingsScreen() {
       <Section title="Clubs">
         <Card style={{ gap: space.sm }}>
           {groups?.map((g) => (
-            <ListRow key={g.id} title={g.name} subtitle={g.members.map((m) => m.name).join(', ')} onPress={() => router.push(`/group/${g.id}`)} />
+            <ListRow key={g.id} leading={<ClubTile name={g.name} color={g.color} />} title={g.name} subtitle={g.members.map((m) => m.name).join(', ')} onPress={() => router.push(`/group/${g.id}`)} />
           ))}
           {groups?.length ? <Divider /> : null}
           <Button label="Start a club" kind="ghost" icon="plus" onPress={() => router.push('/group-new')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />

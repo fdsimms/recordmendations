@@ -262,6 +262,11 @@ export const MIGRATIONS = [
   ALTER TABLE users ADD COLUMN avatar_color TEXT;
   ALTER TABLE users ADD COLUMN avatar_emoji TEXT;
   `,
+  `
+  -- The color shown beside a club's name, one of shared/clubColor.ts CLUB_COLORS. NULL until an admin
+  -- chooses: the app then picks one from the club's id (clubColor).
+  ALTER TABLE groups ADD COLUMN color TEXT;
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {
