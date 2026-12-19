@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type AlbumLinks, artworkAt, lyricsSearchUrl, defaultPodcastService, episodeLinkFor, extractUrl, linkFor, matchScore, openUrlFor, normalizeTitle, parseMusicLink, webItemAction, webItemKey } from '../../shared/links.ts';
+import { type AlbumLinks, artworkAt, lyricsSearchUrl, defaultPodcastService, episodeLinkFor, extractUrl, findInAppLinks, linkFor, matchScore, openUrlFor, normalizeTitle, parseMusicLink, webItemAction, webItemKey } from '../../shared/links.ts';
 
 describe('parseMusicLink', () => {
   it('reads Spotify album and track links, with or without a locale or tracking', () => {
@@ -154,5 +154,16 @@ describe('lyricsSearchUrl', () => {
   it('searches Genius for the artist and the track', () => {
     expect(lyricsSearchUrl('Joni Mitchell', 'A Case of You')).toBe('https://genius.com/search?q=Joni%20Mitchell%20A%20Case%20of%20You');
     expect(lyricsSearchUrl('  Björk ', 'Hyperballad  ')).toBe('https://genius.com/search?q=Bj%C3%B6rk%20Hyperballad');
+  });
+});
+
+describe('findInAppLinks', () => {
+  const me = { service: 'appleMusic', podcastService: 'overcast' } as const;
+  it("offers the person's own music service for an album and podcast app for an episode", () => {
+    expect(findInAppLinks('album', me)).toEqual([{ label: 'Apple Music', url: 'https://music.apple.com/' }]);
+    expect(findInAppLinks('episode', me)).toEqual([{ label: 'Overcast', url: 'https://overcast.fm/' }]);
+  });
+  it('offers every source for a video or mix', () => {
+    expect(findInAppLinks('video', me).map((a) => a.label)).toEqual(['YouTube', 'SoundCloud', 'Mixcloud', 'NTS']);
   });
 });
