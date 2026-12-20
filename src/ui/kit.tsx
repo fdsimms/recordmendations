@@ -166,12 +166,13 @@ export function Screen({
         contentStyle,
       ]}
     >
+      {children}
+      {/* After the children, so it draws over a full-width header row that would otherwise take its taps. */}
       {corner ? (
         <View style={{ position: 'absolute', top: (topInset ? insets.top : 0) + PAGE_TOP, right: space.xl - 4 }}>
           {corner}
         </View>
       ) : null}
-      {children}
     </ScrollView>
   );
   if (!backdrop) return page;
