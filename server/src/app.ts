@@ -278,7 +278,7 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     return c.json({ id, deliveredNow });
   });
   app.get('/recs/:id', async (c) => {
-    const detail = views.recDetail(db, c.req.param('id'), c.get('user').id);
+    const detail = views.recDetail(db, c.req.param('id'), c.get('user').id, ctx.now());
     await fillPocketCasts([detail.album]);
     return c.json(detail);
   });
@@ -298,7 +298,7 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   app.post('/recs/:id/comments', async (c) => {
     const b = await body(c);
     await act.addComment(ctx, c.get('user'), c.req.param('id'), b.body, b.moment);
-    return c.json(views.recDetail(db, c.req.param('id'), c.get('user').id));
+    return c.json(views.recDetail(db, c.req.param('id'), c.get('user').id, ctx.now()));
   });
   app.delete('/comments/:id', (c) => {
     act.deleteComment(db, c.get('user'), c.req.param('id'));

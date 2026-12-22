@@ -96,8 +96,12 @@ export function GroupScreen() {
                 small
                 onPress={async () => {
                   if (!(await confirm('Make a new link?', "The old link and any printed invites stop working. People already in the club stay.", 'Make a new link'))) return;
-                  await post(`/groups/${g.id}/invite`);
-                  invalidate();
+                  try {
+                    await post(`/groups/${g.id}/invite`);
+                    invalidate();
+                  } catch (e) {
+                    notify("Couldn't make a new link", messageOf(e));
+                  }
                 }}
               />
             ) : null}

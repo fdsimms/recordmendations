@@ -16,7 +16,7 @@ import type { DB } from './db.ts';
 import { notFound } from './errors.ts';
 import { albumFromRow, getAlbum, type AlbumRow } from './albums.ts';
 import { blockedBy, hasBlocked, notBlockedSql, recNotBlockedSql } from './blocks.ts';
-import { clubPending, pendingFor } from './drops.ts';
+import { clubDayOpen, clubDayOver, clubHadAlbumSql, clubPending, pendingFor } from './drops.ts';
 
 export const displayName = (u: { name: string | null; email?: string }) => u.name?.trim() || (u.email ? u.email.split('@')[0] : 'Someone');
 
@@ -220,6 +220,7 @@ export function todayView(db: DB, user: UserRow, now: Date): TodayView {
         !g.paused &&
         isDropDay(dayKey, g.cadence, g.weeklyDay) &&
         clubPending(db, g.id).length === 0 &&
+        clubDayOpen(db, g.id, dayKey, user.id, now) &&
         !db.prepare('SELECT 1 FROM club_days WHERE group_id = ? AND day_key = ?').get(g.id, dayKey),
       myPick: g.mode === 'club' ? myClubPick(db, g.id, user.id, dayKey, g.members.length) : null,
     };
@@ -340,8 +341,29 @@ export function canSeeRec(db: DB, rec: RecRow, userId: string) {
 }
 
 /**
+ * Whether a rec is still going to someone, so it has a place in its sender's queue. One that can
+ * never arrive drops out: the person it was for left, or they (or the club) already had that album.
+ * The queue and the limit on it (`linedUp`) both ask this, so a pick nobody can see never takes a place.
+ */
+export function stillQueued(db: DB, rec: RecRow): boolean {
+  const club = (db.prepare('SELECT mode FROM groups WHERE id = ?').get(rec.group_id) as { mode: string }).mode === 'club';
+  // In an album club a pick leaves the queue once its turn comes, whoever it has reached so far.
+  if (club && db.prepare(`SELECT 1 FROM recs r WHERE r.id = ? AND (EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = r.id) OR ${clubHadAlbumSql('r')})`).get(rec.id)) return false;
+  if (waitingFor(db, rec).length > 0) return true;
+  // An album for everyone in a group of one is waiting for people to join, so it stays.
+  return rec.to_user_id === null && (db.prepare('SELECT COUNT(*) AS n FROM members WHERE group_id = ?').get(rec.group_id) as { n: number }).n === 1;
+}
+
+/** How many picks someone has lined up in a group that haven't gone out to anyone yet (QUEUE_MAX caps it). */
+export function linedUp(db: DB, userId: string, groupId: string): number {
+  const recs = db
+    .prepare('SELECT r.* FROM recs r WHERE r.group_id = ? AND r.sender_id = ? AND r.withdrawn_at IS NULL AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.rec_id = r.id)')
+    .all(groupId, userId) as unknown as RecRow[];
+  return recs.filter((r) => stillQueued(db, r)).length;
+}
+
+/**
  * The sender's queue: what they've lined up that hasn't reached everyone yet, in each group's order.
- * A rec to someone who has left the group drops out of it, since it can never arrive.
  */
 export function queueView(db: DB, userId: string): QueuedRec[] {
   const recs = db
@@ -351,14 +373,8 @@ export function queueView(db: DB, userId: string): QueuedRec[] {
     )
     .all(userId) as unknown as RecRow[];
   const out: QueuedRec[] = [];
-  const clubGroups = new Set((db.prepare("SELECT id FROM groups WHERE mode = 'club'").all() as { id: string }[]).map((g) => g.id));
   for (const r of recs) {
-    // In an album club a pick leaves the queue once its turn comes, whoever it has reached so far.
-    if (clubGroups.has(r.group_id) && db.prepare('SELECT 1 FROM club_days WHERE rec_id = ?').get(r.id)) continue;
-    const waiting = waitingFor(db, r);
-    // An album for everyone in a group of one is waiting for people to join, so it stays.
-    const soloGroup = r.to_user_id === null && (db.prepare('SELECT COUNT(*) AS n FROM members WHERE group_id = ?').get(r.group_id) as { n: number }).n === 1;
-    if (waiting.length === 0 && !soloGroup) continue;
+    if (!stillQueued(db, r)) continue;
     const delivered = (db.prepare('SELECT user_id FROM deliveries WHERE rec_id = ? ORDER BY delivered_at').all(r.id) as { user_id: string }[]).map((d) => person(db, d.user_id));
     out.push({
       id: r.id,
@@ -405,7 +421,15 @@ function shelfReview(d: Pick<DeliveryRow, 'listened_at' | 'reviewed_at' | 'revie
   return { listenedAt: d.listened_at, reviewedAt: d.reviewed_at, note: d.review, favoriteTracks: keys.flatMap((k) => titles.get(k) ?? []) };
 }
 
-export function recDetail(db: DB, recId: string, viewer: string): RecDetail {
+/** `waitingFor` as the sender reads it: an album club's pick only goes out on its own day, so whoever's day is over isn't waiting. */
+function onItsWayTo(db: DB, rec: RecRow, club: boolean, now: Date): Person[] {
+  const waiting = waitingFor(db, rec);
+  const day = club ? (db.prepare('SELECT day_key FROM club_days WHERE rec_id = ?').get(rec.id) as { day_key: string } | undefined) : undefined;
+  if (!day) return waiting;
+  return waiting.filter((p) => !clubDayOver(now, db.prepare('SELECT time_zone, drop_hour FROM users WHERE id = ?').get(p.id) as { time_zone: string; drop_hour: number }, day.day_key));
+}
+
+export function recDetail(db: DB, recId: string, viewer: string, now: Date): RecDetail {
   const rec = recRow(db, recId);
   if (!rec || !canSeeRec(db, rec, viewer)) throw notFound('That album');
   const group = db.prepare('SELECT name, mode FROM groups WHERE id = ?').get(rec.group_id) as { name: string; mode: string };
@@ -437,7 +461,8 @@ export function recDetail(db: DB, recId: string, viewer: string): RecDetail {
     reviews: (hidden ? deliveries.filter((d) => d.user_id === viewer) : deliveries.filter((d) => !blocked.has(d.user_id))).map((d) => (d.user_id === viewer ? myReviewFrom(db, d) : reviewFrom(db, d))),
     hiddenReviews: hidden ? hiddenReviewCount(deliveries, viewer, blocked) : 0,
     ratings: usesRatings(db, rec.group_id),
-    waitingFor: rec.sender_id === viewer && !rec.withdrawn_at ? waitingFor(db, rec) : [],
+    waitingFor: rec.sender_id === viewer && !rec.withdrawn_at ? onItsWayTo(db, rec, group.mode === 'club', now) : [],
+    canPost: isMember(db, rec.group_id, viewer),
     comments,
   };
 }

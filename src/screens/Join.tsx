@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { get, messageOf, post } from '../lib/api';
+import { ApiError, get, messageOf, post } from '../lib/api';
 import { pendingInvite } from '../lib/pendingInvite';
 import { useSession } from '../lib/session';
 import { invalidate } from '../lib/useApi';
@@ -53,15 +53,32 @@ export function JoinScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [gone, setGone] = useState(false);
+  const look = () => {
+    setError(null);
+    get<Preview>(`/invites/${code}`)
+      .then(setPreview)
+      .catch((e) => {
+        setError(messageOf(e));
+        // A dead invite is forgotten, or opening the app would come back here every time.
+        if (e instanceof ApiError && e.status === 404) {
+          setGone(true);
+          void pendingInvite.clear();
+        }
+      });
+  };
+  const skip = async () => {
+    await pendingInvite.clear();
+    router.replace('/today');
+  };
+
   useEffect(() => {
     if (status === 'loading') return;
     if (!ready) {
       void pendingInvite.set(code);
       return;
     }
-    get<Preview>(`/invites/${code}`)
-      .then(setPreview)
-      .catch((e) => setError(messageOf(e)));
+    look();
   }, [code, ready, status]);
 
   if (!ready) {
@@ -91,6 +108,12 @@ export function JoinScreen() {
   return (
     <Screen>
       {error ? <ErrorNote message={error} /> : null}
+      {error && !preview ? (
+        <Row wrap>
+          {gone ? null : <Button label="Try again" kind="secondary" onPress={look} />}
+          <Button label="Go to Today" kind={gone ? 'secondary' : 'ghost'} onPress={() => void skip()} />
+        </Row>
+      ) : null}
       {!preview && !error ? <Loading /> : null}
       {preview ? (
         <Card style={{ gap: space.lg }}>
@@ -108,10 +131,7 @@ export function JoinScreen() {
           <Button
             label="Not now"
             kind="ghost"
-            onPress={async () => {
-              await pendingInvite.clear();
-              router.replace('/today');
-            }}
+            onPress={() => void skip()}
           />
         </Card>
       ) : null}

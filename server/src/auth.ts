@@ -67,6 +67,8 @@ export function mayRequestCode(db: DB, signups: Signups, email: string, invite: 
 
 export function issueCode(db: DB, email: string, now: Date) {
   const since = iso(addMs(now, -3600_000));
+  // Everyone's codes past the hour are long expired and no longer counted below, so their emails aren't kept.
+  db.prepare('DELETE FROM login_codes WHERE created_at <= ?').run(since);
   const recent = db.prepare('SELECT COUNT(*) AS n FROM login_codes WHERE email = ? AND created_at > ?').get(email, since) as { n: number };
   if (recent.n >= MAX_CODES_PER_HOUR) throw new HttpError(429, 'Several codes were sent to this address in the last hour. Wait a while, then try again.');
   const token = randomBytes(24).toString('base64url');

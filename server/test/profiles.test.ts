@@ -33,6 +33,18 @@ describe('profiles', () => {
     expect((await t.call('GET', `/people/${ben.id}/profile`, ana.session)).status).toBe(404);
   });
 
+  it('says when that person joined, not the reader', async () => {
+    const t = setup();
+    const [ana, ben] = [await t.person('Ana'), await t.person('Ben')];
+    await t.group('Early', [ana]);
+    const code = (await t.call('GET', '/groups', ana.session)).body[0].inviteCode;
+    // 10 PM on Dec 31 in New York, already January in UTC.
+    t.clock.set('2027-01-01T03:00:00Z');
+    await t.call('POST', `/invites/${code}/join`, ben.session);
+    expect((await t.call('GET', `/people/${ana.id}/profile`, ben.session)).body.since).toBe('2026-12-01');
+    expect((await t.call('GET', `/people/${ben.id}/profile`, ana.session)).body.since).toBe('2026-12-31');
+  });
+
   it("keeps an album club's ratings out of a profile until the reader has rated too", async () => {
     const t = setup();
     const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];

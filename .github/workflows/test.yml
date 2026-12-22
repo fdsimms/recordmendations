@@ -3,6 +3,8 @@ on:
   pull_request:
   push:
     branches: [master]
+  # deploy-api.yml runs it before a deploy.
+  workflow_call:
 jobs:
   test:
     runs-on: ubuntu-latest

@@ -27,6 +27,12 @@ export function inDropWindow(now: Date, timeZone: string, dropHour: number): boo
   return (h - dropHour + 24) % 24 < DROP_WINDOW_HOURS;
 }
 
+/** Whether someone's chance to get an album club's pick for `dayKey` has gone: that day's drop window closed for them, or their day moved on. */
+export function clubDayOver(now: Date, user: { time_zone: string; drop_hour: number }, dayKey: string): boolean {
+  const today = albumDayKey(now, user.time_zone, user.drop_hour);
+  return today > dayKey || (today === dayKey && !inDropWindow(now, user.time_zone, user.drop_hour));
+}
+
 /** The recs lined up for someone in a group that haven't reached them, oldest sender turn first. */
 export function pendingFor(db: DB, groupId: string, userId: string): PendingRec[] {
   return (
@@ -62,9 +68,26 @@ export function groupSettings(db: DB, groupId: string): GroupSettings | undefine
   return db.prepare('SELECT mode, cadence, weekly_day, paused FROM groups WHERE id = ?').get(groupId) as GroupSettings | undefined;
 }
 
+/** Whether a club has already had a rec's album as a day's pick, for use in a WHERE. `rec` is the recs row's alias. */
+export const clubHadAlbumSql = (rec: string) =>
+  `EXISTS (SELECT 1 FROM club_days had JOIN recs hr ON hr.id = had.rec_id WHERE had.group_id = ${rec}.group_id AND hr.album_id = ${rec}.album_id)`;
+
+/**
+ * Whether a day's club pick can still reach everyone it's for. Once the day is over for anyone but
+ * its sender, choosing it would leave that person without it for good, so it waits for the next
+ * album day instead: an evening pick goes to every time zone in the morning.
+ */
+export function clubDayOpen(db: DB, groupId: string, dayKey: string, senderId: string, now: Date): boolean {
+  const others = db
+    .prepare('SELECT u.id, u.time_zone, u.drop_hour FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.user_id != ?')
+    .all(groupId, senderId) as { id: string; time_zone: string; drop_hour: number }[];
+  return !others.some((u) => clubDayOver(now, u, dayKey) && !hasBlocked(db, u.id, senderId));
+}
+
 /**
  * An album club's recs still waiting for a turn: never picked, never delivered (a rec that started
- * going out before the group became a club finishes the old way), from someone still in the group.
+ * going out before the group became a club finishes the old way), from someone still in the group,
+ * and not an album the club already had (two people can line up the same one without knowing).
  */
 export function clubPending(db: DB, groupId: string): PendingRec[] {
   return db
@@ -74,7 +97,8 @@ export function clubPending(db: DB, groupId: string): PendingRec[] {
        WHERE r.group_id = ? AND r.withdrawn_at IS NULL
          AND r.sender_id IN (SELECT user_id FROM members WHERE group_id = r.group_id)
          AND NOT EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = r.id)
-         AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.rec_id = r.id)`,
+         AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.rec_id = r.id)
+         AND NOT ${clubHadAlbumSql('r')}`,
     )
     .all(groupId) as unknown as PendingRec[];
 }
@@ -82,9 +106,10 @@ export function clubPending(db: DB, groupId: string): PendingRec[] {
 /**
  * An album club's pick for one album day, choosing it the first time anyone's day comes round:
  * members take turns (whoever picked least recently first, as `pickNextRec` does for senders), and
- * someone with nothing lined up is skipped. Everyone whose day it is, in any time zone, gets the same one.
+ * someone with nothing lined up is skipped. Everyone whose day it is, in any time zone, gets the same
+ * one, so none is chosen once the day is over for someone it's for (clubDayOpen).
  */
-export function clubPick(db: DB, groupId: string, dayKey: string): string | null {
+export function clubPick(db: DB, groupId: string, dayKey: string, now: Date): string | null {
   const existing = db.prepare('SELECT rec_id FROM club_days WHERE group_id = ? AND day_key = ?').get(groupId, dayKey) as { rec_id: string } | undefined;
   if (existing) return existing.rec_id;
   const last = new Map(
@@ -95,7 +120,7 @@ export function clubPick(db: DB, groupId: string, dayKey: string): string | null
     ).map((r) => [r.sender, r.at]),
   );
   const next = pickNextRec(clubPending(db, groupId), last, memberOrder(db, groupId));
-  if (!next) return null;
+  if (!next || !clubDayOpen(db, groupId, dayKey, next.senderId, now)) return null;
   db.prepare('INSERT OR IGNORE INTO club_days (group_id, day_key, rec_id) VALUES (?, ?, ?)').run(groupId, dayKey, next.recId);
   return (db.prepare('SELECT rec_id FROM club_days WHERE group_id = ? AND day_key = ?').get(groupId, dayKey) as { rec_id: string }).rec_id;
 }
@@ -114,10 +139,12 @@ export function deliverDue(db: DB, groupId: string, user: UserRow, now: Date): s
 
   let recId: string;
   if (settings.mode === 'club') {
-    const pick = clubPick(db, groupId, dayKey);
+    const pick = clubPick(db, groupId, dayKey, now);
     // The picker knows what they picked: today, the club album is theirs to hear about, not to get.
     if (!pick) return null;
-    const pickedBy = (db.prepare('SELECT sender_id FROM recs WHERE id = ?').get(pick) as { sender_id: string }).sender_id;
+    const { sender_id: pickedBy, withdrawn_at: withdrawn } = db.prepare('SELECT sender_id, withdrawn_at FROM recs WHERE id = ?').get(pick) as { sender_id: string; withdrawn_at: string | null };
+    // Its sender stopped it partway round: whoever has it keeps it, and nobody else gets it.
+    if (withdrawn) return null;
     // Someone they blocked picked it: they get nothing today, and the others still get it.
     if (pickedBy === user.id || hasBlocked(db, user.id, pickedBy)) return null;
     if (db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ? AND user_id = ?').get(pick, user.id)) return null;

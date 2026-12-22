@@ -37,6 +37,18 @@ describe('signing in', () => {
     expect((await t.call('POST', '/auth/verify', undefined, { email: 'a@example.com', code: code2 })).status).toBe(400);
   });
 
+  it('keeps no email in the sign-in codes once the account is deleted or the hour is up', async () => {
+    const t = setup();
+    const emails = () => (t.db.prepare('SELECT email FROM login_codes').all() as { email: string }[]).map((r) => r.email);
+    const ana = await t.person('Ana');
+    await t.person('Ben');
+    await t.call('DELETE', '/me', ana.session);
+    expect(emails()).toEqual(['ben@example.com']);
+    t.clock.advanceHours(2);
+    await t.person('Cy');
+    expect(emails()).toEqual(['cy@example.com']);
+  });
+
   it('needs a session for everything else', async () => {
     const t = setup();
     expect((await t.call('GET', '/today')).status).toBe(401);

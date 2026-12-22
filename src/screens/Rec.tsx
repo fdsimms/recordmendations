@@ -103,7 +103,7 @@ export function RecScreen() {
   );
   const review = (
     <>
-      {mine ? <MyReview d={mine} ratings={data.ratings} onChange={setMine} onOpened={data.hiddenReviews > 0 ? reload : undefined} /> : null}
+      {mine ? <MyReview d={mine} ratings={data.ratings} canPost={data.canPost !== false} onChange={setMine} onOpened={data.hiddenReviews > 0 ? reload : undefined} /> : null}
       {data.hiddenReviews > 0 ? (
         <Card>
           <T>
@@ -195,12 +195,14 @@ function arrivedLabel(dayKey: string, todayKey: string): string {
  * as you go, and only the Submit button sends them to the group. `onOpened` is called once a submit could
  * open the others' hidden reviews, to show them.
  */
-function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: boolean; onChange: (d: Delivery) => void; onOpened?: () => void }) {
+function MyReview({ d, ratings, canPost, onChange, onOpened }: { d: Delivery; ratings: boolean; canPost: boolean; onChange: (d: Delivery) => void; onOpened?: () => void }) {
   const c = useColors();
   const [note, setNote] = useState(d.mine.note);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Saves a note still waiting on the timer; null when there's none.
+  const flush = useRef<(() => void) | null>(null);
 
   const save = async (changes: Record<string, unknown>, submit = false) => {
     if (submit) setBusy(true);
@@ -218,17 +220,21 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
   };
 
   // The note saves to your draft a moment after you stop typing. Nobody else sees it until you submit.
+  const cancelTimer = () => {
+    if (timer.current) clearTimeout(timer.current);
+    flush.current = null;
+  };
   const onNote = (t: string) => {
     setNote(t);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void save({ note: t }), 1200);
+    cancelTimer();
+    flush.current = () => {
+      cancelTimer();
+      void save({ note: t });
+    };
+    timer.current = setTimeout(() => flush.current?.(), 1200);
   };
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
+  // Leaving the page before then saves it right away.
+  useEffect(() => () => flush.current?.(), []);
 
   const submitted = d.mine.reviewedAt !== null;
   const typedSince = note.trim() !== d.mine.note;
@@ -237,7 +243,7 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
   // Once submitted, the note reads as text. The pencil turns it back into an input.
   const settled = submitted && !editing && d.mine.note.trim() !== '';
   const submit = () => {
-    if (timer.current) clearTimeout(timer.current);
+    cancelTimer();
     void save(typedSince ? { note } : {}, true);
   };
 
@@ -288,6 +294,10 @@ function MyReview({ d, ratings, onChange, onOpened }: { d: Delivery; ratings: bo
       {submitted && !waiting ? (
         <T v="small" soft>
           Submitted. The club can see your take.
+        </T>
+      ) : !canPost ? (
+        <T v="small" soft>
+          You're not in this club anymore, so what you write here stays private.
         </T>
       ) : hasContent ? (
         <View style={{ gap: space.sm }}>
@@ -516,7 +526,7 @@ function SenderTools({ rec, onChanged }: { rec: RecDetail; onChanged: () => void
     <View style={{ gap: space.lg }}>
       <SenderNote note={rec.note} from={rec.from.name} own meaning={rec.meaning} />
       <Row wrap gap={space.sm}>
-        <Button label={said ? 'Edit what you said' : 'Add a note'} kind="secondary" small icon="edit" onPress={() => setEditing(true)} />
+        {rec.canPost !== false ? <Button label={said ? 'Edit what you said' : 'Add a note'} kind="secondary" small icon="edit" onPress={() => setEditing(true)} /> : null}
         {stillGoing ? (
           <Button
             label={delivered ? 'Stop sending' : 'Remove from queue'}
@@ -594,8 +604,12 @@ function Comments({ rec, onChange, pin, onClearPin }: { rec: RecDetail; onChange
                         label="Delete comment"
                         onPress={async () => {
                           if (!(await confirm('Delete this comment?', 'It goes for everyone.', 'Delete'))) return;
-                          await del(`/comments/${cm.id}`);
-                          onChange({ ...rec, comments: rec.comments.filter((x) => x.id !== cm.id) });
+                          try {
+                            await del(`/comments/${cm.id}`);
+                            onChange({ ...rec, comments: rec.comments.filter((x) => x.id !== cm.id) });
+                          } catch (e) {
+                            notify("Couldn't delete the comment", messageOf(e));
+                          }
                         }}
                       />
                     ) : null}
@@ -608,11 +622,19 @@ function Comments({ rec, onChange, pin, onClearPin }: { rec: RecDetail; onChange
           })}
         </View>
       )}
-      {pin !== null ? <PinnedMoment recId={rec.id} at={pin} onRemove={onClearPin} /> : null}
-      <Field value={body} onChangeText={setBody} placeholder={rec.from.id === me.id ? 'Ask what they thought' : `Say something to ${rec.from.name}`} multiline maxLength={COMMENT_MAX} error={error} style={{ minHeight: 56 }} />
-      <Row>
-        <Button label="Send" small icon="send" onPress={() => void send()} busy={busy} disabled={!body.trim() && pin === null} />
-      </Row>
+      {rec.canPost !== false ? (
+        <>
+          {pin !== null ? <PinnedMoment recId={rec.id} at={pin} onRemove={onClearPin} /> : null}
+          <Field value={body} onChangeText={setBody} placeholder={rec.from.id === me.id ? 'Ask what they thought' : `Say something to ${rec.from.name}`} multiline maxLength={COMMENT_MAX} error={error} style={{ minHeight: 56 }} />
+          <Row>
+            <Button label="Send" small icon="send" onPress={() => void send()} busy={busy} disabled={!body.trim() && pin === null} />
+          </Row>
+        </>
+      ) : (
+        <T v="small" soft>
+          You're not in this club anymore, so you can't comment.
+        </T>
+      )}
     </Section>
   );
 }
