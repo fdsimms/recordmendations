@@ -53,6 +53,21 @@ describe('blocking', () => {
     expect(cy.groups[0].today).not.toBeNull();
   });
 
+  it('stops notifying about, and showing another app, an album a blocked person sent', async () => {
+    const t = setup();
+    const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];
+    const g = await t.group('Trio', [ana, ben, cy]);
+    const rec = (await t.call('POST', '/recs', ben.session, { groupId: g, albumId: await t.album('1000') })).body.id;
+    const key = (await t.call('POST', '/me/status-key', ana.session)).body.key;
+    const onStatus = async () => (await t.call('GET', '/status', key)).body.groups[0].today;
+    expect((await onStatus()).title).toBe('In Rainbows');
+    await t.call('PUT', `/blocks/${ben.id}`, ana.session, {});
+    const before = t.pusher.sent.length;
+    await t.call('POST', `/recs/${rec}/comments`, cy.session, { body: 'Nice one' });
+    expect(t.pusher.sent.slice(before).map((p) => p.to)).toEqual(['ExponentPushToken[Ben]']);
+    expect(await onStatus()).toBeNull();
+  });
+
   it('hides an album already delivered, and refuses a comment on it', async () => {
     const { t, a, b, g } = await trio();
     const rec = (await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1000') })).body.id;

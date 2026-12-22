@@ -1,22 +1,25 @@
-# Deploys the API to Fly.io when its code changes on master. Does nothing until the repo has a
+# Deploys the API to Fly.io when its code changes on master, once the tests pass. Does nothing until the repo has a
 # FLY_API_TOKEN secret (README.md, "Setting it up").
 name: API
 on:
   push:
     branches: [master]
-    paths: ["server/src/**", "server/package*.json", "shared/**", "Dockerfile", "fly.toml", ".github/workflows/deploy-api.yml"]
+    paths: ["server/src/**", "server/scripts/**", "server/package*.json", "shared/**", "Dockerfile", "fly.toml", ".github/workflows/deploy-api.yml"]
   workflow_dispatch:
 concurrency:
   group: deploy-api
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     env:
       FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         if: env.FLY_API_TOKEN != ''
-      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - uses: superfly/flyctl-actions/setup-flyctl@bbcd1a56a152a17ba6a0f72011ea586b7364cbaa # master, December 2026. Pinned because this job holds the deploy token.
         if: env.FLY_API_TOKEN != ''
       - run: flyctl deploy --remote-only --ha=false
         if: env.FLY_API_TOKEN != ''

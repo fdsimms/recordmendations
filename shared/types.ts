@@ -219,7 +219,7 @@ export interface TodayGroup {
   dropToday: boolean;
   /** The next album day after today, for "the next one comes Monday". */
   nextDropDay: string;
-  /** In an album club: today is an album day, nothing is lined up and no pick was made, so anyone can suggest one now. */
+  /** In an album club: today is an album day, nothing is lined up, no pick was made and it isn't too late for anyone, so a pick from them goes out today. */
   openToday: boolean;
   /** In an album club, today's pick when it's theirs: who has it so far and who has listened. */
   myPick: { recId: string; album: Pick<Album, 'kind' | 'title' | 'artist' | 'artworkUrl' | 'links'>; delivered: number; listened: number; members: number } | null;
@@ -292,6 +292,8 @@ export interface RecDetail {
   hiddenReviews: number;
   /** Members it hasn't reached yet (only shown to the sender). */
   waitingFor: Person[];
+  /** False once the reader is no longer in its club: they can read it, but not comment, submit or edit. Missing (true) from a server older than the app. */
+  canPost?: boolean;
   comments: Comment[];
 }
 

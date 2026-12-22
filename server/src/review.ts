@@ -16,6 +16,7 @@ import { albumDayKey, addDaysToKey as addDays } from '../../shared/day.ts';
 import { saveAlbum } from './albums.ts';
 import type { ResolvedAlbum } from './music.ts';
 import { createGroup } from './actions.ts';
+import { HttpError } from './errors.ts';
 
 export interface ReviewAccount {
   email: string;
@@ -29,10 +30,22 @@ const THEO = 'demo-theo@recordmendations.invalid';
 
 export const isReviewEmail = (review: ReviewAccount | null, email: string) => !!review && email === review.email;
 
+// Its code never changes or expires, so guesses at it are limited (an ordinary code's are in verifyCode).
+// Kept in memory: a restart forgives them, which still leaves far too few to find a six-digit code.
+const MAX_WRONG_PER_HOUR = 10;
+const wrongGuesses = new WeakMap<DB, number[]>();
+
 /** The session for the review account when `code` is its code; null for anything else. */
 export async function reviewSignIn(ctx: Ctx, email: string, code: unknown, timeZone: unknown): Promise<{ session: string; user: UserRow } | null> {
   const review = ctx.review;
-  if (!review || email !== review.email || String(code ?? '').replace(/\D/g, '') !== review.code) return null;
+  if (!review || email !== review.email) return null;
+  const now = ctx.now().getTime();
+  const recent = (wrongGuesses.get(ctx.db) ?? []).filter((t) => t > now - 3600_000);
+  if (recent.length >= MAX_WRONG_PER_HOUR) throw new HttpError(429, 'Too many wrong codes. Wait an hour, then try again.');
+  if (String(code ?? '').replace(/\D/g, '') !== review.code) {
+    wrongGuesses.set(ctx.db, [...recent, now]);
+    return null;
+  }
   const signedIn = startSession(ctx.db, email, ctx.now(), timeZone);
   await ensureDemo(ctx, signedIn.user);
   return signedIn;

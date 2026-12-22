@@ -55,6 +55,14 @@ describe('the App Review account', () => {
     expect(t.mailer.sent.at(-1)?.to).toBe('someone@example.com');
   });
 
+  it('stops taking guesses at its code for an hour after ten wrong ones', async () => {
+    const t = setup({ review });
+    for (let i = 0; i < 10; i++) expect((await signIn(t, String(100000 + i))).status).toBe(400);
+    expect((await signIn(t)).status).toBe(429);
+    t.clock.advanceHours(1.1);
+    expect((await signIn(t)).status).toBe(200);
+  });
+
   it('is off unless it is set up', async () => {
     const t = setup();
     expect((await signIn(t)).status).toBe(400);

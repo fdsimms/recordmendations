@@ -7,6 +7,7 @@ import type { StatusView } from '../../shared/types.ts';
 import { albumDayKey } from '../../shared/day.ts';
 import { openUrlFor } from '../../shared/links.ts';
 import type { UserRow } from './auth.ts';
+import { recNotBlockedSql } from './blocks.ts';
 import type { DB } from './db.ts';
 import { pickDuties } from './nudges.ts';
 import { deliveryRow, deliveryView, groupsFor, meView } from './views.ts';
@@ -16,7 +17,7 @@ export function statusView(db: DB, user: UserRow, now: Date): StatusView {
   const picks = pickDuties(db, user.id, now);
   const me = meView(user);
   const groups = groupsFor(db, user.id).map((g) => {
-    const row = db.prepare('SELECT id FROM deliveries WHERE group_id = ? AND user_id = ? AND day_key = ? AND imported = 0').get(g.id, user.id, dayKey) as { id: string } | undefined;
+    const row = db.prepare(`SELECT id FROM deliveries WHERE group_id = ? AND user_id = ? AND day_key = ? AND imported = 0 AND ${recNotBlockedSql('rec_id', '?')}`).get(g.id, user.id, dayKey, user.id) as { id: string } | undefined;
     const d = row ? deliveryView(db, deliveryRow(db, row.id)!) : null;
     const pick = picks.find((p) => p.groupId === g.id);
     return {

@@ -15,7 +15,12 @@ import { hasBlocked } from './blocks.ts';
 import { clearListening } from './listening.ts';
 import { pinnedMoment } from './transcripts.ts';
 import { blockedWordMessage, hasBlockedWord } from './wordFilter.ts';
-import { canSeeRec, deliveryRow, displayName, groupShares, isAdmin, isMember, recRow, submittedDraft, draftOf, usesRatings } from './views.ts';
+import { canSeeRec, deliveryRow, displayName, groupShares, isAdmin, isMember, linedUp, recRow, submittedDraft, draftOf, usesRatings } from './views.ts';
+
+/** Someone who left or was removed keeps what they got, to read, but no longer writes to the club. */
+const requirePoster = (db: DB, groupId: string, userId: string) => {
+  if (!isMember(db, groupId, userId)) throw new HttpError(403, "You're not in this club anymore, so you can't add to it.");
+};
 
 /** Text as typed, trimmed and held to `max`. Only a lyric quoted as a favorite line skips `text`'s word check. */
 const limited = (v: unknown, max: number, what: string) => {
@@ -140,6 +145,8 @@ export function deleteAccount(db: DB, user: UserRow) {
     }
     const groups = (db.prepare('SELECT group_id FROM members WHERE user_id = ?').all(user.id) as { group_id: string }[]).map((m) => m.group_id);
     db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
+    // Sign-in codes are kept by email, not account, so they don't go with the user row.
+    db.prepare('DELETE FROM login_codes WHERE email = ?').run(user.email);
     for (const id of groups) if (db.prepare('SELECT 1 FROM groups WHERE id = ?').get(id)) keepAnAdmin(db, id);
   });
 }
@@ -299,19 +306,6 @@ export function sharesPhrase(shares: GroupShares): string {
   return words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
 }
 
-/** How many picks someone has lined up in a group that haven't gone out to anyone yet (QUEUE_MAX caps it). */
-export function linedUp(db: DB, userId: string, groupId: string): number {
-  return (
-    db
-      .prepare(
-        `SELECT COUNT(*) AS n FROM recs r WHERE r.group_id = ? AND r.sender_id = ? AND r.withdrawn_at IS NULL
-           AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.rec_id = r.id)
-           AND NOT EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = r.id)`,
-      )
-      .get(groupId, userId) as { n: number }
-  ).n;
-}
-
 export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId?: unknown; toUserId?: unknown; note?: unknown; meaning?: unknown; favoriteTracks?: unknown; favoriteLines?: unknown }, now: Date): string {
   const groupId = String(body.groupId ?? '');
   requireMember(db, groupId, user.id);
@@ -393,6 +387,7 @@ function ownRec(db: DB, user: UserRow, recId: string) {
 /** Changes the note, what it means or the favorite tracks (any time: they're the sender's words) or who it's for (only before it reached anyone). */
 export function editRec(db: DB, user: UserRow, recId: string, body: { note?: unknown; meaning?: unknown; favoriteTracks?: unknown; favoriteLines?: unknown; toUserId?: unknown }) {
   const rec = ownRec(db, user, recId);
+  requirePoster(db, rec.group_id, user.id);
   if ('note' in body) db.prepare('UPDATE recs SET note = ? WHERE id = ?').run(text(body.note, REC_NOTE_MAX, 'A note'), recId);
   if ('meaning' in body) db.prepare('UPDATE recs SET meaning = ? WHERE id = ?').run(text(body.meaning, REC_MEANING_MAX, 'What it means to you'), recId);
   if ('favoriteTracks' in body || 'favoriteLines' in body) {
@@ -470,6 +465,7 @@ export async function reviewDelivery(ctx: Ctx, user: UserRow, deliveryId: string
     edited = true;
   }
   const submit = body.submit === true;
+  if (submit) requirePoster(db, d.group_id, user.id);
   if (submit && d.reviewed_at === null && draft.rating === null && !draft.note) throw new HttpError(400, 'Add a rating or a note before you submit.');
   // Writing a review means they listened.
   if ((edited || submit) && !('listened' in body) && !d.listened_at) {
@@ -492,7 +488,7 @@ export async function reviewDelivery(ctx: Ctx, user: UserRow, deliveryId: string
     const after = deliveryRow(db, deliveryId)!;
     const rec = recRow(db, d.rec_id)!;
     const sender = db.prepare('SELECT * FROM users WHERE id = ?').get(rec.sender_id) as UserRow | undefined;
-    if (!sender?.push_activity || hasBlocked(db, sender.id, user.id)) return;
+    if (!sender?.push_activity || hasBlocked(db, sender.id, user.id) || !isMember(db, rec.group_id, sender.id)) return;
     const album = getAlbum(db, rec.album_id);
     const stars = after.rating && usesRatings(db, d.group_id) ? ` ${'★'.repeat(after.rating)}${'☆'.repeat(5 - after.rating)}` : '';
     await pushTo(db, ctx.pusher, sender.id, {
@@ -507,6 +503,7 @@ export async function addComment(ctx: Ctx, user: UserRow, recId: string, body: u
   const { db } = ctx;
   const rec = recRow(db, recId);
   if (!rec || !canSeeRec(db, rec, user.id)) throw notFound('That album');
+  requirePoster(db, rec.group_id, user.id);
   const b = text(body, COMMENT_MAX, 'A comment');
   // A pinned moment may stand on its own, with nothing typed beside it.
   if (!b && (moment === undefined || moment === null)) throw new HttpError(400, 'Type a comment first.');
@@ -520,7 +517,8 @@ export async function addComment(ctx: Ctx, user: UserRow, recId: string, body: u
   others.delete(user.id);
   for (const uid of others) {
     const u = db.prepare('SELECT push_activity FROM users WHERE id = ?').get(uid) as { push_activity: number } | undefined;
-    if (!u?.push_activity || hasBlocked(db, uid, user.id)) continue;
+    // Nor to someone who blocked its sender (they can't open it) or who left the club.
+    if (!u?.push_activity || hasBlocked(db, uid, user.id) || !canSeeRec(db, rec, uid) || !isMember(db, rec.group_id, uid)) continue;
     await pushTo(db, ctx.pusher, uid, { title: `${displayName(user)} on ${album.title}`, body: b || pinned?.text || '', data: { path: `/rec/${recId}` } });
   }
   return id;

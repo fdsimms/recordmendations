@@ -11,6 +11,7 @@ import { shortDate } from '../../shared/day';
 import { parseMusicLink, type ParsedLink } from '../../shared/links';
 import { QUEUE_MAX, type Album, type AlbumCandidate, type EpisodeCandidate, type Group, type QueuedRec, type ShareKind, type ShowCandidate } from '../../shared/types';
 import { get, messageOf, post, put } from '../lib/api';
+import { notify } from '../lib/confirm';
 import { useMe } from '../lib/session';
 import { useClipboardHasText } from '../lib/useClipboardHasText';
 import { invalidate, useApi } from '../lib/useApi';
@@ -336,6 +337,8 @@ function Queue({ place }: { place: 'top' | 'bottom' }) {
     [order[i], order[j]] = [order[j], order[i]];
     try {
       await put(`/groups/${groupId}/queue`, { order });
+    } catch (e) {
+      notify("Couldn't change the order", messageOf(e));
     } finally {
       invalidate();
     }

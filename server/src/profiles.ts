@@ -4,6 +4,7 @@
  * The ratings follow the album page's rules (reviewsHiddenFrom, usesRatings, blocks).
  */
 import type { GroupProfile, PersonProfile, ProfilePick } from '../../shared/types.ts';
+import { albumDayKey } from '../../shared/day.ts';
 import { albumFromRow, type AlbumRow } from './albums.ts';
 import { blockedBy, hasBlocked } from './blocks.ts';
 import type { DB } from './db.ts';
@@ -66,11 +67,13 @@ export function personProfile(db: DB, viewer: string, personId: string): PersonP
   if (!u || hasBlocked(db, viewer, personId)) throw notFound('That person');
   const shared = db
     .prepare(
-      `SELECT g.id, g.name, mine.joined_at FROM groups g
+      `SELECT g.id, g.name, theirs.joined_at FROM groups g
        JOIN members mine ON mine.group_id = g.id AND mine.user_id = $viewer
        JOIN members theirs ON theirs.group_id = g.id AND theirs.user_id = $person ORDER BY theirs.joined_at`,
     )
     .all({ $viewer: viewer, $person: personId }) as { id: string; name: string; joined_at: string }[];
+  // The calendar date they joined, on the reader's clock.
+  const zone = (db.prepare('SELECT time_zone FROM users WHERE id = ?').get(viewer) as { time_zone: string }).time_zone;
   const isMe = viewer === personId;
   if (!isMe && shared.length === 0) throw notFound('That person');
   const blocked = blockedBy(db, viewer);
@@ -101,7 +104,7 @@ export function personProfile(db: DB, viewer: string, personId: string): PersonP
   return {
     person: { id: u.id, name: displayName(u), avatar: avatarOf(u) },
     isMe,
-    since: shared[0]?.joined_at.slice(0, 10) ?? null,
+    since: shared[0] ? albumDayKey(new Date(shared[0].joined_at), zone, 0) : null,
     groups: shared.map((g) => ({ id: g.id, name: g.name })),
     sent: recs.length,
     average: mean(ratings.flatMap((x) => x.ratings)),

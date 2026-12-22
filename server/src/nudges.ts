@@ -11,11 +11,10 @@ import type { GroupShares, ShareKind } from '../../shared/types.ts';
 import type { UserRow } from './auth.ts';
 import type { Ctx } from './context.ts';
 import { type DB, iso } from './db.ts';
-import { linedUp } from './actions.ts';
 import { memberOrder } from './drops.ts';
 import { layout } from './mail.ts';
 import { pushTo } from './push.ts';
-import { displayName, parseShares } from './views.ts';
+import { displayName, linedUp, parseShares } from './views.ts';
 
 export const NUDGE_HOUR = 19;
 

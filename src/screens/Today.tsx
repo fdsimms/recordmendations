@@ -115,7 +115,7 @@ function GroupToday({ g, meId, many, solo, dropHour, todayKey, onChange }: { g: 
   // Their own picks aren't counted in `waiting`, so on a day off just say when the next one comes.
   if (g.group.paused) empty = 'Picks start again when an admin resumes it. Anything lined up is waiting.';
   else if (!g.dropToday) empty = `No album today. ${next}`;
-  else if (club) empty = waitingTotal > 0 ? `${from} ${g.waiting.length === 1 ? 'has' : 'have'} picks lined up. ${next}` : 'Nobody has a pick lined up. Anyone can add one, and it goes out to the club right away.';
+  else if (club) empty = waitingTotal > 0 ? `${from} ${g.waiting.length === 1 ? 'has' : 'have'} picks lined up. ${next}` : `Nobody has a pick lined up. Anyone can add one${g.openToday ? ', and it goes out to the club right away.' : `. ${next}`}`;
   else empty = waitingTotal > 0 ? `${from} ${waitingTotal === 1 ? 'has one' : `${g.waiting.length === 1 ? 'has' : 'have'} ${waitingTotal}`} lined up for you. ${next}` : `When ${names(people)} ${people.length === 1 ? 'lines' : 'line'} one up for you, it arrives here.`;
   return (
     <Section title={heading} leading={many ? <ClubTile name={g.group.name} color={g.group.color} size={24} /> : undefined}>
@@ -293,8 +293,12 @@ function ActivityList({ items }: { items: Activity[] }) {
       action={
         <Pressable
           onPress={async () => {
-            await post('/activity/seen');
-            invalidate();
+            try {
+              await post('/activity/seen');
+              invalidate();
+            } catch (e) {
+              notify("Couldn't clear that", messageOf(e));
+            }
           }}
           hitSlop={8}
         >
