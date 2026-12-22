@@ -147,6 +147,51 @@ Once:
    app.json; notifications need it), then `npm run build:ios` on the Mac builds it locally, and
    `npx eas-cli submit -p ios` sends it to TestFlight for both phones.
 
+## Backups
+
+Everything is in one SQLite file on one Fly volume. Fly takes a snapshot of the volume every day and
+keeps each for 5 days by default. See them with:
+
+```bash
+fly volumes list                                  # the volume's id
+fly volumes snapshots list <volume id>
+fly volumes update <volume id> --snapshot-retention 14   # optional: keep new ones 14 days (60 at most)
+```
+
+A host failure can still lose what changed since the last snapshot, and snapshots live with Fly, so
+save a copy of your own now and then, and before anything risky:
+
+```bash
+fly ssh console -C 'node server/scripts/backup.ts'
+fly ssh sftp get /data/backup.db recordmendations-$(date +%F).db
+fly ssh console -C 'rm /data/backup.db'
+```
+
+Don't download `recordmendations.db` itself: its latest changes can be in the `-wal` file beside it.
+The copy holds everyone's email address, notes and comments, so keep it somewhere private and delete
+old ones.
+
+**Restoring a snapshot.** This starts a second machine on a new volume made from the snapshot, then
+removes the old machine. Anything newer than the snapshot is lost, including what people do between
+the two steps, so do them back to back. (Don't scale to 0 first: Fly can't scale back up from there.)
+
+```bash
+fly machine list                                 # the old machine's id
+fly scale count 2 --with-new-volumes --from-snapshot <snapshot id>
+fly machine destroy <old machine id> --force
+```
+
+Open the app and check it. The old volume is left alone in case you need it. Once you're sure,
+`fly volumes destroy <old volume id>` deletes it for good; until then Fly charges for both.
+
+**Restoring your own copy.** This replaces the database, so save a copy of the current one first.
+
+```bash
+fly ssh sftp put recordmendations-2026-12-22.db /data/restore.db
+fly ssh console -C 'sh -c "mv /data/restore.db /data/recordmendations.db && rm -f /data/recordmendations.db-wal /data/recordmendations.db-shm"'
+fly machine restart
+```
+
 ## Acting on a report
 
 The terms promise every report is looked at within 24 hours, and that what breaks them comes down,

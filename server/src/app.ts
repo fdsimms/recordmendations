@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import type { Ctx } from './context.ts';
+import { tx } from './db.ts';
 import { HttpError } from './errors.ts';
 import { CODE_MINUTES, endSession, issueCode, makeStatusKey, mayRequestCode, normalizeEmail, revokeStatusKey, userForSession, userForStatusKey, verifyCode, verifyToken, type UserRow } from './auth.ts';
 import * as act from './actions.ts';
@@ -50,9 +51,10 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     }),
   );
 
+  const UNREADABLE = "The request couldn't be read. Try again.";
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message }, err.status as 400);
-    if (err instanceof SyntaxError) return c.json({ error: "The request couldn't be read. Try again." }, 400);
+    if (err instanceof SyntaxError) return c.json({ error: UNREADABLE }, 400);
     console.error(err);
     return c.json({ error: 'Something went wrong on our side. Try again in a minute.' }, 500);
   });
@@ -60,7 +62,9 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   const body = async (c: Context) => {
     const text = await c.req.text();
     if (text.length > 2_000_000) throw new HttpError(413, 'That is too big to send.');
-    return (text ? JSON.parse(text) : {}) as Record<string, unknown>;
+    const parsed: unknown = text ? JSON.parse(text) : {};
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new HttpError(400, UNREADABLE);
+    return parsed as Record<string, unknown>;
   };
 
   app.get('/health', (c) => c.json({ ok: true }));
@@ -170,13 +174,18 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   app.patch('/groups/:id', async (c) => {
     const b = await body(c);
     // A body with a color changes the color; one without changes the name, as it always did.
-    if ('color' in b) act.setGroupColor(db, c.get('user'), c.req.param('id'), b.color);
-    if ('name' in b || !('color' in b)) act.renameGroup(db, c.get('user'), c.req.param('id'), b.name);
+    // Both or neither, so a refused name doesn't leave the new color behind.
+    tx(db, () => {
+      if ('color' in b) act.setGroupColor(db, c.get('user'), c.req.param('id'), b.color);
+      if ('name' in b || !('color' in b)) act.renameGroup(db, c.get('user'), c.req.param('id'), b.name);
+    });
     return c.json({ ok: true });
   });
   app.patch('/groups/:id/settings', async (c) => {
     const user = c.get('user');
-    act.updateGroupSettings(db, user, c.req.param('id'), await body(c));
+    const changes = await body(c);
+    // All of them or none: one refused leaves the others as they were.
+    tx(db, () => act.updateGroupSettings(db, user, c.req.param('id'), changes));
     return c.json(views.groupsFor(db, user.id).find((g) => g.id === c.req.param('id')));
   });
   app.post('/groups/:id/invite', (c) => {
