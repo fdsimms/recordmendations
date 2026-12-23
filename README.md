@@ -59,7 +59,9 @@ other, and every morning the next one arrives. It also works for a small club of
   the club works, rename it, make new invite links and remove people; everyone can share the link and
   leave. A club always has one: when the last admin leaves, whoever joined next takes over.
 - **Invite-only.** On the live server, a new email can only sign up after opening a club's invite
-  link (or being on the `SIGNUP_EMAILS` list). Anyone with an account signs in as usual.
+  link (or being on the `SIGNUP_EMAILS` list). Anyone with an account signs in as usual. The link says what
+  the app is and names the club before sign-in (`GET /invites/:code/club`, the name and nothing else);
+  who's in it shows after.
 - **Report and block.** A "…" button on a comment, a note, an album someone sent, or a person in a club opens a
   sheet to report it, block them, or both. A report is saved and emailed to `REPORTS_EMAIL` with what
   was written. Blocking hides that person's comments, notes and albums from the person who blocked them

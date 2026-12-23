@@ -16,11 +16,10 @@ export const pickLabel = (h: HistoryItem) => (h.direction === 'received' ? `${h.
 export function PickBadge({ h }: { h: HistoryItem }) {
   const c = useColors();
   // The dot is the picker's circle color, the same one their rating circle has below.
-  const picker = h.direction === 'received' ? h.from.name : (h.ratings[0]?.who.name ?? null);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, right: 6, flexDirection: 'row' }}>
       <View style={{ maxWidth: '100%', paddingHorizontal: 6, height: 20, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, backgroundColor: c.surfaceOverArt }}>
-        {h.direction === 'received' ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: personColor(picker ?? '', c) }} /> : null}
+        {h.direction === 'received' ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: personColor(h.from.name, h.from.avatar, c) }} /> : null}
         <T v="small" numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semi, fontSize: 11, lineHeight: 14 }}>
           {pickLabel(h)}
         </T>

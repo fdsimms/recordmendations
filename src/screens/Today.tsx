@@ -6,18 +6,20 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { dayLabel, hourLabel, upcomingDayLabel } from '../../shared/day';
+import { recPath } from '../../shared/recPath';
 import { kindNoun, type Activity, type Delivery, type Person, type TodayGroup, type TodayView } from '../../shared/types';
 import { messageOf, patch, post } from '../lib/api';
 import { notify } from '../lib/confirm';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
-import { AlbumFacts, AlbumTitle, OpenButtons, SenderNote } from '../ui/Album';
+import { AlbumFacts, AlbumTitle, OpenButtons } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
 import { ArtGlow } from '../ui/ArtGlow';
 import { Icon } from '../ui/Icon';
-import { Avatar, Button, Card, Columns, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { Button, Card, Columns, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { ClubTile } from '../ui/ClubTile';
 import { accountCorner } from '../ui/AccountMenu';
+import { PickedBy } from '../ui/PickedBy';
 import { Stars } from '../ui/Stars';
 import { HeroCover, useHeroSize } from '../ui/TodayHero';
 import { font, radius, space, useColors } from '../ui/theme';
@@ -53,9 +55,8 @@ export function TodayScreen() {
         {nameInNav ? null : <Wordmark size={26} />}
         {data ? (
           <Row wrap style={{ justifyContent: 'space-between' }}>
-            <T v="small" soft>
-              {longDate(data.dayKey)}
-            </T>
+            {/* Ink, since it sits on the glow. */}
+            <T v="small">{longDate(data.dayKey)}</T>
             {data.streak > 1 ? <StreakPill count={data.streak} /> : null}
           </Row>
         ) : null}
@@ -118,7 +119,7 @@ function GroupToday({ g, meId, many, solo, dropHour, todayKey, onChange }: { g: 
   else if (club) empty = waitingTotal > 0 ? `${from} ${g.waiting.length === 1 ? 'has' : 'have'} picks lined up. ${next}` : `Nobody has a pick lined up. Anyone can add one${g.openToday ? ', and it goes out to the club right away.' : `. ${next}`}`;
   else empty = waitingTotal > 0 ? `${from} ${waitingTotal === 1 ? 'has one' : `${g.waiting.length === 1 ? 'has' : 'have'} ${waitingTotal}`} lined up for you. ${next}` : `When ${names(people)} ${people.length === 1 ? 'lines' : 'line'} one up for you, it arrives here.`;
   return (
-    <Section title={heading} leading={many ? <ClubTile name={g.group.name} color={g.group.color} size={24} /> : undefined}>
+    <Section onArt title={heading} leading={many ? <ClubTile name={g.group.name} color={g.group.color} size={24} /> : undefined}>
       {g.myPick ? <MyPickCard pick={g.myPick} groupName={g.group.name} solo={solo} /> : null}
       {g.today ? (
         <TodayCard d={g.today} onChange={onChange} solo={solo} />
@@ -241,17 +242,11 @@ function TodayCard({ d, onChange, solo }: { d: Delivery; onChange: (d: Delivery)
         </View>
         <View style={{ gap: space.md }}>
           <AlbumTitle album={d.album} big />
-          <AlbumFacts album={d.album} />
+          <AlbumFacts album={d.album} short />
         </View>
-        <Row gap={space.sm}>
-          <Avatar name={d.from.name} look={d.from.avatar} size={24} />
-          <T v="small" soft>
-            {d.club ? `${d.from.name}'s pick for ${d.groupName}` : `Picked by ${d.from.name}${d.toEveryone ? ' for everyone' : ''}`}
-          </T>
-        </Row>
-        <SenderNote note={d.note} from={d.from.name} meaning={d.meaning} />
+        <PickedBy d={d} />
       </Pressable>
-      <OpenButtons album={d.album} me={me} />
+      <OpenButtons album={d.album} me={me} mineOnly />
       <View style={{ height: 1, backgroundColor: c.border }} />
       <Row style={{ justifyContent: 'space-between' }}>
         {d.ratings ? <Stars value={d.mine.rating} onChange={(n) => void rate(n)} size={28} /> : <View />}
@@ -279,7 +274,7 @@ function TodayCard({ d, onChange, solo }: { d: Delivery; onChange: (d: Delivery)
         }
         kind="secondary"
         icon={d.unreadComments ? 'chat' : 'edit'}
-        onPress={() => router.push(`/rec/${d.recId}`)}
+        onPress={() => router.push(recPath(d.recId, d.unreadComments ? 'talk' : 'take'))}
       />
     </Card>
   );
@@ -289,6 +284,7 @@ function ActivityList({ items }: { items: Activity[] }) {
   const c = useColors();
   return (
     <Section
+      onArt
       title="New"
       action={
         <Pressable
@@ -302,7 +298,8 @@ function ActivityList({ items }: { items: Activity[] }) {
           }}
           hitSlop={8}
         >
-          <T v="small" color={c.accent} style={{ fontFamily: font.semi }}>
+          {/* Ink rather than the accent: a pale cover's glow leaves the accent too faint to read. */}
+          <T v="small" style={{ fontFamily: font.semi }}>
             Clear
           </T>
         </Pressable>
@@ -310,7 +307,7 @@ function ActivityList({ items }: { items: Activity[] }) {
     >
       <Card style={{ gap: space.lg }}>
         {items.map((a, i) => (
-          <Pressable key={`${a.recId}-${a.at}-${i}`} onPress={() => router.push(`/rec/${a.recId}`)} style={({ pressed }) => ({ flexDirection: 'row', gap: space.md, opacity: pressed ? 0.7 : 1 })}>
+          <Pressable key={`${a.recId}-${a.at}-${i}`} onPress={() => router.push(recPath(a.recId, a.kind === 'review' ? 'said' : 'talk'))} style={({ pressed }) => ({ flexDirection: 'row', gap: space.md, opacity: pressed ? 0.7 : 1 })}>
             <AlbumArt uri={a.album.artworkUrl} size={48} radius={6} />
             <View style={{ flex: 1, gap: 4 }}>
               <T v="small">
@@ -319,7 +316,7 @@ function ActivityList({ items }: { items: Activity[] }) {
                 </T>{' '}
                 {a.kind === 'review' ? 'reviewed' : 'commented on'} {a.album.title}
               </T>
-              {a.rating ? <Stars value={a.rating} size={13} /> : null}
+              {a.rating ? <Stars value={a.rating} size={13} color={c.starOther} /> : null}
               {a.text ? (
                 <T v="small" soft numberOfLines={2}>
                   {a.text}
@@ -335,7 +332,7 @@ function ActivityList({ items }: { items: Activity[] }) {
 
 function Backlog({ items, todayKey }: { items: Delivery[]; todayKey: string }) {
   return (
-    <Section title="Still to listen">
+    <Section onArt title="Still to listen">
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.md }}>
         {items.map((d) => (
           <Pressable key={d.id} onPress={() => router.push(`/rec/${d.recId}`)} style={({ pressed }) => ({ width: 112, gap: 6, opacity: pressed ? 0.7 : 1 })}>

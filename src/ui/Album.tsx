@@ -5,8 +5,9 @@ import type { Album, Me } from '../../shared/types';
 import { shortDate } from '../../shared/day';
 import { episodeLinkFor, linkFor, PODCAST_SERVICE_NAMES, PODCAST_SERVICES, SERVICE_NAMES, SERVICES, webItemAction } from '../../shared/links';
 import { openLink } from '../lib/open';
+import { Highlight } from './Highlight';
 import { Icon } from './Icon';
-import { Button, Highlight, Row, T } from './kit';
+import { Button, Row, T } from './kit';
 import { radius, space, useColors } from './theme';
 
 /** "1 hr 12 min" or "48 min". */
@@ -20,21 +21,21 @@ export function lengthLabel(ms: number | null): string | null {
 export const duration = (ms: number | null) => (ms ? `${Math.floor(ms / 60000)}:${String(Math.round((ms % 60000) / 1000)).padStart(2, '0')}` : '');
 
 /** The small facts about an album, one string each (`AlbumFacts` shows them as chips). */
-function albumFactLines(a: Pick<Album, 'kind' | 'year' | 'genre' | 'trackCount' | 'tracks' | 'released' | 'durationMs'>): string[] {
+function albumFactLines(a: Pick<Album, 'kind' | 'year' | 'genre' | 'trackCount' | 'tracks' | 'released' | 'durationMs'>, short?: boolean): string[] {
   if (a.kind === 'episode') return ['Podcast episode', a.released ? shortDate(a.released) : null, lengthLabel(a.durationMs)].filter((x): x is string => !!x);
   if (a.kind === 'video') return ['Video'];
   if (a.kind === 'mix') return ['Mix'];
   const minutes = a.tracks.reduce((n, t) => n + (t.ms ?? 0), 0);
-  return [a.year ? String(a.year) : null, a.genre, a.trackCount ? `${a.trackCount} songs` : null, lengthLabel(minutes)].filter((x): x is string => !!x);
+  return [a.year ? String(a.year) : null, a.genre, a.trackCount && !short ? `${a.trackCount} songs` : null, lengthLabel(minutes)].filter((x): x is string => !!x);
 }
 
 /**
  * The small facts as a row of chips under the title. Each fact is its own chip, so a narrow phone
- * wraps between facts and never inside one.
+ * wraps between facts and never inside one. `short` leaves out the song count, so they fit on one line.
  */
-export function AlbumFacts({ album }: { album: Parameters<typeof albumFactLines>[0] }) {
+export function AlbumFacts({ album, short }: { album: Parameters<typeof albumFactLines>[0]; short?: boolean }) {
   const c = useColors();
-  const facts = albumFactLines(album);
+  const facts = albumFactLines(album, short);
   if (facts.length === 0) return null;
   return (
     <Row gap={space.sm} wrap>
@@ -68,8 +69,10 @@ export function AlbumTitle({ album, big }: { album: Pick<Album, 'title' | 'artis
 /**
  * "Open in Spotify" for the person's own service (their podcast app, for an episode), and the others
  * as small buttons under it. An episode with an audio file can also play right in the browser, on any device.
+ * `mineOnly` keeps to the person's own service (Today, where the rest are a tap away on the album's page),
+ * plus the original link when their service can only be searched for it.
  */
-export function OpenButtons({ album, me, hasPlayer }: { album: Album; me: Pick<Me, 'service' | 'podcastService'>; hasPlayer?: boolean }) {
+export function OpenButtons({ album, me, hasPlayer, mineOnly }: { album: Album; me: Pick<Me, 'service' | 'podcastService'>; hasPlayer?: boolean; mineOnly?: boolean }) {
   // A video or mix plays on the page it lives on, the same for everyone, on any device.
   if ((album.kind === 'video' || album.kind === 'mix') && album.links.other) {
     const url = album.links.other;
@@ -78,12 +81,12 @@ export function OpenButtons({ album, me, hasPlayer }: { album: Album; me: Pick<M
   const episode = album.kind === 'episode';
   const mine = episode ? episodeLinkFor(me.podcastService, album) : linkFor(me.service, album);
   const name = episode ? PODCAST_SERVICE_NAMES[me.podcastService] : SERVICE_NAMES[me.service];
-  const others = episode
+  const others = mineOnly ? [] : episode
     ? PODCAST_SERVICES.filter((s) => s !== me.podcastService).map((s) => ({ label: PODCAST_SERVICE_NAMES[s], url: episodeLinkFor(s, album).url }))
     : SERVICES.filter((s) => s !== me.service).map((s) => ({ label: SERVICE_NAMES[s], url: linkFor(s, album).url }));
   const extra = [
-    ...(episode && album.links.audio ? [{ label: 'Play in your browser', url: album.links.audio, icon: 'play' as const }] : []),
-    ...(album.links.other ? [{ label: 'Original link', url: album.links.other, icon: 'external' as const }] : []),
+    ...(episode && album.links.audio && !mineOnly ? [{ label: 'Play in your browser', url: album.links.audio, icon: 'play' as const }] : []),
+    ...(album.links.other && !(mineOnly && mine.exact) ? [{ label: 'Original link', url: album.links.other, icon: 'external' as const }] : []),
   ];
   const mineLabel = `${mine.exact ? 'Open' : mine.showOnly ? 'Open the show' : 'Find it'} in ${name}`;
   // With a player on the page the links are a fallback, so they're one row of small buttons instead of a hero button and a heading.
@@ -138,51 +141,54 @@ export function OpenButtons({ album, me, hasPlayer }: { album: Album; me: Pick<M
 }
 
 /**
- * What the sender said about it, as a quote with their name, then what it means to them. Their
- * favorite tracks are hearts in the tracklist, not text here.
+ * What the sender said about it, on the album's own page: the pick's liner note, in a card labeled
+ * with whose it is, then what it means to them. Their favorite tracks are hearts in the tracklist,
+ * not text here. (Today has the short version, `PickedBy`.)
  */
-export function SenderNote({ note, from, own, meaning = '', featured }: { note: string; from: string; own?: boolean; meaning?: string; featured?: boolean }) {
+export function SenderNote({ note, from, meaning }: { note: string; from: string; meaning: string }) {
   const c = useColors();
   if (!note && !meaning) return null;
-  // On the album's own page the note is the pick's liner note: a card, labeled with whose it is.
-  if (featured) {
-    return (
-      <View style={{ gap: space.md, padding: space.xl, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceOverArt }}>
-        {note ? (
-          <>
-            <T v="label" color={c.accent}>
-              {own ? 'Your note' : `${from}'s note`}
-            </T>
-            <T v="heading" style={{ fontStyle: 'italic' }}>
-              “{note}”
-            </T>
-          </>
-        ) : null}
-        {meaning ? (
-          <View style={{ gap: 2 }}>
-            <T v="label">What it means to {own ? 'you' : from}</T>
-            <T selectable>{meaning}</T>
-          </View>
-        ) : null}
-      </View>
-    );
-  }
+  return (
+    <View style={{ gap: space.md, padding: space.xl, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceOverArt }}>
+      {note ? (
+        <>
+          <T v="label" color={c.accent}>
+            {from}'s note
+          </T>
+          <T v="heading" style={{ fontStyle: 'italic' }}>
+            “{note}”
+          </T>
+        </>
+      ) : null}
+      {meaning ? <Meaning to={from} meaning={meaning} /> : null}
+    </View>
+  );
+}
+
+/** Your own note on an album you sent, as others will read it. */
+export function OwnNote({ note, meaning }: { note: string; meaning: string }) {
+  const c = useColors();
+  if (!note && !meaning) return null;
   return (
     <View style={{ gap: space.md }}>
       {note ? (
         <View style={{ borderLeftWidth: 3, borderLeftColor: c.pink, paddingLeft: space.md, gap: 2 }}>
           <T style={{ fontStyle: 'italic' }}>“{note}”</T>
           <T v="small" soft>
-            {own ? 'Your note' : from}
+            Your note
           </T>
         </View>
       ) : null}
-      {meaning ? (
-        <View style={{ gap: 2 }}>
-          <T v="label">What it means to {own ? 'you' : from}</T>
-          <T selectable>{meaning}</T>
-        </View>
-      ) : null}
+      {meaning ? <Meaning to="you" meaning={meaning} /> : null}
+    </View>
+  );
+}
+
+function Meaning({ to, meaning }: { to: string; meaning: string }) {
+  return (
+    <View style={{ gap: 2 }}>
+      <T v="label">What it means to {to}</T>
+      <T selectable>{meaning}</T>
     </View>
   );
 }

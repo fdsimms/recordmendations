@@ -7,6 +7,7 @@ import { useSession } from '../lib/session';
 import { invalidate } from '../lib/useApi';
 import { Avatar, Button, Card, ErrorNote, Field, Loading, Row, Screen, T } from '../ui/kit';
 import { space } from '../ui/theme';
+import { InvitedPage } from './InvitedPage';
 
 interface Preview {
   groupId: string;
@@ -82,13 +83,7 @@ export function JoinScreen() {
   }, [code, ready, status]);
 
   if (!ready) {
-    return (
-      <Screen>
-        <T v="title">You're invited</T>
-        <T soft>Sign in first, and the invite will be waiting for you.</T>
-        <Button label={status === 'signedIn' ? 'Continue' : 'Sign in'} onPress={() => router.replace(status === 'signedIn' ? '/welcome' : '/sign-in')} />
-      </Screen>
-    );
+    return <InvitedPage code={code} signedIn={status === 'signedIn'} />;
   }
 
   const join = async () => {

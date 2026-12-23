@@ -5,6 +5,7 @@ import { AVATAR_COLORS, AVATAR_EMOJI } from '../../shared/avatar.ts';
 import { CLUB_COLORS } from '../../shared/clubColor.ts';
 import { CADENCES, isValidTimeZone, shortDate, type Cadence } from '../../shared/day.ts';
 import { PODCAST_SERVICES, SERVICES, type PodcastService } from '../../shared/links.ts';
+import { recPath } from '../../shared/recPath.ts';
 import type { UserRow } from './auth.ts';
 import type { Ctx } from './context.ts';
 import { type DB, iso, newId, tx } from './db.ts';
@@ -248,9 +249,17 @@ export function resetInvite(db: DB, user: UserRow, groupId: string) {
   db.prepare('UPDATE groups SET invite_code = ? WHERE id = ?').run(newInviteCode(db), groupId);
 }
 
-export function invitePreview(db: DB, code: unknown) {
+function invitedGroup(db: DB, code: unknown) {
   const g = db.prepare('SELECT id, name FROM groups WHERE invite_code = ?').get(normalizeInviteCode(code)) as { id: string; name: string } | undefined;
   if (!g) throw new HttpError(404, "That invite isn't valid anymore. Ask for a new link.");
+  return g;
+}
+
+/** What an invite link shows before signing in: the club's name and nothing else, since anyone holding the link can read it. */
+export const inviteClub = (db: DB, code: unknown) => ({ name: invitedGroup(db, code).name });
+
+export function invitePreview(db: DB, code: unknown) {
+  const g = invitedGroup(db, code);
   const people = (db.prepare('SELECT u.name, u.email FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? ORDER BY m.joined_at, m.rowid').all(g.id) as {
     name: string | null;
     email: string;
@@ -494,7 +503,7 @@ export async function reviewDelivery(ctx: Ctx, user: UserRow, deliveryId: string
     await pushTo(db, ctx.pusher, sender.id, {
       title: `${displayName(user)} reviewed ${album.title}${stars}`,
       body: after.review || `${displayName(user)} rated the album you sent.`,
-      data: { path: `/rec/${rec.id}` },
+      data: { path: recPath(rec.id, 'said') },
     });
   }
 }
@@ -519,7 +528,7 @@ export async function addComment(ctx: Ctx, user: UserRow, recId: string, body: u
     const u = db.prepare('SELECT push_activity FROM users WHERE id = ?').get(uid) as { push_activity: number } | undefined;
     // Nor to someone who blocked its sender (they can't open it) or who left the club.
     if (!u?.push_activity || hasBlocked(db, uid, user.id) || !canSeeRec(db, rec, uid) || !isMember(db, rec.group_id, uid)) continue;
-    await pushTo(db, ctx.pusher, uid, { title: `${displayName(user)} on ${album.title}`, body: b || pinned?.text || '', data: { path: `/rec/${recId}` } });
+    await pushTo(db, ctx.pusher, uid, { title: `${displayName(user)} on ${album.title}`, body: b || pinned?.text || '', data: { path: recPath(recId, 'talk') } });
   }
   return id;
 }

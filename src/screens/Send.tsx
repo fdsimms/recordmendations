@@ -162,7 +162,7 @@ export function SendScreen() {
         {group && eligible.length > 1 ? <GroupPicker groups={eligible} value={group.id} lined={lined} onChange={setPicked} /> : null}
         {full ? <T soft>{queueFullNote(group, me.id)}</T> : null}
       </View>
-      {!q.trim() && !show ? <FindInApp kind={mode === 'albums' ? 'album' : mode === 'podcasts' ? 'episode' : 'video'} me={me} /> : null}
+      {!q.trim() && !show && !full ? <FindInApp kind={mode === 'albums' ? 'album' : mode === 'podcasts' ? 'episode' : 'video'} me={me} /> : null}
       {error ? <ErrorNote message={error} /> : null}
       {link && !full ? (
         <Card>

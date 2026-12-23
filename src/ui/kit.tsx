@@ -15,6 +15,7 @@ import {
   View,
   type StyleProp,
   type TextInputProps,
+  type TextProps,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
@@ -24,10 +25,11 @@ import { font, personColor, radius, READABLE, size, space, useColors, useIsWide,
 import { Icon, type IconName } from './Icon';
 import type { AvatarLook } from '../../shared/avatar';
 import { useMiniPlayerInset } from '../lib/player';
+import type { Landing } from './Landing';
 
 // ==== Type ====
 
-type Variant = 'display' | 'title' | 'heading' | 'body' | 'small' | 'label';
+export type Variant = 'display' | 'title' | 'heading' | 'body' | 'small' | 'label';
 
 export function T({
   v = 'body',
@@ -38,6 +40,7 @@ export function T({
   numberOfLines,
   center,
   selectable,
+  onTextLayout,
 }: {
   v?: Variant;
   soft?: boolean;
@@ -47,6 +50,7 @@ export function T({
   numberOfLines?: number;
   center?: boolean;
   selectable?: boolean;
+  onTextLayout?: TextProps['onTextLayout'];
 }) {
   const c = useColors();
   const base: TextStyle =
@@ -65,27 +69,11 @@ export function T({
     <Text
       selectable={selectable}
       numberOfLines={numberOfLines}
+      onTextLayout={onTextLayout}
       style={[base, { color: color ?? (soft || v === 'label' ? c.inkSoft : c.ink) }, center && { textAlign: 'center' }, style]}
     >
       {children}
     </Text>
-  );
-}
-
-/** The old app's highlighter: mint behind album titles, pink behind artists. */
-export function Highlight({ kind, children, v = 'heading', numberOfLines }: { kind: 'title' | 'artist'; children: React.ReactNode; v?: Variant; numberOfLines?: number }) {
-  const c = useColors();
-  return (
-    <View style={{ flexDirection: 'row' }}>
-      <T
-        v={v}
-        color={c.highlightInk}
-        numberOfLines={numberOfLines}
-        style={{ backgroundColor: kind === 'title' ? c.mint : c.pink, paddingHorizontal: 6, flexShrink: 1 }}
-      >
-        {children}
-      </T>
-    </View>
   );
 }
 
@@ -113,10 +101,13 @@ export function Screen({
   backdrop,
   onScroll,
   corner,
+  landing,
 }: {
   children: React.ReactNode;
   /** Called with the scroll offset as the page scrolls (a header that appears once a big title has left). */
   onScroll?: (y: number) => void;
+  /** Opens the page part of the way down, where a link said (`useLanding`). */
+  landing?: Landing;
   /** Drawn behind the page and staying put while it scrolls (`ArtGlow`). */
   backdrop?: React.ReactNode;
   /** Sits in the page's top right corner and scrolls with it: a tab's `AccountButton`. (On the web that's in `WebTabs` instead, so pass nothing there.) */
@@ -143,6 +134,9 @@ export function Screen({
   }
   const page = (
     <ScrollView
+      ref={landing?.scroll}
+      onContentSizeChange={landing?.settle}
+      onScrollBeginDrag={landing?.release}
       style={{ flex: 1, backgroundColor: backdrop ? 'transparent' : c.bg }}
       // A screen with no header pads its own top by the safe area (`topInset`), so iOS adding the
       // same inset again is what left a gap the height of the status bar above the title.
@@ -221,17 +215,24 @@ export function Row({ children, gap = space.md, style, wrap }: { children: React
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap }, wrap && { flexWrap: 'wrap' }, style]}>{children}</View>;
 }
 
-export function Section({ title, action, leading, children }: { title: string; action?: React.ReactNode; leading?: React.ReactNode; children: React.ReactNode }) {
+/** `onArt`: the title sits on `ArtGlow`, where the usual soft label is too faint against a bright cover. */
+export function Section({ title, action, leading, onArt, children }: { title: string; action?: React.ReactNode; leading?: React.ReactNode; onArt?: boolean; children: React.ReactNode }) {
+  const c = useColors();
+  const label = (
+    <T v="label" color={onArt ? c.ink : undefined}>
+      {title}
+    </T>
+  );
   return (
     <View style={{ gap: space.lg }}>
       <Row style={{ justifyContent: 'space-between' }}>
         {leading ? (
           <Row gap={space.sm} style={{ flexShrink: 1 }}>
             {leading}
-            <T v="label">{title}</T>
+            {label}
           </Row>
         ) : (
-          <T v="label">{title}</T>
+          label
         )}
         {action}
       </Row>
@@ -435,7 +436,7 @@ export function Toggle({ label, hint, value, onChange }: { label: string; hint?:
 export function Avatar({ name, look, size: s = 32 }: { name: string; look?: AvatarLook; size?: number }) {
   const c = useColors();
   return (
-    <View style={{ width: s, height: s, borderRadius: s / 2, backgroundColor: look?.color ?? personColor(name, c), alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: s, height: s, borderRadius: s / 2, backgroundColor: personColor(name, look, c), alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ fontFamily: look?.emoji ? undefined : font.display, fontSize: s * (look?.emoji ? 0.5 : 0.45), color: c.highlightInk }}>{look?.emoji ?? name.slice(0, 1).toUpperCase()}</Text>
     </View>
   );
