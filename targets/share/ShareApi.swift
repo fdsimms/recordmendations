@@ -53,9 +53,20 @@ struct ShareApi {
   struct Me: Decodable {
     let id: String
   }
+  /// A pick the sender has lined up (shared/types.ts QueuedRec), next up first in each group.
+  struct Queued: Decodable {
+    let id: String
+    let groupId: String
+    let album: Album
+    let to: Person?
+    /// Whoever has it already: a pick that has started going out can't be replaced.
+    let deliveredTo: [Person]
+  }
   struct Sent: Decodable {
     let id: String
     let deliveredNow: Bool
+    /// Whether it took the place of the pick named in `replaces`. Optional so an older server still decodes.
+    let replaced: Bool?
   }
   private struct ErrorBody: Decodable {
     let error: String
@@ -70,8 +81,9 @@ struct ShareApi {
   func resolve(link: String) async throws -> Album { try await call("POST", "/albums/resolve", ["url": link]) }
   func groups() async throws -> [Group] { try await call("GET", "/groups") }
   func me() async throws -> Me { try await call("GET", "/me") }
-  func send(groupId: String, albumId: String, to: String?, note: String, meaning: String, favoriteTracks: [String]) async throws -> Sent {
-    try await call("POST", "/recs", ["groupId": groupId, "albumId": albumId, "toUserId": to ?? NSNull(), "note": note, "meaning": meaning, "favoriteTracks": favoriteTracks])
+  func queue() async throws -> [Queued] { try await call("GET", "/queue") }
+  func send(groupId: String, albumId: String, to: String?, note: String, meaning: String, favoriteTracks: [String], replaces: String?) async throws -> Sent {
+    try await call("POST", "/recs", ["groupId": groupId, "albumId": albumId, "toUserId": to ?? NSNull(), "note": note, "meaning": meaning, "favoriteTracks": favoriteTracks, "replaces": replaces ?? NSNull()])
   }
 
   private func call<T: Decodable>(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> T {

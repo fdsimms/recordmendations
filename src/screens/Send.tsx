@@ -20,7 +20,7 @@ import { AlbumArt } from '../ui/AlbumArt';
 import { AppleMusicPicks } from '../ui/AppleMusicPicks';
 import { ListeningHints } from '../ui/ListeningHints';
 import { FindInApp } from '../ui/FindInApp';
-import { GroupPicker, queueFullNote } from '../ui/GroupPicker';
+import { GroupPicker, linedUpNote } from '../ui/GroupPicker';
 import { Icon } from '../ui/Icon';
 import { ResultRow } from '../ui/ResultRow';
 import { Badge, Button, Card, Choice, Columns, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
@@ -63,7 +63,7 @@ export function SendScreen() {
   // Where this pick goes: the group chosen here, else the one Send was opened from, else the first that takes this kind.
   const eligible = groups?.filter((g) => g.shares.includes(MODE_SHARE[mode])) ?? [];
   const group = eligible.find((g) => g.id === picked) ?? eligible.find((g) => g.id === groupId) ?? eligible[0] ?? null;
-  const lined = group && queue ? linedUpIn(queue, group.id) : 0;
+  const lined = group && queue ? linedUpIn(queue, group.id).length : 0;
   const full = !!group && lined >= QUEUE_MAX;
 
   useEffect(() => {
@@ -71,7 +71,7 @@ export function SendScreen() {
     setShow(null);
     const term = q.trim();
     // Videos and mixes come by link only: searching YouTube needs a Google key and a daily quota.
-    if (!term || isLink || mode === 'videos' || full) {
+    if (!term || isLink || mode === 'videos') {
       setAlbums(null);
       setPodcasts(null);
       return;
@@ -86,7 +86,7 @@ export function SendScreen() {
       request.catch((e) => mine === seq.current && setError(messageOf(e))).finally(() => mine === seq.current && setSearching(false));
     }, 350);
     return () => clearTimeout(t);
-  }, [q, isLink, mode, full]);
+  }, [q, isLink, mode]);
 
   // A show picked from the results lists its recent episodes.
   useEffect(() => {
@@ -102,7 +102,6 @@ export function SendScreen() {
   }, [show]);
 
   const choose = async (body: { appleId?: string; url?: string; episodeId?: string; showId?: string }, key: string) => {
-    if (full) return;
     setOpening(key);
     setError(null);
     try {
@@ -149,22 +148,20 @@ export function SendScreen() {
           autoCapitalize="none"
           returnKeyType="search"
           clearButtonMode="while-editing"
-          editable={!full}
-          style={full ? { opacity: 0.5 } : undefined}
           onSubmitEditing={() => isLink && void choose({ url: q }, 'link')}
         />
         {/* Only when there's something to paste: a disabled button under a field that already says "paste" is noise. */}
-        {!q && canPaste && !full ? (
+        {!q && canPaste ? (
           <Row>
             <Button label="Paste a link" kind="ghost" small icon="link" onPress={() => void paste()} />
           </Row>
         ) : null}
         {group && eligible.length > 1 ? <GroupPicker groups={eligible} value={group.id} lined={lined} onChange={setPicked} /> : null}
-        {full ? <T soft>{queueFullNote(group, me.id)}</T> : null}
+        {full ? <T soft>{linedUpNote(group, me.id)} Pick another and you'll choose which one it replaces.</T> : null}
       </View>
-      {!q.trim() && !show && !full ? <FindInApp kind={mode === 'albums' ? 'album' : mode === 'podcasts' ? 'episode' : 'video'} me={me} /> : null}
+      {!q.trim() && !show ? <FindInApp kind={mode === 'albums' ? 'album' : mode === 'podcasts' ? 'episode' : 'video'} me={me} /> : null}
       {error ? <ErrorNote message={error} /> : null}
-      {link && !full ? (
+      {link ? (
         <Card>
           <T>That's a link to {describeLink(link)}.</T>
           {link.kind === 'show' ? null : (
@@ -252,7 +249,7 @@ export function SendScreen() {
           </>
         )
       ) : null}
-      {mode === 'albums' && !q && !full ? (
+      {mode === 'albums' && !q ? (
         <>
           <AppleMusicPicks onPick={(appleId) => void choose({ appleId }, appleId)} busyKey={opening} />
           <ListeningHints groupId={group?.id} onPick={(appleId) => void choose({ appleId }, appleId)} busyKey={opening} />
@@ -276,8 +273,8 @@ export function SendScreen() {
   );
 }
 
-/** Picks lined up in a group that haven't gone out to anyone yet: what QUEUE_MAX limits (linedUp on the server). */
-export const linedUpIn = (queue: QueuedRec[], groupId: string) => queue.filter((r) => r.groupId === groupId && r.deliveredTo.length === 0).length;
+/** Picks lined up in a group that haven't gone out to anyone yet: what QUEUE_MAX limits, and what a new pick can replace (linedUpRecs on the server). */
+export const linedUpIn = (queue: QueuedRec[], groupId: string) => queue.filter((r) => r.groupId === groupId && r.deliveredTo.length === 0);
 
 const isPodcastLink = (p: ParsedLink) => p.kind === 'episode' || p.kind === 'show' || p.service === 'applePodcasts' || p.service === 'overcast' || p.service === 'pocketCasts';
 
@@ -370,7 +367,7 @@ function Queue({ place }: { place?: 'top' | 'bottom' }) {
               title={g.mode === 'club' ? `Your picks for ${g.name}` : groups.length > 1 ? `Your queue in ${g.name}` : 'Your queue'}
               action={
                 <T v="small" soft style={{ flexShrink: 0 }}>
-                  {linedUpIn(queue, g.id)} of {QUEUE_MAX} lined up
+                  {linedUpIn(queue, g.id).length} of {QUEUE_MAX} lined up
                 </T>
               }
             >

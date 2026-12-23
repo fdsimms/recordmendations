@@ -282,13 +282,13 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   app.get('/history', (c) => c.json(views.historyView(db, c.get('user').id, { groupId: c.req.query('groupId'), personId: c.req.query('personId') })));
 
   app.post('/recs', async (c) => {
-    const id = act.addRec(db, c.get('user'), await body(c), ctx.now());
+    const { id, replaced } = act.addRec(db, c.get('user'), await body(c), ctx.now());
     // Someone with nothing yet today gets their next album now (during their drop window). That may
     // be someone else's whose turn it is, so "delivered now" means this album went out.
     const fresh = deliverForRec(db, id, ctx.now());
     if (fresh.length) await announce(ctx, fresh);
     const deliveredNow = !!db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ?').get(id);
-    return c.json({ id, deliveredNow });
+    return c.json({ id, deliveredNow, replaced });
   });
   app.get('/recs/:id', async (c) => {
     const detail = views.recDetail(db, c.req.param('id'), c.get('user').id, ctx.now());

@@ -3,13 +3,15 @@ import UIKit
 // "Recordmendations" in another app's share sheet. An album, song, podcast episode, YouTube video or
 // mix shared from a service the server reads (shared/links.ts parseMusicLink lists them) is found
 // (the server's /albums/resolve, the same call as the app's Send screen) and shown on a card: its
-// cover, who it's for, a note, what it means to them, their favorite tracks, and Add to queue. Sending happens right here, as whoever is signed in
+// cover, who it's for, which pick it replaces when the queue is full, a note, what it means to them,
+// their favorite tracks, and Add to queue. Sending happens right here, as whoever is signed in
 // to the app (SharedSession.swift), so there's no need to open the app. The app's own version of
 // this card is src/screens/Compose.tsx: keep the two saying the same things.
 @MainActor
 class ShareViewController: UIViewController, UITextFieldDelegate {
   private static let noteMax = 280 // REC_NOTE_MAX in shared/types.ts
   private static let meaningMax = 500 // REC_MEANING_MAX in shared/types.ts
+  private static let queueMax = 2 // QUEUE_MAX in shared/types.ts
   private static let dismissDelay: TimeInterval = 2.5
 
   // The app's colors (src/ui/theme.ts): plum ink buttons on cream, reversed in dark mode, and the
@@ -23,6 +25,8 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
   private static let accent = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xEE8BFF) : UIColor(hex: 0xA12BB0) }
 
   private let card = UIView()
+  /// Holds the card's contents: with the keyboard up there isn't always room for all of them.
+  private let scroll = UIScrollView()
   private let stack = UIStackView()
 
   private var api: ShareApi?
@@ -31,6 +35,9 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
   private var meId = ""
   private var groupId: String?
   private var toId: String?
+  private var queue: [ShareApi.Queued] = []
+  /// The pick this one takes the place of, when the queue is full: nothing until they choose one.
+  private var replacingId: String?
   private let note = UITextField()
   private let meaning = UITextField()
   /// The sender's favorite tracks, as trackKeys; kept here so changing group (which redraws the card) keeps them.
@@ -63,7 +70,10 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
       async let found = api.resolve(link: link)
       async let mine = api.groups()
       async let me = api.me()
+      async let lined = api.queue()
       let (a, g, m) = try await (found, mine, me)
+      // Without it the card still works: a full queue is refused when they send, and `failed` asks again.
+      queue = (try? await lined) ?? []
       album = a
       // Only the groups that take this kind of pick (as Compose.tsx filters them).
       groups = g.filter { $0.takes(a) }
@@ -123,6 +133,11 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     toId = group?.isClub == false && others.count == 1 ? others[0].id : nil
   }
 
+  /// The picks lined up in this group that a new one could replace (Send.tsx linedUpIn).
+  private var linedUp: [ShareApi.Queued] { queue.filter { $0.groupId == groupId && $0.deliveredTo.isEmpty } }
+  private var isFull: Bool { linedUp.count >= Self.queueMax }
+  private var replacing: ShareApi.Queued? { isFull ? linedUp.first { $0.id == replacingId } : nil }
+
   // MARK: - Sending
 
   private func send() {
@@ -138,13 +153,15 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     let groupName = group?.name ?? "the club"
     let noun = album.noun
     let picked = "\(album.title), \(album.artist)"
+    let old = replacing
     Task {
       do {
-        let sent = try await api.send(groupId: groupId, albumId: album.id, to: toId, note: text, meaning: meant, favoriteTracks: loved)
+        let sent = try await api.send(groupId: groupId, albumId: album.id, to: toId, note: text, meaning: meant, favoriteTracks: loved, replaces: old?.id)
+        let gone = sent.replaced == true ? old.map { "It replaced \($0.album.title)." } : nil
         if club {
           showDone(
             title: sent.deliveredNow ? "Sent" : "Added to your picks",
-            detail: sent.deliveredNow ? "It's today's \(noun) in \(groupName)." : "It goes out to everyone on your next turn.",
+            detail: sent.deliveredNow ? "It's today's \(noun) in \(groupName)." : gone ?? "It goes out to everyone on your next turn.",
             picked: picked,
             seeInApp: !sent.deliveredNow
           )
@@ -153,21 +170,35 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
             title: sent.deliveredNow ? "Sent" : "Added to your queue",
             detail: sent.deliveredNow
               ? (who.map { "It's \($0)'s \(noun) for today." } ?? "It's today's \(noun) for whoever didn't have one yet.")
-              : "It goes out after anything ahead of it in your queue.",
+              : gone ?? "It goes out after anything ahead of it in your queue.",
             picked: picked,
             seeInApp: !sent.deliveredNow
           )
         }
       } catch let failure as ShareApi.Failure {
-        setBusy(false)
-        errorLabel.text = failure.message
-        errorLabel.isHidden = false
+        await failed(failure.message)
       } catch {
-        setBusy(false)
-        errorLabel.text = "Something went wrong. Try again in a minute."
-        errorLabel.isHidden = false
+        await failed("Something went wrong. Try again in a minute.")
       }
     }
+  }
+
+  /// Says why it wasn't sent. It may be because the queue moved on since the card opened (the pick to
+  /// replace went out, or another was added in the app), so the card is drawn again if it did.
+  private func failed(_ message: String) async {
+    setBusy(false)
+    showError(message)
+    guard let api, let fresh = try? await api.queue() else { return }
+    let before = linedUp.map { $0.id }
+    queue = fresh
+    guard linedUp.map({ $0.id }) != before else { return }
+    showForm()
+    showError(message)
+  }
+
+  private func showError(_ message: String) {
+    errorLabel.text = message
+    errorLabel.isHidden = false
   }
 
   func textField(_ textField: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String) -> Bool {
@@ -191,8 +222,14 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     stack.axis = .vertical
     stack.spacing = 14
     stack.translatesAutoresizingMaskIntoConstraints = false
-    card.addSubview(stack)
+    scroll.translatesAutoresizingMaskIntoConstraints = false
+    scroll.alwaysBounceVertical = false
+    scroll.addSubview(stack)
+    card.addSubview(scroll)
     view.addSubview(card)
+    // As tall as what's in it, until that's more than the screen has room for: then it scrolls.
+    let fits = scroll.heightAnchor.constraint(equalTo: scroll.contentLayoutGuide.heightAnchor)
+    fits.priority = .defaultHigh
     NSLayoutConstraint.activate([
       card.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
       card.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
@@ -200,11 +237,24 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
       card.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor, constant: -16),
       card.topAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.topAnchor, constant: 16),
       card.widthAnchor.constraint(lessThanOrEqualToConstant: 560),
-      stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 18),
-      stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -18),
-      stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 18),
-      stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -18),
+      scroll.topAnchor.constraint(equalTo: card.topAnchor, constant: 18),
+      scroll.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -18),
+      scroll.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 18),
+      scroll.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -18),
+      stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+      stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+      stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+      stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+      stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+      fits,
     ])
+    // The card gets shorter as the keyboard comes up, so the field being typed in can end up out of view.
+    NotificationCenter.default.addObserver(self, selector: #selector(showTypedField), name: UIResponder.keyboardDidShowNotification, object: nil)
+  }
+
+  @objc private func showTypedField() {
+    guard let field = [note, meaning].first(where: { $0.isFirstResponder }) else { return }
+    scroll.scrollRectToVisible(field.convert(field.bounds, to: scroll).insetBy(dx: 0, dy: -8), animated: true)
   }
 
   private func clearCard() {
@@ -257,8 +307,16 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     return b
   }
 
+  /// One line of a `picker`'s menu. `detail` is a smaller second line.
+  private struct Option {
+    let title: String
+    var detail: String? = nil
+    let on: Bool
+    let pick: () -> Void
+  }
+
   /// A pull-down button showing the current choice ("For: Everyone"), its menu the options.
-  private func picker(_ prefix: String, current: String, options: [(String, Bool, () -> Void)]) -> UIButton {
+  private func picker(_ prefix: String, current: String, options: [Option]) -> UIButton {
     var config = UIButton.Configuration.gray()
     config.title = "\(prefix): \(current)"
     config.image = UIImage(systemName: "chevron.up.chevron.down")
@@ -268,7 +326,7 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     config.baseForegroundColor = .label
     let b = UIButton(configuration: config)
     b.menu = UIMenu(children: options.map { option in
-      UIAction(title: option.0, state: option.1 ? .on : .off) { _ in option.2() }
+      UIAction(title: option.title, subtitle: option.detail, state: option.on ? .on : .off) { _ in option.pick() }
     })
     b.showsMenuAsPrimaryAction = true
     b.contentHorizontalAlignment = .leading
@@ -380,13 +438,12 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
 
     // Which group, when there's more than one, and who it's for.
     if groups.count > 1, let group {
-      var options: [(String, Bool, () -> Void)] = []
-      for g in groups {
-        options.append((g.name, g.id == groupId, { [weak self] in
+      let options = groups.map { g in
+        Option(title: g.name, on: g.id == groupId) { [weak self] in
           self?.groupId = g.id
           self?.pickDefaultRecipient()
           self?.showForm()
-        }))
+        }
       }
       stack.addArrangedSubview(picker("Club", current: group.name, options: options))
     }
@@ -395,22 +452,25 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
       stack.addArrangedSubview(label("If you add it, it goes to everyone in \(group.name) on your next turn.", style: .subheadline, color: .secondaryLabel))
     } else if people.count > 1 {
       let current = toId.flatMap { id in people.first { $0.id == id }?.name } ?? "Everyone"
-      var options: [(String, Bool, () -> Void)] = [("Everyone", toId == nil, { [weak self] in
+      let everyone = Option(title: "Everyone", on: toId == nil) { [weak self] in
         self?.toId = nil
         self?.showForm()
-      })]
-      for p in people {
-        options.append((p.name, toId == p.id, { [weak self] in
+      }
+      let options = [everyone] + people.map { p in
+        Option(title: p.name, on: toId == p.id) { [weak self] in
           self?.toId = p.id
           self?.showForm()
-        }))
+        }
       }
       stack.addArrangedSubview(picker("For", current: current, options: options))
     } else if let only = people.first {
-      stack.addArrangedSubview(label("For \(only.name)", style: .subheadline, color: .secondaryLabel))
+      // With a full queue, the line about it below already names them.
+      if !isFull { stack.addArrangedSubview(label("For \(only.name)", style: .subheadline, color: .secondaryLabel)) }
     } else if let group {
       stack.addArrangedSubview(label("Nobody else is in \(group.name) yet. It'll wait in your queue until someone joins.", style: .subheadline, color: .secondaryLabel))
     }
+
+    if isFull, let group { addReplacePicker(group, noun: album.noun) }
 
     note.placeholder = "Why they'll like it (optional)"
     note.borderStyle = .roundedRect
@@ -438,14 +498,36 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     errorLabel.isHidden = true
     stack.addArrangedSubview(errorLabel)
 
-    let send = button(group?.isClub == true ? "Add to my picks" : "Add to queue", primary: true) { [weak self] in self?.send() }
+    let send = button("\(isFull ? "Replace and add" : "Add") to \(group?.isClub == true ? "my picks" : "queue")", primary: true) { [weak self] in self?.send() }
     sendButton = send
+    send.isEnabled = canSend
     stack.addArrangedSubview(send)
+  }
+
+  private var canSend: Bool { !isFull || replacing != nil }
+
+  /// With the queue full, this pick takes the place of one of those lined up (ReplacePick.tsx in the
+  /// app). None is chosen to begin with, since the one chosen is deleted.
+  private func addReplacePicker(_ group: ShareApi.Group, noun: String) {
+    let name = !group.isClub && others.count == 1 ? others[0].name : group.name
+    stack.addArrangedSubview(label("You already have \(Self.queueMax) lined up for \(name). This \(noun) takes the place of the one you choose.", style: .subheadline, color: .secondaryLabel))
+    let nextUp = queue.first { $0.groupId == group.id }?.id
+    // The menu is in the order they go out, so where they're for different people, it says who instead.
+    let sayWho = !group.isClub && others.count > 1
+    let options = linedUp.map { pick in
+      let detail = sayWho ? "For \(pick.to?.name ?? "everyone")" : pick.id == nextUp ? "Next up" : "After that"
+      return Option(title: pick.album.title, detail: detail, on: pick.id == replacing?.id) { [weak self] in
+        self?.replacingId = pick.id
+        self?.showForm()
+      }
+    }
+    stack.addArrangedSubview(picker("Replace", current: replacing?.album.title ?? "Choose one", options: options))
+    stack.addArrangedSubview(label("The one you replace won't go out, and anything you wrote about it is deleted.", style: .footnote, color: .secondaryLabel))
   }
 
   private func setBusy(_ busy: Bool) {
     sendButton?.configuration?.showsActivityIndicator = busy
-    sendButton?.isEnabled = !busy
+    sendButton?.isEnabled = !busy && canSend
     note.isEnabled = !busy
     meaning.isEnabled = !busy
   }
@@ -454,6 +536,7 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
   private func showDone(title: String, detail: String, picked: String, seeInApp: Bool) {
     view.endEditing(true)
     clearCard()
+    scroll.contentOffset = .zero
     let mark = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
     mark.tintColor = Self.accent
     mark.contentMode = .scaleAspectFit
