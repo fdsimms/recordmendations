@@ -23,10 +23,10 @@ import { FindInApp } from '../ui/FindInApp';
 import { GroupPicker, queueFullNote } from '../ui/GroupPicker';
 import { Icon } from '../ui/Icon';
 import { ResultRow } from '../ui/ResultRow';
-import { Badge, Button, Card, Choice, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { Badge, Button, Card, Choice, Columns, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { ClubTile } from '../ui/ClubTile';
 import { accountCorner } from '../ui/AccountMenu';
-import { font, space, useColors } from '../ui/theme';
+import { font, space, useColors, useIsWide } from '../ui/theme';
 import { reach } from '../ui/Touch';
 
 type Mode = 'albums' | 'podcasts' | 'videos';
@@ -59,6 +59,7 @@ export function SendScreen() {
   const isLink = !!link;
   const seq = useRef(0);
   const canPaste = useClipboardHasText();
+  const wide = useIsWide();
   // Where this pick goes: the group chosen here, else the one Send was opened from, else the first that takes this kind.
   const eligible = groups?.filter((g) => g.shares.includes(MODE_SHARE[mode])) ?? [];
   const group = eligible.find((g) => g.id === picked) ?? eligible.find((g) => g.id === groupId) ?? eligible[0] ?? null;
@@ -123,10 +124,8 @@ export function SendScreen() {
   const takesMode = groups?.some((g) => g.shares.includes(MODE_SHARE[mode]));
   const findLabel = !link ? '' : link.kind === 'video' ? 'Find this video' : link.kind === 'mix' ? 'Find this mix' : isPodcastLink(link) ? 'Find this episode' : 'Find this album';
 
-  return (
-    <Screen topInset corner={accountCorner} keyboard>
-      <T v="display">{MODE_TITLE[mode]}</T>
-      {!q ? <Queue place="top" /> : null}
+  const find = (
+    <>
       <Choice<Mode>
         options={[
           { value: 'albums', label: 'Albums' },
@@ -259,7 +258,20 @@ export function SendScreen() {
           <ListeningHints groupId={group?.id} onPick={(appleId) => void choose({ appleId }, appleId)} busyKey={opening} />
         </>
       ) : null}
-      {!q ? <Queue place="bottom" /> : null}
+    </>
+  );
+  return (
+    <Screen wide topInset corner={accountCorner} keyboard>
+      <T v="display">{MODE_TITLE[mode]}</T>
+      {wide ? (
+        <Columns main={find} side={<Queue />} />
+      ) : (
+        <>
+          {!q ? <Queue place="top" /> : null}
+          {find}
+          {!q ? <Queue place="bottom" /> : null}
+        </>
+      )}
     </Screen>
   );
 }
@@ -306,15 +318,15 @@ function EpisodeRow({ e, withShow, onPress, busy }: { e: EpisodeCandidate; withS
 /**
  * What you've lined up in each group, in order. The arrows move one up or down. A queue with picks in it is
  * the first thing on the page ('top'); an empty one only explains itself, so it waits below the search ('bottom')
- * rather than pushing the search down.
+ * rather than pushing the search down. On a wide window it has a column of its own, full or empty, so it takes no `place`.
  */
-function Queue({ place }: { place: 'top' | 'bottom' }) {
+function Queue({ place }: { place?: 'top' | 'bottom' }) {
   const { data: queue, error, reload, setData } = useApi<QueuedRec[]>('/queue');
   const { data: groups } = useApi<Group[]>('/groups');
   const c = useColors();
   if (error && !queue) return <ErrorNote message={error} onRetry={reload} />;
   if (!queue || !groups) return null;
-  if ((queue.length === 0) !== (place === 'bottom')) return null;
+  if (place && (queue.length === 0) !== (place === 'bottom')) return null;
   if (queue.length === 0) {
     return (
       <Section title="Your queue">
@@ -357,7 +369,7 @@ function Queue({ place }: { place: 'top' | 'bottom' }) {
               leading={groups.length > 1 ? <ClubTile name={g.name} color={g.color} size={24} /> : undefined}
               title={g.mode === 'club' ? `Your picks for ${g.name}` : groups.length > 1 ? `Your queue in ${g.name}` : 'Your queue'}
               action={
-                <T v="small" soft>
+                <T v="small" soft style={{ flexShrink: 0 }}>
                   {linedUpIn(queue, g.id)} of {QUEUE_MAX} lined up
                 </T>
               }

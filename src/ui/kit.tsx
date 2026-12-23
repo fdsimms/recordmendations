@@ -123,7 +123,7 @@ export function Screen({
   backdrop?: React.ReactNode;
   /** Sits in the page's top right corner and scrolls with it: a tab's `AccountButton`. (On the web that's in `WebTabs` instead, so pass nothing there.) */
   corner?: React.ReactNode;
-  /** A page that uses the room on a desktop window (Today, Shelf); the rest stay a column. */
+  /** A page that uses the room on a desktop window: every tab, so their titles all start under the site's name. The rest stay a column. */
   wide?: boolean;
   topInset?: boolean;
   onRefresh?: () => void;

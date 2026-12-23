@@ -106,7 +106,7 @@ export function ComposeScreen() {
         <AlbumArt uri={a.artworkUrl} size={a.kind === 'video' ? 280 : 180} wide={a.kind === 'video'} record={a.kind === 'album'} />
         <View style={{ alignSelf: 'stretch', gap: space.md }}>
           <AlbumTitle album={a} big level={2} />
-          <AlbumFacts album={a} />
+          <AlbumFacts album={a} onArt />
         </View>
       </View>
       {groups.length > 1 ? (

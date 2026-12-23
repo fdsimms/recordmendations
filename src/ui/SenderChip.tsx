@@ -2,8 +2,9 @@
 import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, View } from 'react-native';
-import { trackKey, type RecDetail, type Track } from '../../shared/types';
+import { trackKey, type Person, type RecDetail, type Track } from '../../shared/types';
 import { duration } from './Album';
+import { Icon } from './Icon';
 import { Avatar, Row, T } from './kit';
 import { radius, space, useColors } from './theme';
 
@@ -33,6 +34,21 @@ export function SenderChip({ rec, meId }: { rec: Pick<RecDetail, 'from' | 'to' |
         </T>
       </View>
     </Pressable>
+  );
+}
+
+const MARK = 22;
+
+/** On a track in the full list: the sender's picture with a heart, since `FavoriteTracks` already says it in words further up. */
+export function FavoriteMark({ from }: { from: Person }) {
+  const c = useColors();
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel={`${from.name}'s favorite`} style={{ width: MARK + 4, height: MARK }}>
+      <Avatar name={from.name} look={from.avatar} size={MARK} />
+      <View style={{ position: 'absolute', right: -2, bottom: -3 }}>
+        <Icon name="heart" size={13} color={c.surface} fill={c.accent} strokeWidth={2.4} />
+      </View>
+    </View>
   );
 }
 

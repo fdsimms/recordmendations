@@ -47,18 +47,19 @@ export async function unblockPerson(person: Person): Promise<void> {
  * `onBlocked` runs once they've been blocked, for a screen whose own content just went away (the
  * page of an album they sent).
  */
-export function ReportButton({ target, who, size = 14, onBlocked }: { target: ReportTarget; who: Person; size?: number; onBlocked?: () => void }) {
+export function ReportButton({ target, who, onBlocked }: { target: ReportTarget; who: Person; onBlocked?: () => void }) {
   const c = useColors();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <IconButton icon="more" size={size + 4} color={c.inkFaint} label={`Report or block ${who.name}`} onPress={() => setOpen(true)} />
+      <IconButton icon="more" size={18} color={c.inkFaint} label={`Report or block ${who.name}`} onPress={() => setOpen(true)} />
       {open ? <ReportSheet target={target} who={who} onBlocked={onBlocked} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
 
-function ReportSheet({ target, who, onClose, onBlocked }: { target: ReportTarget; who: Person; onClose: () => void; onBlocked?: () => void }) {
+/** The sheet itself, for a screen that opens it from a menu (`ClubMembers`). */
+export function ReportSheet({ target, who, onClose, onBlocked }: { target: ReportTarget; who: Person; onClose: () => void; onBlocked?: () => void }) {
   const c = useColors();
   const what = WHAT[target.kind];
   const [reason, setReason] = useState<ReportReason | null>(null);

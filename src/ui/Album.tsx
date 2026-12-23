@@ -5,8 +5,8 @@ import type { Album, Me } from '../../shared/types';
 import { shortDate } from '../../shared/day';
 import { episodeLinkFor, linkFor, PODCAST_SERVICE_NAMES, PODCAST_SERVICES, SERVICE_NAMES, SERVICES, webItemAction } from '../../shared/links';
 import { openLink } from '../lib/open';
+import { Facts } from './Facts';
 import { Highlight } from './Highlight';
-import { Icon } from './Icon';
 import { Button, Row, T } from './kit';
 import { radius, space, useColors } from './theme';
 
@@ -20,7 +20,7 @@ export function lengthLabel(ms: number | null): string | null {
 /** "3:42" for a track's length, or nothing when it isn't known. */
 export const duration = (ms: number | null) => (ms ? `${Math.floor(ms / 60000)}:${String(Math.round((ms % 60000) / 1000)).padStart(2, '0')}` : '');
 
-/** The small facts about an album, one string each (`AlbumFacts` shows them as chips). */
+/** The small facts about an album, one string each. */
 function albumFactLines(a: Pick<Album, 'kind' | 'year' | 'genre' | 'trackCount' | 'tracks' | 'released' | 'durationMs'>, short?: boolean): string[] {
   if (a.kind === 'episode') return ['Podcast episode', a.released ? shortDate(a.released) : null, lengthLabel(a.durationMs)].filter((x): x is string => !!x);
   if (a.kind === 'video') return ['Video'];
@@ -29,28 +29,9 @@ function albumFactLines(a: Pick<Album, 'kind' | 'year' | 'genre' | 'trackCount' 
   return [a.year ? String(a.year) : null, a.genre, a.trackCount && !short ? `${a.trackCount} ${a.trackCount === 1 ? 'song' : 'songs'}` : null, lengthLabel(minutes)].filter((x): x is string => !!x);
 }
 
-/**
- * The small facts as a row of chips under the title. Each fact is its own chip, so a narrow phone
- * wraps between facts and never inside one. `short` leaves out the song count, so they fit on one line.
- */
-export function AlbumFacts({ album, short }: { album: Parameters<typeof albumFactLines>[0]; short?: boolean }) {
-  const c = useColors();
-  const facts = albumFactLines(album, short);
-  if (facts.length === 0) return null;
-  return (
-    <Row gap={space.sm} wrap>
-      {facts.map((fact) => (
-        <View
-          key={fact}
-          style={{ borderRadius: radius.pill, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceOverArt, paddingHorizontal: space.md, paddingVertical: space.xs }}
-        >
-          <T v="small" soft>
-            {fact}
-          </T>
-        </View>
-      ))}
-    </Row>
-  );
+/** An album's small facts, under its title. `short` leaves out the song count, so they fit on one line. */
+export function AlbumFacts({ album, short, onArt }: { album: Parameters<typeof albumFactLines>[0]; short?: boolean; onArt?: boolean }) {
+  return <Facts facts={albumFactLines(album, short)} onArt={onArt} />;
 }
 
 /** `level` makes the title a heading (see `T`); without it, it's a name inside something else. */
