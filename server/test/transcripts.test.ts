@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CatalogMusic } from '../src/music.ts';
-import { fetchTranscript, isPrivateAddress } from '../src/transcriptFetch.ts';
+import { isPrivateAddress } from '../src/safeFetch.ts';
+import { fetchTranscript } from '../src/transcriptFetch.ts';
 import { setup } from './helpers.ts';
 
 const FEED = `<rss xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel>

@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router';
 import React from 'react';
+import { PageTheme } from '../../ui/AlbumTheme';
 import { WebTabs } from '../../ui/WebTabs';
 import { useColors } from '../../ui/theme';
 
@@ -8,7 +9,11 @@ export default function TabsLayout() {
   const c = useColors();
   return (
     <Tabs
-      tabBar={(props) => <WebTabs {...props} />}
+      tabBar={(props) => (
+        <PageTheme>
+          <WebTabs {...props} />
+        </PageTheme>
+      )}
       screenOptions={{ headerShown: false, tabBarPosition: 'top', sceneStyle: { backgroundColor: c.bg } }}
     >
       <Tabs.Screen name="today" options={{ title: 'Today' }} />

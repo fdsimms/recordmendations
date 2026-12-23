@@ -5,6 +5,7 @@ import { LogMailer } from '../src/mail.ts';
 import { LogPusher } from '../src/push.ts';
 import type { Music, ResolvedAlbum } from '../src/music.ts';
 import type { AlbumCandidate } from '../../shared/types.ts';
+import type { CoverColors } from '../../shared/albumColors.ts';
 import type { TranscriptLine } from '../../shared/transcript.ts';
 
 /** A catalog with a few made-up albums, so tests never reach the network. */
@@ -60,6 +61,13 @@ export class FakeMusic implements Music {
   async episodeTranscript(ep: { title: string }) {
     this.transcriptCalls++;
     return this.transcripts.get(ep.title) ?? [];
+  }
+  /** Colors by artwork address, and the addresses asked about. */
+  covers = new Map<string, CoverColors>();
+  coverCalls: string[] = [];
+  async coverColors(artworkUrl: string) {
+    this.coverCalls.push(artworkUrl);
+    return this.covers.get(artworkUrl) ?? null;
   }
   /** Episode titles that have a link in Pocket Casts' catalog. */
   pocketCasts = new Map<string, string>();

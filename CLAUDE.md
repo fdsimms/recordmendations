@@ -44,6 +44,10 @@ Read the closing `git status` of `npm run verify`: an uncommitted file looks exa
 - **Screens take colors, sizes and type from `src/ui/theme.ts` and `src/ui/kit.tsx`**, never literals.
   The web and the phone share every screen; a platform difference goes in a `*.web.ts` /
   `*.ios.tsx` file beside the shared one.
+- **Read colors with `useColors()` inside the component that draws**, never at the top of a screen that
+  renders `AlbumTheme` itself: Today and an album's page swap in the cover's colors through that
+  provider (`src/ui/AlbumTheme.tsx`), so anything under it gets them and anything above it doesn't. A new
+  color token needs a value in `albumPalette` (`shared/albumColors.ts`) and its contrast in the test.
 - Tests cover `shared/` and the server. There is no component renderer: verify a UI change in the
   browser (`npm run dev:api` + `npm run web`) and say what you checked.
 

@@ -1,30 +1,25 @@
-/** What a shelf tile says besides the cover, title and artist: whose pick it was, and who rated it. */
+/** What a shelf tile says besides the cover, title and artist: that it's new, and who rated it. */
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { tileRows, type TileRow } from '../../shared/shelf';
 import type { HistoryItem } from '../../shared/types';
 import { Average } from '../ui/Average';
-import { Icon, Star } from '../ui/Icon';
+import { Icon } from '../ui/Icon';
 import { Avatar, T } from '../ui/kit';
 import { Stars } from '../ui/Stars';
-import { font, personColor, useColors } from '../ui/theme';
-import { PersonDot } from './PersonDot';
+import { font, useColors } from '../ui/theme';
 import { RatingPopup } from './ShelfRatingPopup';
 
 export const pickLabel = (h: HistoryItem) => (h.direction === 'received' ? `${h.from.name}'s pick` : 'Your pick');
 
-/** Sits on the cover's top-left corner, so the tile's text is only title, artist and ratings. */
-export function PickBadge({ h }: { h: HistoryItem }) {
+/** A price-tag sticker on the corner of something you were sent and haven't played yet. */
+export function NewSticker() {
   const c = useColors();
-  // The dot is the picker's circle color, the same one their rating circle has below.
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, right: 6, flexDirection: 'row' }}>
-      <View style={{ maxWidth: '100%', paddingHorizontal: 6, height: 20, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, backgroundColor: c.surfaceOverArt }}>
-        {h.direction === 'received' ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: personColor(h.from.name, h.from.avatar, c) }} /> : null}
-        <T v="small" numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semi, fontSize: 11, lineHeight: 14 }}>
-          {pickLabel(h)}
-        </T>
-      </View>
+    <View pointerEvents="none" style={{ position: 'absolute', right: -7, top: -7, width: 42, height: 42, borderRadius: 21, backgroundColor: c.mint, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '9deg' }] }}>
+      <T v="small" color={c.highlightInk} style={{ fontFamily: font.heading }}>
+        New
+      </T>
     </View>
   );
 }
@@ -35,11 +30,7 @@ const ROW = 32;
 function rowLabel(row: TileRow): string {
   switch (row.kind) {
     case 'rated':
-      return `${row.mine ? 'You' : row.rater.who.name} rated it ${row.rater.rating} out of 5. Show their review.`;
-    case 'prompt':
-      return "You haven't rated this yet. Show details.";
-    case 'waiting':
-      return `${row.who?.name ?? 'Nobody'} hasn't rated it yet. Show details.`;
+      return `${row.mine ? 'You' : row.rater.who.name} rated it ${row.rater.rating} out of 5. Show ${row.mine ? 'your' : 'their'} review.`;
     case 'hidden':
       return `${row.count === 1 ? '1 person has' : `${row.count} people have`} rated it. Hidden until you rate. Show details.`;
     case 'group':
@@ -71,22 +62,8 @@ function RowContent({ row }: { row: TileRow }) {
     case 'rated':
       return (
         <>
-          <PersonDot name={row.rater.who.name} look={row.rater.who.avatar} />
+          <Avatar name={row.rater.who.name} look={row.rater.who.avatar} size={DOT} />
           <Stars value={row.rater.rating} size={11} color={row.mine ? c.star : c.starOther} who={row.mine ? 'You' : row.rater.who.name} />
-        </>
-      );
-    case 'prompt':
-      return (
-        <>
-          <PersonDot name={row.who.name} dashed />
-          <EmptyStars color={c.accent} />
-        </>
-      );
-    case 'waiting':
-      return (
-        <>
-          <PersonDot name={row.who?.name ?? null} dashed />
-          <EmptyStars color={c.inkFaint} />
         </>
       );
     case 'hidden':
@@ -114,14 +91,4 @@ function RowContent({ row }: { row: TileRow }) {
         </>
       );
   }
-}
-
-function EmptyStars({ color }: { color: string }) {
-  return (
-    <View style={{ flexDirection: 'row', gap: 2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {[1, 2, 3, 4, 5].map((n) => (
-        <Star key={n} size={11} filled={false} color={color} outline={color} />
-      ))}
-    </View>
-  );
 }

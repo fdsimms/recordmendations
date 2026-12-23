@@ -1,4 +1,5 @@
 /** The shapes the API sends and the app reads. The server builds them in server/src/views.ts. */
+import type { CoverColors } from './albumColors.ts';
 import type { AlbumLinks, PodcastService, Service } from './links.ts';
 import type { Cadence } from './day.ts';
 import type { AvatarLook } from './avatar.ts';
@@ -43,6 +44,8 @@ export interface Album {
   trackCount: number | null;
   links: AlbumLinks;
   tracks: Track[];
+  /** The cover's main colors, which its pages are drawn in; null when they haven't been read or can't be. */
+  coverColors: CoverColors | null;
 }
 
 /** A podcast show in search results: picking one lists its recent episodes. */
@@ -222,7 +225,7 @@ export interface TodayGroup {
   /** In an album club: today is an album day, nothing is lined up, no pick was made and it isn't too late for anyone, so a pick from them goes out today. */
   openToday: boolean;
   /** In an album club, today's pick when it's theirs: who has it so far and who has listened. */
-  myPick: { recId: string; album: Pick<Album, 'kind' | 'title' | 'artist' | 'artworkUrl' | 'links'>; delivered: number; listened: number; members: number } | null;
+  myPick: { recId: string; album: Pick<Album, 'kind' | 'title' | 'artist' | 'artworkUrl' | 'links' | 'coverColors'>; delivered: number; listened: number; members: number } | null;
 }
 
 export interface TodayView {

@@ -70,12 +70,12 @@ export function Transcript({ recId, track, mine, pin }: { recId: string; track: 
                   tap();
                   setPicked(open ? null : i);
                 }}
-                style={{ borderRadius: radius.md, padding: space.md, gap: space.xs, backgroundColor: playing ? c.mint : open ? c.fill : 'transparent' }}
+                style={{ borderRadius: radius.md, padding: space.md, gap: space.xs, backgroundColor: playing ? c.titleMark : open ? c.fill : 'transparent' }}
               >
-                <T v="small" color={playing ? c.highlightInk : undefined} soft={!playing}>
+                <T v="small" color={playing ? c.onTitleMark : undefined} soft={!playing}>
                   {formatClock(line.at)}
                 </T>
-                <T color={playing ? c.highlightInk : undefined}>{line.text}</T>
+                <T color={playing ? c.onTitleMark : undefined}>{line.text}</T>
                 {open ? (
                   <Row style={{ marginTop: space.xs }}>
                     {track ? (

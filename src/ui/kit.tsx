@@ -32,15 +32,29 @@ import { reach, Touch } from './Touch';
 
 // ==== Type ====
 
-export type Variant = 'display' | 'title' | 'heading' | 'body' | 'small' | 'label';
+/** `poster`, `section`, `note` and `track` are the narrow cuts: the Shelf's name, headings, what someone wrote, and song titles on Today, an album's page and the Shelf. */
+export type Variant = 'poster' | 'display' | 'title' | 'heading' | 'body' | 'small' | 'label' | 'section' | 'note' | 'track';
+
+const TYPE: Record<Variant, TextStyle> = {
+  poster: { fontFamily: font.mark, fontSize: size.poster, lineHeight: size.poster * 1.05, letterSpacing: -1.6 },
+  display: { fontFamily: font.display, fontSize: size.display, lineHeight: size.display * 1.08, letterSpacing: -0.8 },
+  title: { fontFamily: font.display, fontSize: size.title, lineHeight: size.title * 1.15, letterSpacing: -0.5 },
+  heading: { fontFamily: font.heading, fontSize: size.heading, lineHeight: size.heading * 1.25, letterSpacing: -0.2 },
+  section: { fontFamily: font.condensed, fontSize: size.section, lineHeight: size.section * 1.15, letterSpacing: -0.3 },
+  note: { fontFamily: font.note, fontSize: size.note, lineHeight: size.note * 1.25, letterSpacing: -0.25 },
+  track: { fontFamily: font.note, fontSize: size.track, lineHeight: size.track * 1.28, letterSpacing: -0.1 },
+  body: { fontSize: size.body, lineHeight: size.body * 1.45 },
+  small: { fontSize: size.small, lineHeight: size.small * 1.4 },
+  label: { fontFamily: font.semi, fontSize: size.tiny, lineHeight: size.tiny * 1.4, letterSpacing: 1.2, textTransform: 'uppercase' },
+};
 
 /**
  * `level` makes it a heading, which VoiceOver and other screen readers can jump between: 1 for the
- * page's own title (every `display` is one), 2 for a section or a dialog's title, 3 inside a section.
+ * page's own title (every `poster` and `display` is one), 2 for a section or a dialog's title, 3 inside a section.
  */
 export function T({
   v = 'body',
-  level = v === 'display' ? 1 : undefined,
+  level = v === 'display' || v === 'poster' ? 1 : undefined,
   soft,
   color,
   style,
@@ -62,18 +76,7 @@ export function T({
   onTextLayout?: TextProps['onTextLayout'];
 }) {
   const c = useColors();
-  const base: TextStyle =
-    v === 'display'
-      ? { fontFamily: font.display, fontSize: size.display, lineHeight: size.display * 1.08, letterSpacing: -0.8 }
-      : v === 'title'
-        ? { fontFamily: font.display, fontSize: size.title, lineHeight: size.title * 1.15, letterSpacing: -0.5 }
-        : v === 'heading'
-          ? { fontFamily: font.heading, fontSize: size.heading, lineHeight: size.heading * 1.25, letterSpacing: -0.2 }
-          : v === 'small'
-            ? { fontSize: size.small, lineHeight: size.small * 1.4 }
-            : v === 'label'
-              ? { fontFamily: font.semi, fontSize: size.tiny, lineHeight: size.tiny * 1.4, letterSpacing: 1.2, textTransform: 'uppercase' }
-              : { fontSize: size.body, lineHeight: size.body * 1.45 };
+  const base = TYPE[v];
   return (
     <Text
       accessibilityRole={level ? 'header' : undefined}
@@ -113,6 +116,7 @@ export function Screen({
   onScroll,
   corner,
   landing,
+  bleed = false,
 }: {
   children: React.ReactNode;
   /** Called with the scroll offset as the page scrolls (a header that appears once a big title has left). */
@@ -126,6 +130,8 @@ export function Screen({
   /** A page that uses the room on a desktop window: every tab, so their titles all start under the site's name. The rest stay a column. */
   wide?: boolean;
   topInset?: boolean;
+  /** The page starts at the very top of the window, edge to edge, for a cover that fills it. Put everything else in a `Column`. */
+  bleed?: boolean;
   onRefresh?: () => void;
   refreshing?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
@@ -151,7 +157,7 @@ export function Screen({
       style={{ flex: 1, backgroundColor: backdrop ? 'transparent' : c.bg }}
       // A screen with no header pads its own top by the safe area (`topInset`), so iOS adding the
       // same inset again is what left a gap the height of the status bar above the title.
-      contentInsetAdjustmentBehavior={topInset ? 'never' : 'automatic'}
+      contentInsetAdjustmentBehavior={topInset || bleed ? 'never' : 'automatic'}
       onScroll={onScroll ? (e) => onScroll(e.nativeEvent.contentOffset.y) : undefined}
       scrollEventThrottle={onScroll ? 16 : undefined}
       keyboardShouldPersistTaps="handled"
@@ -159,7 +165,7 @@ export function Screen({
       automaticallyAdjustKeyboardInsets={keyboard}
       refreshControl={onRefresh ? <RefreshControl refreshing={pulled && refreshing} onRefresh={() => { setPulled(true); onRefresh(); }} tintColor={c.inkSoft} /> : undefined}
       contentContainerStyle={[
-        {
+        bleed ? { flexGrow: 1, paddingBottom: insets.bottom + 96 + miniPlayerInset } : {
           paddingHorizontal: space.xl - 4,
           paddingTop: (topInset ? insets.top : 0) + PAGE_TOP,
           paddingBottom: insets.bottom + 96 + miniPlayerInset,
@@ -171,10 +177,10 @@ export function Screen({
         contentStyle,
       ]}
     >
-      {children}
+      <BleedContext value={bleed}>{children}</BleedContext>
       {/* After the children, so it draws over a full-width header row that would otherwise take its taps. */}
       {corner ? (
-        <View style={{ position: 'absolute', top: (topInset ? insets.top : 0) + PAGE_TOP, right: space.xl - 4 }}>
+        <View style={{ position: 'absolute', top: (topInset || bleed ? insets.top : 0) + (bleed ? space.xs : PAGE_TOP), right: space.xl - 4 }}>
           {corner}
         </View>
       ) : null}
@@ -187,6 +193,15 @@ export function Screen({
       {page}
     </View>
   );
+}
+
+/** Whether the page around this leaves its sides to `Column`. */
+const BleedContext = React.createContext(false);
+
+/** The padded column of content under a full-width cover, on a page that's `bleed`. On any other page, which has its own padding, only a group. */
+export function Column({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  const bleed = React.useContext(BleedContext);
+  return <View style={[{ paddingHorizontal: bleed ? space.xl - 4 : 0, gap: space.lg }, style]}>{children}</View>;
 }
 
 /**
@@ -226,11 +241,10 @@ export function Row({ children, gap = space.md, style, wrap }: { children: React
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap }, wrap && { flexWrap: 'wrap' }, style]}>{children}</View>;
 }
 
-/** `onArt`: the title sits on `ArtGlow`, where the usual soft label is too faint against a bright cover. */
-export function Section({ title, action, leading, onArt, children }: { title: string; action?: React.ReactNode; leading?: React.ReactNode; onArt?: boolean; children: React.ReactNode }) {
-  const c = useColors();
+/** `big`: the heading of Today, an album's page and the Shelf, in place of the small label. */
+export function Section({ title, action, leading, big, children }: { title: string; action?: React.ReactNode; leading?: React.ReactNode; big?: boolean; children: React.ReactNode }) {
   const label = (
-    <T level={2} v="label" color={onArt ? c.ink : undefined}>
+    <T level={2} v={big ? 'section' : 'label'} style={{ flexShrink: 1 }}>
       {title}
     </T>
   );

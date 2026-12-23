@@ -1,27 +1,30 @@
 import { Image } from 'expo-image';
 import React, { useEffect, useId, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Defs, FeColorMatrix, FeGaussianBlur, Filter, Image as SvgImage } from 'react-native-svg';
+import Svg, { Circle, Defs, FeColorMatrix, FeGaussianBlur, Filter, Image as SvgImage, Path } from 'react-native-svg';
 import { artworkAt } from '../../shared/links';
 import { useReduceMotion } from '../lib/useReduceMotion';
 import { Icon } from './Icon';
 import { useColors } from './theme';
 
-/** A vinyl record: dark, with a visible edge, a few grooves, and a label in the app's two colors. */
-export function Record({ size, label }: { size: number; label?: string }) {
+const GROOVES = [0.92, 0.84, 0.76, 0.68, 0.6, 0.52, 0.44];
+/** Two narrow wedges of light across the grooves, on a disc 100 wide. */
+const SHEEN = 'M50 50L78 9A50 50 0 0 1 90 20Z M50 50L22 91A50 50 0 0 1 10 80Z';
+
+/** A vinyl record: dark, with a visible edge, its grooves catching a little light, and a label in the page's two highlighter colors. */
+export function Record({ size, label, hole = true }: { size: number; label?: string; /** Off when something is drawn over the label (the play button). */ hole?: boolean }) {
   const c = useColors();
-  const r = size / 2;
-  // A thin lighter edge: on a dark background the black disc alone disappears.
-  const rim = Math.max(1, size / 60);
   return (
-    <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-      <Circle cx={r} cy={r} r={r - rim / 2} fill={c.record} stroke={c.recordRim} strokeWidth={rim} />
-      {[0.92, 0.82, 0.72, 0.62, 0.52].map((k) => (
-        <Circle key={k} cx={r} cy={r} r={r * k} fill="none" stroke={c.recordGroove} strokeWidth={Math.max(0.6, size / 220)} />
+    <Svg width={size} height={size} viewBox="0 0 100 100">
+      {/* A thin lighter edge: on a dark background the black disc alone disappears. */}
+      <Circle cx={50} cy={50} r={49.2} fill={c.record} stroke={c.recordRim} strokeWidth={1.4} />
+      {GROOVES.map((k) => (
+        <Circle key={k} cx={50} cy={50} r={50 * k} fill="none" stroke={c.recordGroove} strokeWidth={0.6} />
       ))}
-      <Circle cx={r} cy={r} r={r * 0.34} fill={label ?? c.pink} />
-      <Circle cx={r} cy={r} r={r * 0.2} fill="none" stroke={c.mint} strokeWidth={r * 0.06} />
-      <Circle cx={r} cy={r} r={r * 0.04} fill={c.record} />
+      <Path d={SHEEN} fill="#FFFFFF" fillOpacity={0.08} />
+      <Circle cx={50} cy={50} r={17} fill={label ?? c.recordLabel} />
+      <Circle cx={50} cy={50} r={10.5} fill="none" stroke={c.recordRing} strokeWidth={3} />
+      {hole ? <Circle cx={50} cy={50} r={1.8} fill={c.record} /> : null}
     </Svg>
   );
 }
@@ -97,7 +100,8 @@ export function AlbumArt({ uri, size, record, radius = 10, wide }: { uri: string
           height,
           borderRadius: radius,
           overflow: 'hidden',
-          borderWidth: StyleSheet.hairlineWidth,
+          // Covers set edge to edge (no radius) have no line between them.
+          borderWidth: radius ? StyleSheet.hairlineWidth : 0,
           borderColor: c.artEdge,
           alignItems: 'center',
           justifyContent: 'center',

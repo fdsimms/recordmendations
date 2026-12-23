@@ -5,10 +5,9 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { kindNoun, type HistoryItem, type ShelfReview } from '../../shared/types';
 import type { TileRater, TileRow } from '../../shared/shelf';
 import { Average } from '../ui/Average';
-import { Button, Row, T } from '../ui/kit';
+import { Avatar, Button, Row, T } from '../ui/kit';
 import { Stars } from '../ui/Stars';
 import { radius, space, useColors } from '../ui/theme';
-import { PersonDot } from './PersonDot';
 import type { AvatarLook } from '../../shared/avatar';
 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -36,10 +35,10 @@ export function RatingPopup({ h, row, onClose }: { h: HistoryItem; row: TileRow;
   );
 }
 
-function Header({ name, look, title, sub, average, dashed, onClose }: { name: string | null; look?: AvatarLook; title: string; sub?: string; average?: number; dashed?: boolean; onClose: () => void }) {
+function Header({ name, look, title, sub, average, onClose }: { name: string | null; look?: AvatarLook; title: string; sub?: string; average?: number; onClose: () => void }) {
   return (
     <Row style={{ alignItems: 'center' }}>
-      {name || dashed ? <PersonDot name={name} look={look} size={36} dashed={dashed} /> : null}
+      {name ? <Avatar name={name} look={look} size={36} /> : null}
       <View style={{ flex: 1 }}>
         <T level={2} v="heading">{title}</T>
         {sub ? (
@@ -69,21 +68,6 @@ function Body({ h, row, onClose, onOpen }: { h: HistoryItem; row: TileRow; onClo
         </>
       );
     }
-    case 'prompt':
-      return (
-        <>
-          <Header name={row.who.name} title="You" dashed onClose={onClose} />
-          <T>You haven't rated this yet.</T>
-          <Button label="Rate it" onPress={onOpen} />
-        </>
-      );
-    case 'waiting':
-      return (
-        <>
-          <Header name={row.who?.name ?? null} title={row.who?.name ?? 'Not rated yet'} dashed onClose={onClose} />
-          <T>{row.who ? `${row.who.name} hasn't rated this yet.` : "Nobody has rated this yet."}</T>
-        </>
-      );
     case 'hidden':
       return (
         <>
@@ -136,7 +120,7 @@ function Rater({ rater }: { rater: TileRater }) {
   const c = useColors();
   return (
     <Row style={{ alignItems: 'flex-start' }}>
-      <PersonDot name={rater.who.name} look={rater.who.avatar} size={28} />
+      <Avatar name={rater.who.name} look={rater.who.avatar} size={28} />
       <View style={{ flex: 1, gap: 2 }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <T style={{ flexShrink: 1 }}>{rater.who.name}</T>

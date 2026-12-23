@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeFilterCount, listenedTo, matchesFilters, NO_FILTERS, scoreOf, SHELF_TOOLS_FROM, showShelfTools, sortShelf, tileRows } from '../../shared/shelf.ts';
+import { activeFilterCount, isNew, listenedTo, matchesFilters, NO_FILTERS, scoreOf, SHELF_TOOLS_FROM, showShelfTools, sortShelf, tileRows } from '../../shared/shelf.ts';
 import type { AlbumKind, HistoryItem } from '../../shared/types.ts';
 
 const who = { id: 'u', name: 'Josh' } as HistoryItem['from'];
@@ -20,6 +20,15 @@ describe('scoreOf and listenedTo', () => {
     expect(listenedTo(item('a', 'A', { ratings: [[4, false]] }))).toBe(true);
     expect(listenedTo(item('a', 'A', { ratings: [[null, false]] }))).toBe(false);
     expect(listenedTo(item('a', 'A'))).toBe(false);
+  });
+});
+
+describe('isNew', () => {
+  it('is what you were sent and have neither played nor rated', () => {
+    expect(isNew(item('a', 'A', { ratings: [[null, false]] }))).toBe(true);
+    expect(isNew(item('a', 'A', { ratings: [[null, true]] }))).toBe(false);
+    expect(isNew(item('a', 'A', { ratings: [[4, false]] }))).toBe(false);
+    expect(isNew({ ...item('a', 'A', { ratings: [[null, false]] }), direction: 'sent' })).toBe(false);
   });
 });
 
@@ -84,9 +93,9 @@ describe('tileRows', () => {
     expect(tileRows({ ...item('a', 'A', { ratings: [[null, true]] }), ratingsOn: false, hiddenReviews: 2 })).toEqual([]);
   });
 
-  it('puts your rating first on a pick you were sent, or asks for it', () => {
+  it('puts your rating first on a pick you were sent, and nothing until you rate it', () => {
     expect(tileRows(item('a', 'A', { ratings: [[4, true]] }))).toEqual([{ kind: 'rated', mine: true, rater: { who, rating: 4, review: SAID } }]);
-    expect(tileRows(item('a', 'A', { ratings: [[null, true]] }))).toEqual([{ kind: 'prompt', who }]);
+    expect(tileRows(item('a', 'A', { ratings: [[null, true]] }))).toEqual([]);
   });
 
   it('gives you no row on your own pick, which you don\'t rate', () => {
@@ -101,9 +110,8 @@ describe('tileRows', () => {
     expect(group[0]).toMatchObject({ kind: 'group', average: 4.5 });
   });
 
-  it('waits on the one person a pick went to, or on everyone', () => {
-    expect(tileRows(sent(r(ben, null)))).toEqual([{ kind: 'waiting', who: ben }]);
-    expect(tileRows(sent(r(ben, null), r(cy, null)))).toEqual([{ kind: 'waiting', who: null }]);
+  it('says nothing about a pick nobody has rated', () => {
+    expect(tileRows(sent(r(ben, null), r(cy, null)))).toEqual([]);
   });
 
   it('reads the others of a received pick from otherRatings, never from your own rating', () => {
@@ -114,7 +122,7 @@ describe('tileRows', () => {
   });
 
   it('says that reviews are held back instead of leaving them out', () => {
-    expect(tileRows({ ...item('r', 'R', { ratings: [[null, false]] }), hiddenReviews: 2 })).toEqual([{ kind: 'prompt', who }, { kind: 'hidden', count: 2 }]);
+    expect(tileRows({ ...item('r', 'R', { ratings: [[null, false]] }), hiddenReviews: 2 })).toEqual([{ kind: 'hidden', count: 2 }]);
   });
 });
 

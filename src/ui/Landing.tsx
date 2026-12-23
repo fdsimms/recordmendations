@@ -16,8 +16,8 @@ export interface Landing {
   release: () => void;
 }
 
-/** Give the result to `Screen` as `landing`, and wrap each place a link can name in a `Spot`. */
-export function useLanding(at: string | undefined): Landing {
+/** Give the result to `Screen` as `landing`, and wrap each place a link can name in a `Spot`. `under` is the height of a bar that floats over the page's top (`PageBar`). */
+export function useLanding(at: string | undefined, under = 0): Landing {
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const spot = useRef<React.ComponentRef<typeof View>>(null);
   const until = useRef<number | null>(null);
@@ -31,13 +31,13 @@ export function useLanding(at: string | undefined): Landing {
         if (!spot.current || !content) return;
         until.current ??= Date.now() + SETTLE_MS;
         if (Date.now() > until.current) return;
-        spot.current.measureLayout(content, (_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - space.lg), animated: false }));
+        spot.current.measureLayout(content, (_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - space.lg - under), animated: false }));
       },
       release: () => {
         until.current = 0;
       },
     }),
-    [at],
+    [at, under],
   );
 }
 

@@ -1,5 +1,6 @@
 /** Albums as stored: one row per album, shared by every rec of it, whoever sent it. */
 import type { Album, AlbumKind, Track } from '../../shared/types.ts';
+import type { CoverColors } from '../../shared/albumColors.ts';
 import type { AlbumLinks } from '../../shared/links.ts';
 import { type DB, iso, newId } from './db.ts';
 import type { ResolvedAlbum } from './music.ts';
@@ -23,6 +24,7 @@ export interface AlbumRow {
   released: string | null;
   duration_ms: number | null;
   description: string | null;
+  cover_colors: string | null;
 }
 
 export function albumFromRow(r: AlbumRow): Album {
@@ -41,6 +43,7 @@ export function albumFromRow(r: AlbumRow): Album {
     trackCount: r.track_count,
     links: JSON.parse(r.links) as AlbumLinks,
     tracks: JSON.parse(r.tracks) as Track[],
+    coverColors: r.cover_colors ? (JSON.parse(r.cover_colors) as CoverColors) : null,
   };
 }
 

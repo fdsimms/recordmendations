@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { useWindowDimensions } from 'react-native';
 import type { AvatarLook } from '../../shared/avatar';
 import { useScheme } from './appearance';
@@ -8,12 +9,14 @@ import { useScheme } from './appearance';
  * The old app's spirit, grown up: warm record-store paper, deep plum ink, and the two highlighter
  * colors it used behind titles (mint) and artists (pink). Highlights always carry dark ink, in both
  * themes, since they're bright in both.
+ *
+ * Today and an album's own page are drawn in the cover's colors instead: `AlbumTheme` replaces the
+ * tokens below for everything inside it (shared/albumColors.ts makes them), so a component only ever
+ * asks `useColors`.
  */
 const light = {
   bg: '#FBF6EC',
   surface: '#FFFFFF',
-  /** A card over `ArtGlow`: the surface, letting a little of the album's light through. */
-  surfaceOverArt: 'rgba(255, 255, 255, 0.82)',
   fill: '#F2EADB',
   ink: '#221C2E',
   inkSoft: '#5E566B',
@@ -30,12 +33,21 @@ const light = {
   mint: '#3DDBAE',
   pink: '#F08CFF',
   highlightInk: '#221C2E',
+  /** The highlighter behind an album's title and its artist, and the ink on each. `mint` and `pink` stay what they are on every page (people and clubs use them); these follow the album. */
+  titleMark: '#3DDBAE',
+  onTitleMark: '#221C2E',
+  artistMark: '#F08CFF',
+  onArtistMark: '#221C2E',
   star: '#D94FD9',
   /** Other people's stars, so yours stand apart from theirs. */
   starOther: '#B87A0A',
   record: '#18141F',
   recordGroove: '#2E2838',
   recordRim: '#18141F',
+  /** The record's label, the ring on it, and what's drawn on the label. */
+  recordLabel: '#F08CFF',
+  recordRing: '#3DDBAE',
+  onRecordLabel: '#221C2E',
   artEdge: 'rgba(34, 28, 46, 0.1)',
   // The hero cover's glow is a blurred copy of the cover itself; the page behind it is lit by another.
   coverGlowOpacity: 0.55,
@@ -43,8 +55,6 @@ const light = {
   // cover no longer turns the cream page gray, and a gray one leaves it as it is.
   ambientOpacity: 0.45,
   ambientBlend: 'color' as 'color' | 'normal',
-  /** The wash behind a shelf tile: lighter than the page's, since text sits right on it. */
-  tileWashOpacity: 0.4,
   scrim: 'rgba(20, 14, 28, 0.45)',
   /** The full-screen cover view is dark in both schemes, so the picture is the only thing lit. */
   lightbox: 'rgba(0, 0, 0, 0.94)',
@@ -56,7 +66,6 @@ const light = {
 const dark: typeof light = {
   bg: '#15111C',
   surface: '#201A29',
-  surfaceOverArt: 'rgba(32, 26, 41, 0.72)',
   fill: '#2A2335',
   ink: '#F6EFE2',
   inkSoft: '#B9B0C5',
@@ -71,18 +80,24 @@ const dark: typeof light = {
   mint: '#34C79D',
   pink: '#D978EA',
   highlightInk: '#15111C',
+  titleMark: '#34C79D',
+  onTitleMark: '#15111C',
+  artistMark: '#D978EA',
+  onArtistMark: '#15111C',
   star: '#EE8BFF',
   starOther: '#F2B84B',
   record: '#352C44',
   recordGroove: '#54496A',
   recordRim: '#9A8FB0',
+  recordLabel: '#D978EA',
+  recordRing: '#34C79D',
+  onRecordLabel: '#15111C',
   // The cover gets a light hairline, and its glow is stronger than in light, where a shadow would vanish.
   artEdge: 'rgba(255, 255, 255, 0.18)',
   coverGlowOpacity: 0.8,
   // Text sits right on this one (Today's date and labels), so a white cover must leave ink readable over it.
   ambientOpacity: 0.35,
   ambientBlend: 'normal',
-  tileWashOpacity: 0.3,
   scrim: 'rgba(0, 0, 0, 0.6)',
   lightbox: 'rgba(0, 0, 0, 0.94)',
   onLightbox: '#FFFFFF',
@@ -91,19 +106,32 @@ const dark: typeof light = {
 
 export type Colors = typeof light;
 
+/** The app's own colors, whatever album is on the page. */
+export const schemes = { light, dark };
+
+/** The colors of the album whose part of the page this is, or null outside one (AlbumTheme.tsx). */
+export const AlbumColorsContext = createContext<Colors | null>(null);
+
 export function useColors(): Colors {
-  return useScheme() === 'dark' ? dark : light;
+  const album = useContext(AlbumColorsContext);
+  const own = schemes[useScheme()];
+  return album ?? own;
 }
 
 export const font = {
   display: 'BricolageGrotesque_800ExtraBold',
   heading: 'BricolageGrotesque_700Bold',
   semi: 'BricolageGrotesque_600SemiBold',
+  // The same typeface's narrow cuts, made for large sizes (assets/fonts): the marks over a cover and
+  // big page titles, headings on an album's page, and what someone wrote about it.
+  mark: 'BricolageRecords-Big',
+  condensed: 'BricolageRecords-Mid',
+  note: 'BricolageRecords-Note',
 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 export const radius = { sm: 8, md: 14, lg: 22, pill: 999 };
-export const size = { display: 34, title: 26, heading: 19, body: 16, small: 14, tiny: 12 };
+export const size = { poster: 60, display: 34, title: 26, heading: 19, body: 16, small: 14, tiny: 12, section: 24, note: 23, track: 18 };
 
 /** The widest a column of content gets on a big screen (the web app on a laptop). */
 export const READABLE = 620;
