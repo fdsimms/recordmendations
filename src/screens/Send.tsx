@@ -23,7 +23,7 @@ import { FindInApp } from '../ui/FindInApp';
 import { GroupPicker, queueFullNote } from '../ui/GroupPicker';
 import { Icon } from '../ui/Icon';
 import { ResultRow } from '../ui/ResultRow';
-import { Button, Card, Choice, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { Badge, Button, Card, Choice, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { ClubTile } from '../ui/ClubTile';
 import { accountCorner } from '../ui/AccountMenu';
 import { font, space, useColors } from '../ui/theme';
@@ -190,7 +190,8 @@ export function SendScreen() {
                 key={r.appleId}
                 art={r.artworkUrl}
                 title={r.title}
-                detail={[r.artist, r.year, r.trackCount ? `${r.trackCount} songs` : null].filter(Boolean).join(' · ')}
+                details={[r.artist, r.year ? String(r.year) : null]}
+                length={r.trackCount ? `${r.trackCount} ${r.trackCount === 1 ? 'song' : 'songs'}` : null}
                 busy={opening === r.appleId}
                 onPress={() => void choose({ appleId: r.appleId! }, r.appleId!)}
               />
@@ -231,7 +232,8 @@ export function SendScreen() {
                       key={p.showId}
                       art={p.artworkUrl}
                       title={p.title}
-                      detail={[p.artist, p.episodeCount ? `${p.episodeCount} episodes` : null].filter(Boolean).join(' · ')}
+                      details={[p.artist]}
+                      length={p.episodeCount ? `${p.episodeCount} ${p.episodeCount === 1 ? 'episode' : 'episodes'}` : null}
                       busy={false}
                       onPress={() => setShow(p)}
                     />
@@ -298,8 +300,7 @@ function describeLink(p: ParsedLink) {
 }
 
 function EpisodeRow({ e, withShow, onPress, busy }: { e: EpisodeCandidate; withShow: boolean; onPress: () => void; busy: boolean }) {
-  const detail = [withShow ? e.show : null, e.released ? shortDate(e.released) : null, lengthLabel(e.durationMs)].filter(Boolean).join(' · ');
-  return <ResultRow art={e.artworkUrl} title={e.title} detail={detail} onPress={onPress} busy={busy} />;
+  return <ResultRow art={e.artworkUrl} title={e.title} details={[withShow ? e.show : null, e.released ? shortDate(e.released) : null]} length={lengthLabel(e.durationMs)} onPress={onPress} busy={busy} />;
 }
 
 /**
@@ -378,7 +379,7 @@ const ARROW_REACH = reach(30);
 
 function QueueRow({ r, club, first, last, onMove }: { r: QueuedRec; club: boolean; first: boolean; last: boolean; onMove: (by: -1 | 1) => void }) {
   const c = useColors();
-  const to = club ? 'On your turn' : r.to ? `For ${r.to.name}` : r.deliveredTo.length ? `For everyone · ${r.deliveredTo.map((p) => p.name).join(', ')} got it` : 'For everyone';
+  const to = club ? 'On your turn' : r.to ? `For ${r.to.name}` : 'For everyone';
   return (
     <Row gap={space.md}>
       <Pressable onPress={() => router.push(`/rec/${r.id}`)} style={({ pressed }) => ({ flex: 1, flexDirection: 'row', gap: space.md, alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>
@@ -390,10 +391,17 @@ function QueueRow({ r, club, first, last, onMove }: { r: QueuedRec; club: boolea
           <T v="small" soft numberOfLines={1}>
             {r.album.artist}
           </T>
-          <T v="small" color={first ? c.accent : c.inkSoft} numberOfLines={1}>
-            {first ? 'Next up · ' : ''}
-            {to}
-          </T>
+          <Row gap={6} wrap style={{ marginTop: first ? 4 : 0 }}>
+            {first ? <Badge label="Next up" /> : null}
+            <T v="small" soft numberOfLines={1} style={{ flexShrink: 1 }}>
+              {to}
+            </T>
+          </Row>
+          {!club && !r.to && r.deliveredTo.length ? (
+            <T v="small" soft numberOfLines={1}>
+              Sent to {r.deliveredTo.map((p) => p.name).join(', ')}
+            </T>
+          ) : null}
         </View>
       </Pressable>
       <View>

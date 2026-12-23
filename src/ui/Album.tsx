@@ -26,7 +26,7 @@ function albumFactLines(a: Pick<Album, 'kind' | 'year' | 'genre' | 'trackCount' 
   if (a.kind === 'video') return ['Video'];
   if (a.kind === 'mix') return ['Mix'];
   const minutes = a.tracks.reduce((n, t) => n + (t.ms ?? 0), 0);
-  return [a.year ? String(a.year) : null, a.genre, a.trackCount && !short ? `${a.trackCount} songs` : null, lengthLabel(minutes)].filter((x): x is string => !!x);
+  return [a.year ? String(a.year) : null, a.genre, a.trackCount && !short ? `${a.trackCount} ${a.trackCount === 1 ? 'song' : 'songs'}` : null, lengthLabel(minutes)].filter((x): x is string => !!x);
 }
 
 /**

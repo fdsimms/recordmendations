@@ -25,7 +25,7 @@ export function ListeningHints({ groupId, onPick, busyKey }: { groupId?: string;
         <Section key={l.userId} title={`${l.name} has been playing`}>
           <View style={{ gap: space.md }}>
             {l.albums.slice(0, PER_PERSON).map((a) => (
-              <ResultRow key={a.appleId} art={a.artworkUrl} title={a.title} detail={a.artist} busy={busyKey === a.appleId} onPress={() => onPick(a.appleId)} />
+              <ResultRow key={a.appleId} art={a.artworkUrl} title={a.title} details={[a.artist]} busy={busyKey === a.appleId} onPress={() => onPick(a.appleId)} />
             ))}
           </View>
         </Section>

@@ -4,6 +4,7 @@ import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { kindNoun, type HistoryItem, type ShelfReview } from '../../shared/types';
 import type { TileRater, TileRow } from '../../shared/shelf';
+import { Average } from '../ui/Average';
 import { Button, Row, T } from '../ui/kit';
 import { Stars } from '../ui/Stars';
 import { radius, space, useColors } from '../ui/theme';
@@ -35,7 +36,7 @@ export function RatingPopup({ h, row, onClose }: { h: HistoryItem; row: TileRow;
   );
 }
 
-function Header({ name, look, title, sub, dashed, onClose }: { name: string | null; look?: AvatarLook; title: string; sub?: string; dashed?: boolean; onClose: () => void }) {
+function Header({ name, look, title, sub, average, dashed, onClose }: { name: string | null; look?: AvatarLook; title: string; sub?: string; average?: number; dashed?: boolean; onClose: () => void }) {
   return (
     <Row style={{ alignItems: 'center' }}>
       {name || dashed ? <PersonDot name={name} look={look} size={36} dashed={dashed} /> : null}
@@ -46,6 +47,7 @@ function Header({ name, look, title, sub, dashed, onClose }: { name: string | nu
             {sub}
           </T>
         ) : null}
+        {average ? <Average label value={average} /> : null}
       </View>
       <Button label="Close" kind="secondary" small onPress={onClose} />
     </Row>
@@ -96,7 +98,7 @@ function Body({ h, row, onClose, onOpen }: { h: HistoryItem; row: TileRow; onClo
     case 'group':
       return (
         <>
-          <Header name={null} title={`${row.raters.length} people rated this`} sub={`Average ${row.average.toFixed(1)}`} onClose={onClose} />
+          <Header name={null} title={`${row.raters.length} people rated this`} average={row.average} onClose={onClose} />
           <View style={{ gap: space.md }}>
             {row.raters.map((r) => (
               <Rater key={r.who.id} rater={r} />

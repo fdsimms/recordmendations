@@ -4,19 +4,23 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 import type { ProfilePick } from '../../shared/types';
 import { AlbumArt } from './AlbumArt';
+import { Average } from './Average';
 import { T } from './kit';
 import { font, radius, space, useColors } from './theme';
 
 const ART = 100;
 
+/** A count, or an average rating, which gets its star. */
+export type ProfileStat = { label: string } & ({ value: string } | { average: number });
+
 /** Big numbers with a short label under each, side by side. */
-export function StatRow({ stats }: { stats: { value: string; label: string }[] }) {
+export function StatRow({ stats }: { stats: ProfileStat[] }) {
   const c = useColors();
   return (
     <View style={{ flexDirection: 'row', gap: space.md }}>
       {stats.map((s) => (
         <View key={s.label} style={{ flex: 1, gap: 2, alignItems: 'center', paddingVertical: space.lg, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }}>
-          <T v="title">{s.value}</T>
+          {'average' in s ? <Average big value={s.average} /> : <T v="title">{s.value}</T>}
           <T v="small" soft center>
             {s.label}
           </T>
@@ -35,7 +39,7 @@ export function PickGrid({ picks, showGroup }: { picks: ProfilePick[]; showGroup
           key={p.recId}
           onPress={() => router.push(`/rec/${p.recId}`)}
           accessibilityRole="button"
-          accessibilityLabel={`${p.album.title} by ${p.album.artist}`}
+          accessibilityLabel={`${p.album.title} by ${p.album.artist}${p.average === null ? '' : `, average rating ${p.average.toFixed(1)}`}`}
           style={{ width: ART, gap: 4 }}
         >
           <AlbumArt uri={p.album.artworkUrl} size={ART} wide={p.album.kind === 'video'} />
@@ -48,9 +52,7 @@ export function PickGrid({ picks, showGroup }: { picks: ProfilePick[]; showGroup
             </T>
           ) : null}
           {p.average !== null ? (
-            <T v="small" soft>
-              {p.average.toFixed(1)} stars
-            </T>
+            <Average value={p.average} />
           ) : null}
         </Pressable>
       ))}

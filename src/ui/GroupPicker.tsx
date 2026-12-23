@@ -19,7 +19,7 @@ export function GroupPicker({ groups, value, lined, onChange }: { groups: Group[
   return (
     <View style={{ gap: space.sm }}>
       <T level={2} v="label">Sending to</T>
-      <Choice options={groups.map((g) => ({ value: g.id, label: g.name }))} value={value} onChange={onChange} />
+      <Choice options={groups.map((g) => ({ value: g.id, label: g.name, color: g.color }))} value={value} onChange={onChange} />
       <T v="small" soft>
         {lined} of {QUEUE_MAX} lined up in {name}
       </T>

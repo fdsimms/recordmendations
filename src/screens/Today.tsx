@@ -340,7 +340,10 @@ function Backlog({ items, todayKey }: { items: Delivery[]; todayKey: string }) {
               {d.album.title}
             </T>
             <T v="small" soft numberOfLines={1}>
-              {dayLabel(d.dayKey, todayKey)} · {d.from.name}
+              {d.from.name}
+            </T>
+            <T v="small" soft numberOfLines={1}>
+              {dayLabel(d.dayKey, todayKey)}
             </T>
           </Pressable>
         ))}

@@ -19,7 +19,7 @@ export function GroupProfile({ groupId, memberCount }: { groupId: string; member
       <StatRow
         stats={[
           { value: String(data.albums), label: data.albums === 1 ? 'Album' : 'Albums' },
-          ...(data.average !== null ? [{ value: data.average.toFixed(1), label: 'Average rating' }] : []),
+          ...(data.average !== null ? [{ average: data.average, label: 'Average rating' }] : []),
           { value: String(memberCount), label: memberCount === 1 ? 'Person' : 'People' },
         ]}
       />

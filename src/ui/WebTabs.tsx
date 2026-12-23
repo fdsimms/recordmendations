@@ -1,6 +1,6 @@
 import type { Tabs } from 'expo-router';
 import React from 'react';
-import { Pressable, type PressableStateCallbackType, StyleSheet, Text, View } from 'react-native';
+import { Pressable, type PressableStateCallbackType, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { AccountButton } from './AccountMenu';
 import { Wordmark } from './Wordmark';
 import { font, size, space, useColors, useIsWide, WIDE } from './theme';
@@ -19,6 +19,7 @@ type TabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tab
 export function WebTabs({ state, descriptors, emitter, navigateToTab }: TabBarProps) {
   const c = useColors();
   const wide = useIsWide();
+  const { width } = useWindowDimensions();
   const column = { width: '100%', maxWidth: WIDE, alignSelf: 'center', paddingHorizontal: space.xl - 4 } as const;
   const open = (key: string) => {
     const focused = state.routes[state.index]?.key === key;
@@ -39,7 +40,7 @@ export function WebTabs({ state, descriptors, emitter, navigateToTab }: TabBarPr
   return (
     <View style={{ backgroundColor: c.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border }}>
       {wide ? null : <View style={[column, { paddingTop: space.lg }]}>{name(22)}</View>}
-      <View accessibilityRole="tablist" style={[column, { flexDirection: 'row', alignItems: 'stretch', gap: space.xl }]}>
+      <View accessibilityRole="tablist" style={[column, { flexDirection: 'row', alignItems: 'stretch', gap: width < 360 ? space.md : space.xl }]}>
         {wide ? <View style={{ marginRight: space.lg, paddingVertical: space.sm, alignSelf: 'center' }}>{name(18)}</View> : null}
         {state.routes.map((route, index) => {
           const focused = state.index === index;

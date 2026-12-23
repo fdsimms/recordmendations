@@ -21,8 +21,8 @@ import { GroupProfile } from './GroupProfile';
 import { GroupReports } from './GroupReports';
 import { CopyButton } from '../ui/CopyButton';
 import { ReportButton } from '../ui/Moderation';
-import { Avatar, Button, Card, Choice, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, Toggle } from '../ui/kit';
-import { radius, space, useColors } from '../ui/theme';
+import { Avatar, Badge, Button, Card, Choice, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, Toggle } from '../ui/kit';
+import { space, useColors } from '../ui/theme';
 import { reach, Touch } from '../ui/Touch';
 
 export function GroupScreen() {
@@ -130,11 +130,7 @@ export function GroupScreen() {
                     </T>
                   </Touch>
                   {isAdmin ? (
-                    <View style={{ backgroundColor: c.fill, borderRadius: radius.pill, paddingVertical: 2, paddingHorizontal: space.sm }}>
-                      <T v="label" color={c.accent} style={{ letterSpacing: 0.8 }}>
-                        Admin
-                      </T>
-                    </View>
+                    <Badge label="Admin" />
                   ) : null}
                 </Row>
                 {m.id !== me.id ? <ReportButton target={{ kind: 'person', id: m.id }} who={m} size={18} /> : null}
