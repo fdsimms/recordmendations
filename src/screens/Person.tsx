@@ -15,7 +15,6 @@ import { space } from '../ui/theme';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const since = (key: string) => `${MONTHS[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
-const stars = (n: number | null) => (n === null ? null : n.toFixed(1));
 
 export function PersonScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -23,12 +22,10 @@ export function PersonScreen() {
   if (error && !data) return <Screen><ErrorNote message={error} onRetry={reload} /></Screen>;
   if (!data) return <Screen><Loading /></Screen>;
   const name = data.isMe ? 'You' : data.person.name;
-  const average = stars(data.average);
-  const mine = stars(data.myAverage);
   const topStats = [
     ...(data.isMe ? [{ value: String(data.sent), label: 'Sent' }] : []),
     { value: String(data.groups.length), label: data.groups.length === 1 ? 'Club' : 'Clubs' },
-    ...(average ? [{ value: average, label: 'Average rating' }] : []),
+    ...(data.average !== null ? [{ average: data.average, label: 'Average rating' }] : []),
   ];
   return (
     <Screen>
@@ -57,7 +54,7 @@ export function PersonScreen() {
             stats={[
               { value: String(data.sent), label: 'Sent to you' },
               { value: String(data.sentToThem ?? 0), label: 'Sent to them' },
-              ...(mine ? [{ value: mine, label: 'Your average' }] : []),
+              ...(data.myAverage != null ? [{ average: data.myAverage, label: 'Your average' }] : []),
             ]}
           />
         </Section>

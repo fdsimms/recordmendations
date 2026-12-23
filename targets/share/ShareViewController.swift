@@ -357,18 +357,20 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
         }
       }
     }
-    let facts: String
+    let facts: [String?]
     switch album.kind {
-    case "episode": facts = ["Podcast episode", album.durationMs.map { "\(max(1, $0 / 60_000)) min" }].compactMap { $0 }.joined(separator: " · ")
-    case "video": facts = "Video"
-    case "mix": facts = "Mix"
-    default: facts = [album.year.map(String.init), album.trackCount.map { "\($0) songs" }].compactMap { $0 }.joined(separator: " · ")
+    case "episode": facts = ["Podcast episode", album.durationMs.map { "\(max(1, $0 / 60_000)) min" }]
+    case "video": facts = ["Video"]
+    case "mix": facts = ["Mix"]
+    default: facts = [album.year.map(String.init), album.trackCount.map { "\($0) \($0 == 1 ? "song" : "songs")" }]
     }
     let words = UIStackView(arrangedSubviews: [
       highlighted(album.title, style: .headline, color: Self.mint),
       highlighted(album.artist, style: .subheadline, color: Self.pink),
-      label(facts, style: .footnote, color: .secondaryLabel),
     ])
+    for fact in facts.compactMap({ $0 }) {
+      words.addArrangedSubview(label(fact, style: .footnote, color: .secondaryLabel))
+    }
     words.axis = .vertical
     words.spacing = 5
     let albumRow = UIStackView(arrangedSubviews: [cover, words])

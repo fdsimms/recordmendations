@@ -63,7 +63,7 @@ export function AppleMusicPicks({ onPick, busyKey }: { onPick: (appleId: string)
       ) : (
         <View style={{ gap: space.md }}>
           {albums.map((a) => (
-            <ResultRow key={a.appleId} art={a.artworkUrl} title={a.title} detail={a.artist} busy={busyKey === a.appleId} onPress={() => onPick(a.appleId)} />
+            <ResultRow key={a.appleId} art={a.artworkUrl} title={a.title} details={[a.artist]} busy={busyKey === a.appleId} onPress={() => onPick(a.appleId)} />
           ))}
         </View>
       )}

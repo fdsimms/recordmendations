@@ -8,7 +8,7 @@ import { useMe } from '../lib/session';
 import { useApi } from '../lib/useApi';
 import { AlbumArt } from '../ui/AlbumArt';
 import { ArtWash } from '../ui/ArtWash';
-import { Choice, ErrorNote, Loading, Screen, T } from '../ui/kit';
+import { Button, Card, Choice, ErrorNote, Loading, Screen, T } from '../ui/kit';
 import { accountCorner } from '../ui/AccountMenu';
 import { font, space, WIDE, WIDE_FROM } from '../ui/theme';
 import { SORT_LABEL, ShelfFilterPanel } from './ShelfFilters';
@@ -81,7 +81,11 @@ export function ShelfScreen() {
         </View>
       ) : null}
       {data && data.length === 0 ? (
-        <T soft>Albums you send and get will line up here, with what everyone thought of them.</T>
+        <Card>
+          <T v="heading">Nothing here yet</T>
+          <T soft>Albums you send and get will line up here, with what everyone thought of them.</T>
+          <Button label="Send an album" onPress={() => router.navigate('/send')} />
+        </Card>
       ) : null}
       {data && data.length > 0 && shown.length === 0 ? <T soft>Nothing here with those filters.</T> : null}
       {months.map(([month, items]) => (

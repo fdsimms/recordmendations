@@ -23,6 +23,7 @@ import { MomentQuote, PinnedMoment } from '../ui/MomentQuote';
 import { AlbumArt } from '../ui/AlbumArt';
 import { ArtLightbox } from '../ui/ArtLightbox';
 import { ArtGlow } from '../ui/ArtGlow';
+import { Average } from '../ui/Average';
 import { ListenedToggle } from '../ui/CheckBox';
 import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Columns, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, tap } from '../ui/kit';
@@ -146,9 +147,7 @@ export function RecScreen() {
         <Spot landing={landing} name="said">
           <Section title={isSender ? 'What they thought' : 'What the others thought'}>
             {ratings.length > 1 ? (
-              <T soft>
-                Average {(ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1)} stars from {ratings.length} ratings.
-              </T>
+              <Average label value={ratings.reduce((a, b) => a + b, 0) / ratings.length} count={ratings.length} />
             ) : null}
             {others.map((r) => (
               <ReviewCard key={r.userId} r={r} todayKey={todayKey} recId={data.id} />
@@ -288,7 +287,7 @@ function MyReview({ d, ratings, canPost, onChange, onOpened }: { d: Delivery; ra
       {settled ? (
         <T selectable>{d.mine.note}</T>
       ) : (
-        <Field value={note} onChangeText={onNote} placeholder="What did you think?" multiline maxLength={NOTE_MAX} autoFocus={editing} hint={note.length > NOTE_MAX - 100 ? `${note.length}/${NOTE_MAX}` : undefined} />
+        <Field value={note} onChangeText={onNote} placeholder="What did you think?" multiline maxLength={NOTE_MAX} autoFocus={editing} />
       )}
       <ListenedToggle on={!!d.mine.listenedAt} label="Mark as listened" onPress={() => void save({ listened: !d.mine.listenedAt })} />
       {/* The button appears once there's something to send, as on Today, rather than waiting disabled under an empty form. */}
@@ -492,8 +491,8 @@ function SenderTools({ rec, onChanged }: { rec: RecDetail; onChanged: () => void
   if (editing) {
     return (
       <View style={{ gap: space.lg }}>
-        <Field label="Your note" value={note} onChangeText={setNote} multiline maxLength={REC_NOTE_MAX} placeholder="Why they'll like it" hint={`${note.length}/${REC_NOTE_MAX}`} autoFocus />
-        <Field label="What it means to me" value={meaning} onChangeText={setMeaning} multiline maxLength={REC_MEANING_MAX} hint={`${meaning.length}/${REC_MEANING_MAX}`} />
+        <Field label="Your note" value={note} onChangeText={setNote} multiline maxLength={REC_NOTE_MAX} placeholder="Why they'll like it" autoFocus />
+        <Field label="What it means to me" value={meaning} onChangeText={setMeaning} multiline maxLength={REC_MEANING_MAX} />
         {rec.album.tracks.length > 0 ? (
           <View style={{ gap: space.md }}>
             <T level={2} v="label">My favorite tracks</T>

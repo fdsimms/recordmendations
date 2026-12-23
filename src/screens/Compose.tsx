@@ -138,7 +138,6 @@ export function ComposeScreen() {
         placeholder="e.g. Put this on for your run."
         multiline
         maxLength={REC_NOTE_MAX}
-        hint={`${note.length}/${REC_NOTE_MAX}`}
       />
       <Field
         label="What it means to me"
@@ -148,7 +147,6 @@ export function ComposeScreen() {
         placeholder="e.g. I played this on repeat the summer I moved."
         multiline
         maxLength={REC_MEANING_MAX}
-        hint={`${meaning.length}/${REC_MEANING_MAX}`}
       />
       {a.tracks.length > 0 ? (
         <View style={{ gap: space.md }}>

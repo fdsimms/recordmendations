@@ -343,12 +343,17 @@ export function IconButton({ icon, onPress, label, color, size: s = 22, filled, 
   );
 }
 
-/** A labelled text input. `optional` adds "(optional)" to the label; the placeholder holds only an example ("e.g. ..."). */
-export function Field({ label, optional, hint, error, style, ...props }: TextInputProps & { label?: string; optional?: boolean; hint?: string; error?: string | null }) {
+/**
+ * A labelled text input. `optional` adds "(optional)" to the label; the placeholder holds only an
+ * example ("e.g. ..."). A long one with a `maxLength` counts characters once it's nearly full.
+ */
+export function Field({ label, optional, error, style, ...props }: TextInputProps & { label?: string; optional?: boolean; error?: string | null }) {
   const c = useColors();
   const [focused, setFocused] = React.useState(false);
   const name = label && optional ? `${label} (optional)` : label;
   const ring = error ? c.danger : c.accent;
+  const used = props.multiline && props.maxLength ? (props.value?.length ?? 0) : 0;
+  const counter = props.maxLength && used >= props.maxLength - Math.min(100, props.maxLength / 5) ? `${used}/${props.maxLength}` : undefined;
   return (
     <View style={{ gap: space.sm }}>
       {name ? <T v="label">{name}</T> : null}
@@ -383,7 +388,7 @@ export function Field({ label, optional, hint, error, style, ...props }: TextInp
           style,
         ]}
       />
-      {error ? <T v="small" color={c.danger}>{error}</T> : hint ? <T v="small" soft style={{ textAlign: 'right' }}>{hint}</T> : null}
+      {error ? <T v="small" color={c.danger}>{error}</T> : counter ? <T v="small" soft style={{ textAlign: 'right' }}>{counter}</T> : null}
     </View>
   );
 }
@@ -458,6 +463,18 @@ export function Toggle({ label, hint, value, onChange }: { label: string; hint?:
         <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: value ? c.onAccent : c.onLightbox }} />
       </View>
     </Pressable>
+  );
+}
+
+/** A word or two that marks a row ("Admin", "Next up"). It isn't tapped. */
+export function Badge({ label }: { label: string }) {
+  const c = useColors();
+  return (
+    <View style={{ backgroundColor: c.fill, borderRadius: radius.pill, paddingVertical: 2, paddingHorizontal: space.sm }}>
+      <T v="label" color={c.accent} style={{ letterSpacing: 0.8 }}>
+        {label}
+      </T>
+    </View>
   );
 }
 

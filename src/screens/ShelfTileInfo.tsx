@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { tileRows, type TileRow } from '../../shared/shelf';
 import type { HistoryItem } from '../../shared/types';
+import { Average } from '../ui/Average';
 import { Icon, Star } from '../ui/Icon';
 import { Avatar, T } from '../ui/kit';
 import { Stars } from '../ui/Stars';
@@ -109,13 +110,7 @@ function RowContent({ row }: { row: TileRow }) {
               </View>
             ))}
           </View>
-          <Star size={12} filled color={c.starOther} outline={c.border} />
-          <T v="small" style={{ fontFamily: font.semi }}>
-            {row.average.toFixed(1)}
-          </T>
-          <T v="small" soft>
-            ({row.raters.length})
-          </T>
+          <Average value={row.average} count={row.raters.length} />
         </>
       );
   }
