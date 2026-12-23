@@ -9,7 +9,7 @@ import { Pressable, View } from 'react-native';
 import { albumDayKey, dayLabel } from '../../shared/day';
 import { lyricsSearchUrl } from '../../shared/links';
 import type { RecSpot } from '../../shared/recPath';
-import { COMMENT_MAX, kindNoun, NOTE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, trackKey, type Delivery, type Me, type RecDetail, type Review, type Track } from '../../shared/types';
+import { COMMENT_MAX, kindNoun, NOTE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, trackKey, type Delivery, type Me, type Person, type RecDetail, type Review, type Track } from '../../shared/types';
 import { del, messageOf, patch, post } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
 import { useAlbumPlayback } from '../lib/albumPlayback';
@@ -29,7 +29,7 @@ import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Columns, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, tap } from '../ui/kit';
 import { Spot, useLanding } from '../ui/Landing';
 import { ReportButton } from '../ui/Moderation';
-import { FavoriteTracks, SenderChip } from '../ui/SenderChip';
+import { FavoriteMark, FavoriteTracks, SenderChip } from '../ui/SenderChip';
 import { ScrolledTitle, useTitleOnScroll } from '../ui/ScrolledTitle';
 import { Stars, ratingWord } from '../ui/Stars';
 import { TrackPicker } from '../ui/TrackPicker';
@@ -138,7 +138,7 @@ export function RecScreen() {
           </Card>
         </Section>
       ) : null}
-      <Tracklist recId={data.id} album={data.album} me={me} artist={data.album.artist} tracks={data.album.tracks} mine={mine} reviews={others} pickedBy={{ name: data.from.name, keys: data.favoriteTracks, lines: data.favoriteLines, own: isSender }} onChange={setMine} />
+      <Tracklist recId={data.id} album={data.album} me={me} artist={data.album.artist} tracks={data.album.tracks} mine={mine} reviews={others} pickedBy={{ from: data.from, keys: data.favoriteTracks, lines: data.favoriteLines, own: isSender }} onChange={setMine} />
     </>
   );
   const rest = (
@@ -196,7 +196,7 @@ export function RecScreen() {
   );
 }
 
-/** "Arrived today", "Arrived Saturday": when it reached you, which isn't a fact about the album, so it isn't one of its chips. */
+/** "Arrived today", "Arrived Saturday": when it reached you, which isn't a fact about the album, so it isn't one of its facts. */
 function arrivedLabel(dayKey: string, todayKey: string): string {
   const day = dayLabel(dayKey, todayKey);
   return `Arrived ${day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : day}`;
@@ -312,11 +312,11 @@ function MyReview({ d, ratings, canPost, onChange, onOpened }: { d: Delivery; ra
 }
 
 /**
- * `pickedBy` is the sender's own favorites: a line under the title for the people they sent it to, a heart for the sender.
+ * `pickedBy` is the sender's own favorites: their picture with a heart beside the title for the people they sent it to, a heart for the sender.
  * For an Apple Music album that plays in the app a row is a button: tap a track to play from it, and
  * the playing one holds the scrubber and controls (useAlbumPlayback).
  */
-function Tracklist({ recId, album, me, artist, tracks, mine, reviews, pickedBy, onChange }: { recId: string; album: RecDetail['album']; me: Me; artist: string; tracks: Track[]; mine: Delivery | null; reviews: Review[]; pickedBy: { name: string; keys: string[]; lines: Record<string, string>; own: boolean }; onChange: (d: Delivery) => void }) {
+function Tracklist({ recId, album, me, artist, tracks, mine, reviews, pickedBy, onChange }: { recId: string; album: RecDetail['album']; me: Me; artist: string; tracks: Track[]; mine: Delivery | null; reviews: Review[]; pickedBy: { from: Person; keys: string[]; lines: Record<string, string>; own: boolean }; onChange: (d: Delivery) => void }) {
   const c = useColors();
   const playback = useAlbumPlayback(recId, album, me);
   const discs = new Set(tracks.map((t) => t.disc)).size > 1;
@@ -340,11 +340,6 @@ function Tracklist({ recId, album, me, artist, tracks, mine, reviews, pickedBy, 
       {playback && tracks.length && !playback.current ? (
         <T v="small" soft>
           Tap a track to play it.
-        </T>
-      ) : null}
-      {mine && tracks.length ? (
-        <T v="small" soft>
-          Tap the heart on your favorites.
         </T>
       ) : null}
       <Card style={{ gap: 0, paddingVertical: space.sm }}>
@@ -374,17 +369,15 @@ function Tracklist({ recId, album, me, artist, tracks, mine, reviews, pickedBy, 
               </View>
               {pickedBy.own ? <View style={{ width: 16 }}>{senderLoves ? <Icon name="heart" size={16} color={c.star} fill={c.star} /> : null}</View> : null}
               <View style={{ flex: 1 }}>
-                <T numberOfLines={2} color={isCur ? c.accent : undefined} style={isCur ? { fontFamily: font.semi } : undefined}>
-                  {t.title}
-                </T>
+                <Row gap={space.sm}>
+                  <T numberOfLines={2} color={isCur ? c.accent : undefined} style={[{ flexShrink: 1 }, isCur && { fontFamily: font.semi }]}>
+                    {t.title}
+                  </T>
+                  {senderLoves && !pickedBy.own ? <FavoriteMark from={pickedBy.from} /> : null}
+                </Row>
                 {pickedBy.own && pickedBy.lines[key] ? (
                   <T v="small" soft>
                     "{pickedBy.lines[key]}"
-                  </T>
-                ) : null}
-                {senderLoves && !pickedBy.own ? (
-                  <T v="small" color={c.accent}>
-                    ♥ {pickedBy.name}'s favorite
                   </T>
                 ) : null}
                 {lovedBy.length ? (
@@ -415,10 +408,11 @@ function Tracklist({ recId, album, me, artist, tracks, mine, reviews, pickedBy, 
                 ) : (
                   lead
                 )}
-                <Touch onPress={() => void openLink(lyricsSearchUrl(artist, t.title))} hitSlop={reach(18)} accessibilityRole="link" accessibilityLabel={`Lyrics for ${t.title}`}>
-                  <Icon name="note" size={18} color={c.inkFaint} />
+                <Touch onPress={() => void openLink(lyricsSearchUrl(artist, t.title))} hitSlop={reach(20)} accessibilityRole="link" accessibilityLabel={`Lyrics for ${t.title}`}>
+                  <Icon name="lyrics" size={20} color={c.inkSoft} strokeWidth={1.8} />
                 </Touch>
-                <T v="small" soft>
+                {/* Digits of one width, so the lyrics buttons beside them line up down the list. */}
+                <T v="small" soft style={{ fontVariant: ['tabular-nums'] }}>
                   {duration(t.ms)}
                 </T>
                 {mine ? (

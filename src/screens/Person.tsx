@@ -8,6 +8,7 @@ import React from 'react';
 import { View } from 'react-native';
 import type { PersonProfile } from '../../shared/types';
 import { useApi } from '../lib/useApi';
+import { Facts } from '../ui/Facts';
 import { Avatar, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { PlayingLately } from '../ui/ListeningHints';
 import { Chip, PickGrid, StatRow } from '../ui/Profile';
@@ -68,11 +69,7 @@ export function PersonScreen() {
       )}
       {data.genres.length > 0 ? (
         <Section title={data.isMe ? 'You send' : `${data.person.name} sends`}>
-          <Row wrap gap={space.sm}>
-            {data.genres.map((g) => (
-              <Chip key={g} label={g} />
-            ))}
-          </Row>
+          <Facts facts={data.genres} />
         </Section>
       ) : null}
       {!data.isMe ? <PlayingLately personId={data.person.id} /> : null}

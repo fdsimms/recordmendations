@@ -8,7 +8,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { CADENCES, hourLabel, WEEKDAY_NAMES, type Cadence } from '../../shared/day';
 import { SHARE_KINDS, type Group, type ShareKind } from '../../shared/types';
-import { del, messageOf, patch, post, put } from '../lib/api';
+import { del, messageOf, patch, post } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
 import { inviteLink } from '../lib/links';
 import { shareLink } from '../lib/share';
@@ -16,19 +16,17 @@ import { inviteMessage } from '../lib/inviteText';
 import { MODE_HINT, MODE_TITLE, ModeOptions } from './ModeOptions';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
+import { ClubMembers } from './ClubMembers';
 import { GroupColor } from './GroupColor';
 import { GroupProfile } from './GroupProfile';
 import { GroupReports } from './GroupReports';
 import { CopyButton } from '../ui/CopyButton';
-import { ReportButton } from '../ui/Moderation';
-import { Avatar, Badge, Button, Card, Choice, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, Toggle } from '../ui/kit';
-import { space, useColors } from '../ui/theme';
-import { reach, Touch } from '../ui/Touch';
+import { Button, Card, Choice, Divider, ErrorNote, Field, Loading, Row, Screen, Section, T, Toggle } from '../ui/kit';
+import { space } from '../ui/theme';
 
 export function GroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const me = useMe();
-  const c = useColors();
   const { data: groups, error, reload } = useApi<Group[]>('/groups');
   const g = groups?.find((x) => x.id === id);
   const [name, setName] = useState<string | null>(null);
@@ -40,14 +38,6 @@ export function GroupScreen() {
   const link = inviteLink(g.inviteCode);
   const admin = g.admins.includes(me.id);
   const adminNames = names(g.members.filter((m) => g.admins.includes(m.id)).map((m) => (m.id === me.id ? 'you' : m.name)));
-  const setAdmin = async (memberId: string, value: boolean) => {
-    try {
-      await put(`/groups/${g.id}/admins/${memberId}`, { admin: value });
-      invalidate();
-    } catch (e) {
-      notify("Couldn't change who's an admin", messageOf(e));
-    }
-  };
   return (
     <Screen keyboard>
       <Stack.Screen options={{ title: g.name }} />
@@ -110,72 +100,7 @@ export function GroupScreen() {
         </Card>
       </Section>
 
-      <Section title={`${g.members.length} ${g.members.length === 1 ? 'person' : 'people'}`}>
-        <Card style={{ gap: space.lg }}>
-          {g.members.map((m, i) => {
-            const isAdmin = g.admins.includes(m.id);
-            const onlyAdmin = isAdmin && g.admins.length === 1;
-            return (
-            <View key={m.id} style={{ gap: space.md }}>
-              {i > 0 ? <Divider /> : null}
-              <Row>
-                <Touch hitSlop={reach(32)} onPress={() => router.push(`/person/${m.id}`)} accessibilityRole="button" accessibilityLabel={`${m.name}'s profile`}>
-                  <Avatar name={m.name} look={m.avatar} size={32} />
-                </Touch>
-                <Row gap={space.sm} style={{ flex: 1 }}>
-                  <Touch hitSlop={reach(44, 24)} onPress={() => router.push(`/person/${m.id}`)} accessibilityRole="button" style={{ flexShrink: 1 }}>
-                    <T style={{ flexShrink: 1 }} numberOfLines={1}>
-                      {m.name}
-                      {m.id === me.id ? ' (you)' : ''}
-                    </T>
-                  </Touch>
-                  {isAdmin ? (
-                    <Badge label="Admin" />
-                  ) : null}
-                </Row>
-                {m.id !== me.id ? <ReportButton target={{ kind: 'person', id: m.id }} who={m} size={18} /> : null}
-                {admin && m.id !== me.id ? (
-                  <IconButton
-                    icon="close"
-                    size={18}
-                    color={c.inkFaint}
-                    label={`Remove ${m.name}`}
-                    onPress={async () => {
-                      if (!(await confirm(`Remove ${m.name}?`, `They stop getting albums from ${g.name}. What they already got stays on their shelf.`, 'Remove'))) return;
-                      try {
-                        await del(`/groups/${g.id}/members/${m.id}`);
-                        invalidate();
-                      } catch (e) {
-                        notify("Couldn't remove them", messageOf(e));
-                      }
-                    }}
-                  />
-                ) : null}
-              </Row>
-              {admin && !onlyAdmin ? (
-                <Row style={{ paddingLeft: 32 + space.md }}>
-                  <Button
-                    small
-                    kind="ghost"
-                    style={{ paddingHorizontal: 0, paddingVertical: 2 }}
-                    label={isAdmin ? (m.id === me.id ? 'Stop being an admin' : 'Remove as admin') : 'Make admin'}
-                    onPress={async () => {
-                      if (!isAdmin && !(await confirm(`Make ${m.name} an admin?`, `They'll be able to change how ${g.name} works, rename it, make new invite links, remove people and choose admins.`, 'Make admin'))) return;
-                      await setAdmin(m.id, !isAdmin);
-                    }}
-                  />
-                </Row>
-              ) : null}
-            </View>
-            );
-          })}
-        </Card>
-        {admin && g.admins.length === 1 ? null : (
-          <T v="small" soft>
-            {admin ? `The admins are ${adminNames}.` : `${adminNames.charAt(0).toUpperCase()}${adminNames.slice(1)} ${g.admins.length === 1 ? 'is the admin' : 'are the admins'}: they can change how the club works, rename it and invite with a new link.`}
-          </T>
-        )}
-      </Section>
+      <ClubMembers g={g} admin={admin} adminNames={adminNames} />
 
       {admin ? <GroupReports groupId={g.id} /> : null}
 

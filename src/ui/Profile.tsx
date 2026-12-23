@@ -60,19 +60,15 @@ export function PickGrid({ picks, showGroup }: { picks: ProfilePick[]; showGroup
   );
 }
 
-/**
- * A small pill: a group that can be tapped, filled, or a fact like a genre, outlined like an album's
- * facts. Not the mint and pink highlighter, which is kept for album titles and artists.
- */
-export function Chip({ label, onPress }: { label: string; onPress?: () => void }) {
+/** A small filled pill to tap: a club, on someone's profile. A fact that isn't tapped is plain text (`Facts`). */
+export function Chip({ label, onPress }: { label: string; onPress: () => void }) {
   const c = useColors();
   return (
     <Pressable
-      disabled={!onPress}
       onPress={onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityRole="button"
       style={({ pressed }) => ({
-        backgroundColor: onPress ? c.fill : c.surface,
+        backgroundColor: c.fill,
         borderWidth: 1,
         borderColor: c.border,
         borderRadius: radius.pill,
@@ -81,7 +77,7 @@ export function Chip({ label, onPress }: { label: string; onPress?: () => void }
         opacity: pressed ? 0.8 : 1,
       })}
     >
-      <T v="small" color={onPress ? c.ink : c.inkSoft} style={onPress ? { fontFamily: font.semi } : undefined}>
+      <T v="small" color={c.ink} style={{ fontFamily: font.semi }}>
         {label}
       </T>
     </Pressable>

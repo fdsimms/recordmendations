@@ -22,6 +22,7 @@ const PATHS = {
   search: null,
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   note: null,
+  lyrics: 'M4 5h16v11h-7l-4.5 4v-4H4z M9.6 8.6c-1.4.4-1.9 1.3-1.9 3.2h2.2v-2 M15.4 8.6c-1.4.4-1.9 1.3-1.9 3.2h2.2v-2',
   clock: null,
   more: null,
   edit: 'M4 20h4L19 9l-4-4L4 16v4z M13.5 6.5l4 4',

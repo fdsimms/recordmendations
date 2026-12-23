@@ -15,13 +15,13 @@ import { AppleMusicSettings } from './AppleMusicSettings';
 import { AvatarPicker } from './AvatarPicker';
 import { TranscriptSettings } from './TranscriptSettings';
 import { BlockedPeople } from './BlockedPeople';
-import { Avatar, Button, Card, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
+import { Avatar, Button, Card, Columns, Divider, Field, ListRow, Screen, Section, T, Toggle } from '../ui/kit';
 import { ClubTile } from '../ui/ClubTile';
 import { accountCorner } from '../ui/AccountMenu';
 import { PickerRow } from '../ui/PickerRow';
 import { ALL_HOURS } from '../ui/HourChoice';
 import { useAppearance, type AppearanceChoice } from '../ui/appearance';
-import { space } from '../ui/theme';
+import { space, useIsWide } from '../ui/theme';
 import { JoinWithCodeButton } from './Join';
 import { StatusKeyCard } from './StatusKeyCard';
 
@@ -30,6 +30,7 @@ export function SettingsScreen() {
   const { updateMe, signOut, forget } = useSession();
   const { data: groups } = useApi<Group[]>('/groups');
   const appearance = useAppearance();
+  const wide = useIsWide();
   const [name, setName] = useState(me.name);
   const [pickingAvatar, setPickingAvatar] = useState(false);
   const [permission, setPermission] = useState<'granted' | 'denied' | 'undetermined'>('undetermined');
@@ -46,9 +47,8 @@ export function SettingsScreen() {
   };
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-  return (
-    <Screen topInset corner={accountCorner} keyboard>
-      <T v="display">Settings</T>
+  const you = (
+    <>
       <Section title="Clubs">
         <Card style={{ gap: space.sm }}>
           {groups?.map((g) => (
@@ -96,7 +96,10 @@ export function SettingsScreen() {
           }}
         />
       ) : null}
-
+    </>
+  );
+  const listening = (
+    <>
       <Section title="Listening">
         <Card style={{ gap: space.lg }}>
           <PickerRow label="Open albums in" options={SERVICES.map((s) => ({ value: s, label: SERVICE_NAMES[s] }))} value={me.service} onChange={(service) => void save({ service })} />
@@ -163,14 +166,16 @@ export function SettingsScreen() {
           </T>
         </Card>
       </Section>
-
-      <BlockedPeople />
-
-      {/* Another app reading what's due, which most people never use, so it sits near the end rather than among the everyday settings. */}
-      <Section title="Connections">
-        <StatusKeyCard />
-      </Section>
-
+    </>
+  );
+  // Another app reading what's due, which most people never use, so it sits near the end rather than among the everyday settings.
+  const connections = (
+    <Section title="Connections">
+      <StatusKeyCard />
+    </Section>
+  );
+  const account = (
+    <>
       <Section title="Account">
         <View style={{ gap: space.lg }}>
           <Button label="Sign out" kind="secondary" onPress={() => void signOut()} />
@@ -194,6 +199,37 @@ export function SettingsScreen() {
       <Section title="About">
         <AboutLinks />
       </Section>
+    </>
+  );
+
+  return (
+    <Screen wide topInset corner={accountCorner} keyboard>
+      <T v="display">Settings</T>
+      {wide ? (
+        <Columns
+          main={
+            <>
+              {listening}
+              {connections}
+            </>
+          }
+          side={
+            <>
+              {you}
+              <BlockedPeople />
+              {account}
+            </>
+          }
+        />
+      ) : (
+        <>
+          {you}
+          {listening}
+          <BlockedPeople />
+          {connections}
+          {account}
+        </>
+      )}
     </Screen>
   );
 }
