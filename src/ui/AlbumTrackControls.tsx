@@ -3,10 +3,11 @@
  * (Rec.tsx's Tracklist, driven by useAlbumPlayback), plus the bars that stand in for its number
  * while it plays.
  */
-import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, Pressable, View } from 'react-native';
 import type { AlbumPlayback } from '../lib/albumPlayback';
 import { seekAppleMusic } from '../lib/appleMusic';
+import { useReduceMotion } from '../lib/useReduceMotion';
 import { Icon } from './Icon';
 import { IconButton, Row, tap } from './kit';
 import { Scrubber } from './Scrubber';
@@ -21,16 +22,10 @@ const BAR_LOOPS = [
 
 export function PlayingBars({ color }: { color: string }) {
   const heights = useRef(BAR_LOOPS.map((b) => new Animated.Value(b.low + (b.high - b.low) / 2))).current;
-  const [still, setStill] = useState(false);
+  const still = useReduceMotion();
 
   useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setStill);
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
-    return () => sub.remove();
-  }, []);
-
-  useEffect(() => {
-    if (still) return;
+    if (still !== false) return;
     const loops = heights.map((h, i) => {
       const { low, high, duration } = BAR_LOOPS[i];
       return Animated.loop(

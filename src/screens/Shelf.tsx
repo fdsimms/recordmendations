@@ -86,35 +86,37 @@ export function ShelfScreen() {
       {data && data.length > 0 && shown.length === 0 ? <T soft>Nothing here with those filters.</T> : null}
       {months.map(([month, items]) => (
         <View key={month} style={{ gap: space.lg }}>
-          <T v="label">{month}</T>
+          <T level={2} v="label">{month}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
             {items.map((h) => {
               return (
-                <Pressable
-                  key={`${h.direction}-${h.recId}`}
-                  onPress={() => router.push(`/rec/${h.recId}`)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${h.album.title} by ${h.album.artist}, ${pickLabel(h)}`}
-                  style={({ pressed }) => ({ width: tile, gap: 4, opacity: pressed ? 0.7 : 1 })}
-                >
+                // The album and its ratings are separate buttons, one above the other: VoiceOver can't reach a button inside another.
+                <View key={`${h.direction}-${h.recId}`} style={{ width: tile }}>
                   <ArtWash uri={h.album.artworkUrl} bleed={WASH_BLEED} />
-                  <View>
-                    <AlbumArt uri={h.album.artworkUrl} size={tile} radius={8} />
-                    <PickBadge h={h} />
-                  </View>
-                  <T v="small" numberOfLines={2} style={{ fontFamily: font.semi }}>
-                    {h.album.title}
-                  </T>
-                  {h.album.kind !== 'album' ? (
-                    <T v="small" soft numberOfLines={1}>
-                      {KIND_LABEL[h.album.kind]}
+                  <Pressable
+                    onPress={() => router.push(`/rec/${h.recId}`)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${h.album.title} by ${h.album.artist}, ${pickLabel(h)}`}
+                    style={({ pressed }) => ({ gap: 4, opacity: pressed ? 0.7 : 1 })}
+                  >
+                    <View>
+                      <AlbumArt uri={h.album.artworkUrl} size={tile} radius={8} />
+                      <PickBadge h={h} />
+                    </View>
+                    <T v="small" numberOfLines={2} style={{ fontFamily: font.semi }}>
+                      {h.album.title}
                     </T>
-                  ) : null}
-                  <T v="small" soft numberOfLines={2}>
-                    {h.album.artist}
-                  </T>
+                    {h.album.kind !== 'album' ? (
+                      <T v="small" soft numberOfLines={1}>
+                        {KIND_LABEL[h.album.kind]}
+                      </T>
+                    ) : null}
+                    <T v="small" soft numberOfLines={2}>
+                      {h.album.artist}
+                    </T>
+                  </Pressable>
                   <TileRatings h={h} />
-                </Pressable>
+                </View>
               );
             })}
           </View>

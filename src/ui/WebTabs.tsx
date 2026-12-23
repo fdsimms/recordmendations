@@ -48,7 +48,7 @@ export function WebTabs({ state, descriptors, emitter, navigateToTab }: TabBarPr
             <Pressable
               key={route.key}
               accessibilityRole="tab"
-              accessibilityState={{ selected: focused }}
+              aria-selected={focused}
               onPress={() => open(route.key)}
               style={(state: PressableStateCallbackType & { hovered?: boolean }) => ({
                 paddingVertical: space.lg,

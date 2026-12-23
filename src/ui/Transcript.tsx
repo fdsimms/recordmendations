@@ -5,10 +5,11 @@
  * draws nothing for an episode whose show publishes none. It only reads: nothing here is ever a rating.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { Platform, Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { formatClock } from '../../shared/embed';
 import { lineAt, type TranscriptLine } from '../../shared/transcript';
 import { useApi } from '../lib/useApi';
+import { useReduceMotion } from '../lib/useReduceMotion';
 import { usePlayer, type PlayerTrack } from '../lib/player';
 import { Button, Card, Row, T, tap } from './kit';
 import type { PinProps } from './MediaPlayer';
@@ -26,6 +27,7 @@ export function Transcript({ recId, track, mine, pin }: { recId: string; track: 
   const p = usePlayer();
   const c = useColors();
   const scroll = useRef<ScrollViewInstance>(null);
+  const still = useReduceMotion();
   const tops = useRef<Record<number, number>>({});
   const [picked, setPicked] = useState<number | null>(null);
   // Following stops when the person scrolls the list themselves, and comes back with a button.
@@ -35,14 +37,14 @@ export function Transcript({ recId, track, mine, pin }: { recId: string; track: 
 
   useEffect(() => {
     const top = tops.current[current];
-    if (follow && top !== undefined) scroll.current?.scrollTo({ y: Math.max(0, top - 48), animated: true });
-  }, [current, follow]);
+    if (follow && top !== undefined) scroll.current?.scrollTo({ y: Math.max(0, top - 48), animated: still === false });
+  }, [current, follow, still]);
 
   if (lines.length === 0) return null;
   return (
     <Card style={{ gap: space.md }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <T v="heading">Transcript</T>
+        <T level={2} v="heading">Transcript</T>
         {mine && !follow ? <Button small kind="secondary" label="Follow along" onPress={() => setFollow(true)} /> : null}
       </Row>
       <T v="small" soft>
@@ -60,6 +62,7 @@ export function Transcript({ recId, track, mine, pin }: { recId: string; track: 
                 accessibilityRole="button"
                 accessibilityLabel={`${formatClock(line.at)}. ${line.text}`}
                 accessibilityState={{ selected: open }}
+                aria-expanded={Platform.OS === 'web' ? open : undefined}
                 onLayout={(e) => {
                   tops.current[i] = e.nativeEvent.layout.y;
                 }}

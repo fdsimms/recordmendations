@@ -64,7 +64,7 @@ export function ComposeScreen() {
   if (groups.length === 0 && allGroups!.length > 0) {
     return (
       <Screen>
-        <T v="heading">None of your clubs take {a.kind === 'episode' ? 'podcast episodes' : a.kind === 'album' ? 'albums' : 'videos and mixes'}</T>
+        <T level={2} v="heading">None of your clubs take {a.kind === 'episode' ? 'podcast episodes' : a.kind === 'album' ? 'albums' : 'videos and mixes'}</T>
         <T soft>Whoever started a club can change what it shares on the club's page, under "Shareables".</T>
         <Button label="Back" kind="secondary" onPress={() => router.back()} />
       </Screen>
@@ -73,7 +73,7 @@ export function ComposeScreen() {
   if (groups.length === 0) {
     return (
       <Screen>
-        <T v="heading">Start a club first</T>
+        <T level={2} v="heading">Start a club first</T>
         <T soft>Albums go to the people in a club. Start one and invite them.</T>
         <Button label="Start a club" onPress={() => router.replace('/group-new')} />
       </Screen>
@@ -105,13 +105,13 @@ export function ComposeScreen() {
       <View style={{ gap: space.lg, alignItems: 'center' }}>
         <AlbumArt uri={a.artworkUrl} size={a.kind === 'video' ? 280 : 180} wide={a.kind === 'video'} record={a.kind === 'album'} />
         <View style={{ alignSelf: 'stretch', gap: space.md }}>
-          <AlbumTitle album={a} big />
+          <AlbumTitle album={a} big level={2} />
           <AlbumFacts album={a} />
         </View>
       </View>
       {groups.length > 1 ? (
         <View style={{ gap: space.lg }}>
-          <T v="label">Club</T>
+          <T level={2} v="label">Club</T>
           <Choice options={groups.map((g) => ({ value: g.id as string | null, label: g.name, color: g.color }))} value={groupId} onChange={(v) => setGroupId(v)} />
         </View>
       ) : null}
@@ -119,7 +119,7 @@ export function ComposeScreen() {
         clubHint ? <T soft>{clubHint}</T> : null
       ) : others.length > 1 ? (
         <View style={{ gap: space.lg }}>
-          <T v="label">For</T>
+          <T level={2} v="label">For</T>
           <Choice options={[{ value: null as string | null, label: 'Everyone' }, ...others.map((o) => ({ value: o.id as string | null, label: o.name }))]} value={to} onChange={setTo} />
           <T v="small" soft>
             {to ? 'Only they get it.' : 'Each of them gets it on a day of its own, when it comes up in your queue.'}
@@ -152,7 +152,7 @@ export function ComposeScreen() {
       />
       {a.tracks.length > 0 ? (
         <View style={{ gap: space.md }}>
-          <T v="label">My favorite tracks (optional)</T>
+          <T level={2} v="label">My favorite tracks (optional)</T>
           <T v="small" soft>
             Check the ones you love most.
           </T>

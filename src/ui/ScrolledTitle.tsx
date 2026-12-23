@@ -19,7 +19,7 @@ export function ScrolledTitle({ title, subtitle, shown }: { title: string; subti
     Animated.timing(opacity, { toValue: shown ? 1 : 0, duration: 180, useNativeDriver: Platform.OS !== 'web' }).start();
   }, [shown, opacity]);
   return (
-    <Animated.View style={{ opacity, alignItems: 'center', maxWidth: 240 }} accessibilityElementsHidden={!shown} importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}>
+    <Animated.View style={{ opacity, alignItems: 'center', maxWidth: 240 }} aria-hidden={!shown}>
       <T v="heading" numberOfLines={1} center style={{ fontSize: 17, lineHeight: 22 }}>
         {title}
       </T>

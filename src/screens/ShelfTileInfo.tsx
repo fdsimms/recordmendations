@@ -29,6 +29,7 @@ export function PickBadge({ h }: { h: HistoryItem }) {
 }
 
 const DOT = 20;
+const ROW = 32;
 
 function rowLabel(row: TileRow): string {
   switch (row.kind) {
@@ -51,9 +52,10 @@ export function TileRatings({ h }: { h: HistoryItem }) {
   const [open, setOpen] = useState<TileRow | null>(null);
   if (rows.length === 0) return null;
   return (
-    <View style={{ gap: 4 }}>
+    <View>
       {rows.map((row, i) => (
-        <Pressable key={i} onPress={() => setOpen(row)} hitSlop={8} accessibilityRole="button" accessibilityLabel={rowLabel(row)} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: DOT + 2 }}>
+        // The rows touch and run the tile's width, so a near miss lands on a rating and not on the album.
+        <Pressable key={i} onPress={() => setOpen(row)} accessibilityRole="button" accessibilityLabel={rowLabel(row)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: ROW, opacity: pressed ? 0.7 : 1 })}>
           <RowContent row={row} />
         </Pressable>
       ))}

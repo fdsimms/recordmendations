@@ -48,7 +48,7 @@ export function InvitedPage({ code, signedIn }: { code: string; signedIn: boolea
             <ErrorNote message={gone} />
           ) : (
             <>
-              <T v="title">{club ? `You're invited to ${club}` : "You're invited to a club"}</T>
+              <T level={2} v="title">{club ? `You're invited to ${club}` : "You're invited to a club"}</T>
               <T>One album a day, picked by someone who knows you. You'll line up albums for the others too.</T>
               {signedIn ? null : <T soft>Enter your email and we'll send you a code. There's no password to make.</T>}
             </>

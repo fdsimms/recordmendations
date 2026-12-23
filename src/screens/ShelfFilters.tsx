@@ -104,7 +104,7 @@ export function ShelfFilterPanel({
 function Group({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
-      <T v="label">{label}</T>
+      <T level={2} v="label">{label}</T>
       {children}
     </>
   );

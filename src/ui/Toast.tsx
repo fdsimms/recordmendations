@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FullWindowOverlay } from 'react-native-screens';
+import { useReduceMotion } from '../lib/useReduceMotion';
 import { AlbumArt } from './AlbumArt';
 import { Icon } from './Icon';
 import { T } from './kit';
@@ -41,16 +42,13 @@ const ART = 44;
 export function ToastHost() {
   const [toast, setToast] = useState<Shown | null>(null);
   const shown = useRef(new Animated.Value(0)).current;
-  const [still, setStill] = useState(false);
+  const still = useReduceMotion();
   const insets = useSafeAreaInsets();
   const top = Platform.OS !== 'web';
 
   useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setStill);
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
     show = setToast;
     return () => {
-      sub.remove();
       if (show === setToast) show = null;
     };
   }, []);

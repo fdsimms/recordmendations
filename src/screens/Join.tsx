@@ -112,7 +112,7 @@ export function JoinScreen() {
       {!preview && !error ? <Loading /> : null}
       {preview ? (
         <Card style={{ gap: space.lg }}>
-          <T v="title">Join {preview.name}?</T>
+          <T level={2} v="title">Join {preview.name}?</T>
           <View style={{ gap: space.md }}>
             {preview.members.map((m, i) => (
               <Row key={`${m}-${i}`} gap={space.sm}>

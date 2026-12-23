@@ -27,6 +27,7 @@ import { Button, Card, Choice, ErrorNote, Field, IconButton, Loading, Row, Scree
 import { ClubTile } from '../ui/ClubTile';
 import { accountCorner } from '../ui/AccountMenu';
 import { font, space, useColors } from '../ui/theme';
+import { reach } from '../ui/Touch';
 
 type Mode = 'albums' | 'podcasts' | 'videos';
 const MODE_SHARE: Record<Mode, ShareKind> = { albums: 'albums', podcasts: 'episodes', videos: 'videos' };
@@ -372,6 +373,9 @@ function Queue({ place }: { place: 'top' | 'bottom' }) {
   );
 }
 
+/** The two arrows touch, so each takes taps from around it but not from the other. */
+const ARROW_REACH = reach(30);
+
 function QueueRow({ r, club, first, last, onMove }: { r: QueuedRec; club: boolean; first: boolean; last: boolean; onMove: (by: -1 | 1) => void }) {
   const c = useColors();
   const to = club ? 'On your turn' : r.to ? `For ${r.to.name}` : r.deliveredTo.length ? `For everyone · ${r.deliveredTo.map((p) => p.name).join(', ')} got it` : 'For everyone';
@@ -393,8 +397,8 @@ function QueueRow({ r, club, first, last, onMove }: { r: QueuedRec; club: boolea
         </View>
       </Pressable>
       <View>
-          <IconButton icon="chevronUp" label="Move up" size={18} color={first ? c.border : c.inkSoft} onPress={() => !first && onMove(-1)} />
-          <IconButton icon="chevronDown" label="Move down" size={18} color={last ? c.border : c.inkSoft} onPress={() => !last && onMove(1)} />
+          <IconButton icon="chevronUp" label="Move up" size={18} hitSlop={{ ...ARROW_REACH, bottom: 0 }} color={first ? c.border : c.inkSoft} onPress={() => !first && onMove(-1)} />
+          <IconButton icon="chevronDown" label="Move down" size={18} hitSlop={{ ...ARROW_REACH, top: 0 }} color={last ? c.border : c.inkSoft} onPress={() => !last && onMove(1)} />
       </View>
     </Row>
   );
