@@ -204,7 +204,7 @@ export function SettingsScreen() {
 
   return (
     <Screen wide topInset corner={accountCorner} keyboard>
-      <T v="display">Settings</T>
+      <T v="poster">Settings</T>
       {wide ? (
         <Columns
           main={
