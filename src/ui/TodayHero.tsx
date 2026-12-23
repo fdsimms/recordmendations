@@ -11,6 +11,7 @@ import { Pressable, useWindowDimensions, View } from 'react-native';
 import { appleAlbumId, applePlayback } from '../../shared/appleMusic';
 import { playerFor } from '../../shared/embed';
 import { heroCoverSize } from '../../shared/hero';
+import { recPath } from '../../shared/recPath';
 import type { Album, Me } from '../../shared/types';
 import { pauseAppleMusic, playAppleAlbum, resumeAppleMusic, useAppleAccess, useApplePlayer } from '../lib/appleMusic';
 import { setAppleNowPlaying } from '../lib/appleNowPlaying';
@@ -41,7 +42,7 @@ function useHeroPlay(recId: string, album: Playable, me: Pick<Me, 'service' | 'p
   const apple = useApplePlayer(native ? albumId : null);
   const [busy, setBusy] = useState(false);
   if (!player) return null;
-  const open = { playing: false, press: () => router.push(`/rec/${recId}`), label: `Play ${album.title}. Opens the player.` };
+  const open = { playing: false, press: () => router.push(recPath(recId, 'player')), label: `Play ${album.title}. Opens the player.` };
   if (player.type === 'audio') {
     const track = { recId, url: player.url, title: album.title, artist: album.artist, artworkUrl: album.artworkUrl };
     const mine = episode.track?.recId === recId && episode.track.url === player.url;

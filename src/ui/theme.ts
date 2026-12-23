@@ -1,4 +1,5 @@
 import { useWindowDimensions } from 'react-native';
+import type { AvatarLook } from '../../shared/avatar';
 import { useScheme } from './appearance';
 
 /**
@@ -74,7 +75,8 @@ const dark: typeof light = {
   // The cover gets a light hairline, and its glow is stronger than in light, where a shadow would vanish.
   artEdge: 'rgba(255, 255, 255, 0.18)',
   coverGlowOpacity: 0.8,
-  ambientOpacity: 0.5,
+  // Text sits right on this one (Today's date and labels), so a white cover must leave ink readable over it.
+  ambientOpacity: 0.35,
   ambientBlend: 'normal',
   tileWashOpacity: 0.3,
   scrim: 'rgba(0, 0, 0, 0.6)',
@@ -111,8 +113,9 @@ export function useIsWide(): boolean {
   return useWindowDimensions().width >= WIDE_FROM;
 }
 
-/** A color for a person's initial, steady for the same name. */
-export function personColor(name: string, c: Colors): string {
+/** A person's color: the one they chose, else one from their name, steady for the same name. */
+export function personColor(name: string, look: AvatarLook | undefined, c: Colors): string {
+  if (look?.color) return look.color;
   const options = [c.mint, c.pink, '#FFC45C', '#8FB8FF', '#FF9E7A'];
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;

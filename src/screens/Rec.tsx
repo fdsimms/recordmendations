@@ -8,6 +8,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { albumDayKey, dayLabel } from '../../shared/day';
 import { lyricsSearchUrl } from '../../shared/links';
+import type { RecSpot } from '../../shared/recPath';
 import { COMMENT_MAX, kindNoun, NOTE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, trackKey, type Delivery, type Me, type RecDetail, type Review, type Track } from '../../shared/types';
 import { del, messageOf, patch, post } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
@@ -16,7 +17,7 @@ import { openLink } from '../lib/open';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
 import { AlbumTrackControls, PlayingBars } from '../ui/AlbumTrackControls';
-import { AlbumFacts, AlbumTitle, OpenButtons, SenderNote, duration } from '../ui/Album';
+import { AlbumFacts, AlbumTitle, OpenButtons, OwnNote, SenderNote, duration } from '../ui/Album';
 import { MediaPlayer, hasInAppPlayer } from '../ui/MediaPlayer';
 import { MomentQuote, PinnedMoment } from '../ui/MomentQuote';
 import { AlbumArt } from '../ui/AlbumArt';
@@ -24,6 +25,7 @@ import { ArtLightbox } from '../ui/ArtLightbox';
 import { ArtGlow } from '../ui/ArtGlow';
 import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Columns, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, tap } from '../ui/kit';
+import { Spot, useLanding } from '../ui/Landing';
 import { ReportButton } from '../ui/Moderation';
 import { FavoriteTracks, SenderChip } from '../ui/SenderChip';
 import { ScrolledTitle, useTitleOnScroll } from '../ui/ScrolledTitle';
@@ -32,7 +34,8 @@ import { TrackPicker } from '../ui/TrackPicker';
 import { font, radius, space, useColors, useIsWide } from '../ui/theme';
 
 export function RecScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, at } = useLocalSearchParams<{ id: string; at?: RecSpot }>();
+  const landing = useLanding(at);
   const me = useMe();
   const { data, error, reload, setData } = useApi<RecDetail>(`/recs/${id}`);
   const wide = useIsWide();
@@ -95,15 +98,21 @@ export function RecScreen() {
           </T>
         ) : null}
       </View>
-      {isSender ? <SenderTools rec={data} onChanged={reload} /> : <SenderNote featured note={data.note} from={data.from.name} meaning={data.meaning} />}
+      {isSender ? <SenderTools rec={data} onChanged={reload} /> : <SenderNote note={data.note} from={data.from.name} meaning={data.meaning} />}
       {!isSender ? <FavoriteTracks name={data.from.name} tracks={data.album.tracks} keys={data.favoriteTracks} lines={data.favoriteLines} /> : null}
-      <MediaPlayer recId={data.id} album={data.album} me={me} pin={{ onPin: setPin, pinnedAt: pin }} />
+      <Spot landing={landing} name="player">
+        <MediaPlayer recId={data.id} album={data.album} me={me} pin={{ onPin: setPin, pinnedAt: pin }} />
+      </Spot>
       <OpenButtons album={data.album} me={me} hasPlayer={hasInAppPlayer(data.album, me)} />
     </>
   );
   const review = (
     <>
-      {mine ? <MyReview d={mine} ratings={data.ratings} canPost={data.canPost !== false} onChange={setMine} onOpened={data.hiddenReviews > 0 ? reload : undefined} /> : null}
+      {mine ? (
+        <Spot landing={landing} name="take">
+          <MyReview d={mine} ratings={data.ratings} canPost={data.canPost !== false} onChange={setMine} onOpened={data.hiddenReviews > 0 ? reload : undefined} />
+        </Spot>
+      ) : null}
       {data.hiddenReviews > 0 ? (
         <Card>
           <T>
@@ -132,28 +141,32 @@ export function RecScreen() {
   const rest = (
     <>
       {others.length > 0 ? (
-        <Section title={isSender ? 'What they thought' : 'What the others thought'}>
-          {ratings.length > 1 ? (
-            <T soft>
-              Average {(ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1)} stars from {ratings.length} ratings.
-            </T>
-          ) : null}
-          {others.map((r) => (
-            <ReviewCard key={r.userId} r={r} todayKey={todayKey} recId={data.id} />
-          ))}
-        </Section>
+        <Spot landing={landing} name="said">
+          <Section title={isSender ? 'What they thought' : 'What the others thought'}>
+            {ratings.length > 1 ? (
+              <T soft>
+                Average {(ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1)} stars from {ratings.length} ratings.
+              </T>
+            ) : null}
+            {others.map((r) => (
+              <ReviewCard key={r.userId} r={r} todayKey={todayKey} recId={data.id} />
+            ))}
+          </Section>
+        </Spot>
       ) : null}
       {isSender && data.waitingFor.length > 0 ? (
         <T v="small" soft>
           Still on its way to {data.waitingFor.map((p) => p.name).join(', ')}.
         </T>
       ) : null}
-      <Comments rec={data} onChange={(rec) => setData(rec)} pin={pin} onClearPin={() => setPin(null)} />
+      <Spot landing={landing} name="talk">
+        <Comments rec={data} onChange={(rec) => setData(rec)} pin={pin} onClearPin={() => setPin(null)} />
+      </Spot>
     </>
   );
 
   return (
-    <Screen keyboard wide onScroll={onScroll} backdrop={data.album.artworkUrl ? <ArtGlow uri={data.album.artworkUrl} /> : undefined}>
+    <Screen keyboard wide landing={landing} onScroll={onScroll} backdrop={data.album.artworkUrl ? <ArtGlow uri={data.album.artworkUrl} /> : undefined}>
       <Stack.Screen options={{ title: data.album.title, headerTitle: () => <ScrolledTitle title={data.album.title} subtitle={data.album.artist} shown={titleShown} /> }} />
       {wide ? (
         <Columns
@@ -453,7 +466,7 @@ function ReviewCard({ r, todayKey, recId }: { r: Review; todayKey: string; recId
           {r.note ? <ReportButton target={{ kind: 'review', id: recId, userId: r.userId }} who={{ id: r.userId, name: r.name, avatar: r.avatar }} /> : null}
         </Row>
       </Row>
-      {r.rating ? <Stars value={r.rating} size={18} /> : null}
+      {r.rating ? <Stars value={r.rating} size={18} color={c.starOther} /> : null}
       {r.note ? <T selectable>{r.note}</T> : null}
       {nothing ? (
         <T v="small" soft>
@@ -524,7 +537,7 @@ function SenderTools({ rec, onChanged }: { rec: RecDetail; onChanged: () => void
   }
   return (
     <View style={{ gap: space.lg }}>
-      <SenderNote note={rec.note} from={rec.from.name} own meaning={rec.meaning} />
+      <OwnNote note={rec.note} meaning={rec.meaning} />
       <Row wrap gap={space.sm}>
         {rec.canPost !== false ? <Button label={said ? 'Edit what you said' : 'Add a note'} kind="secondary" small icon="edit" onPress={() => setEditing(true)} /> : null}
         {stillGoing ? (

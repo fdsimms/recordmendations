@@ -27,7 +27,7 @@ export function Stars({ value, onChange, size = 22, color, who }: { value: numbe
             <Star size={size} filled={!!value && n <= value} color={c.star} outline={c.inkFaint} />
           </Pressable>
         ) : (
-          <Star key={n} size={size} filled={!!value && n <= value} color={color ?? c.star} outline={c.border} />
+          <Star key={n} size={size} filled={!!value && n <= value} color={color ?? c.star} outline={c.inkFaint} />
         ),
       )}
     </View>

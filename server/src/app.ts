@@ -111,6 +111,10 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     return c.json(statusView(db, user, ctx.now()));
   });
 
+  // ==== An invite, before signing in ====
+
+  app.get('/invites/:code/club', (c) => c.json(act.inviteClub(db, c.req.param('code'))));
+
   // Everything below needs a session.
   app.use('*', async (c, next) => {
     const session = c.req.header('Authorization')?.replace(/^Bearer\s+/i, '');
