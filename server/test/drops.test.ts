@@ -138,7 +138,7 @@ describe('the daily drop', () => {
     for (const id of ['1000', '1001']) await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album(id), toUserId: b.id });
     const third = await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1002'), toUserId: b.id });
     expect(third.status).toBe(409);
-    expect(third.body.error).toBe('You already have 2 lined up for Ben. Add another once one of them goes out.');
+    expect(third.body.error).toBe('You already have 2 lined up for Ben. Replace one of them, or wait until one goes out.');
     t.clock.set('2026-12-01T13:00:00Z');
     await t.call('GET', '/today', b.session); // the first goes out
     expect((await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1002'), toUserId: b.id })).status).toBe(200);

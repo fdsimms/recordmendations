@@ -16,7 +16,7 @@ import { hasBlocked } from './blocks.ts';
 import { clearListening } from './listening.ts';
 import { pinnedMoment } from './transcripts.ts';
 import { blockedWordMessage, hasBlockedWord } from './wordFilter.ts';
-import { canSeeRec, deliveryRow, displayName, groupShares, isAdmin, isMember, linedUp, recRow, submittedDraft, draftOf, usesRatings } from './views.ts';
+import { canSeeRec, deliveryRow, displayName, groupShares, isAdmin, isMember, linedUp, linedUpRecs, recRow, submittedDraft, draftOf, usesRatings } from './views.ts';
 
 /** Someone who left or was removed keeps what they got, to read, but no longer writes to the club. */
 const requirePoster = (db: DB, groupId: string, userId: string) => {
@@ -315,7 +315,24 @@ export function sharesPhrase(shares: GroupShares): string {
   return words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
 }
 
-export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId?: unknown; toUserId?: unknown; note?: unknown; meaning?: unknown; favoriteTracks?: unknown; favoriteLines?: unknown }, now: Date): string {
+type NewRec = { groupId?: unknown; albumId?: unknown; toUserId?: unknown; note?: unknown; meaning?: unknown; favoriteTracks?: unknown; favoriteLines?: unknown };
+
+/**
+ * Lines a pick up. `replaces` is one of the sender's own picks still lined up in that group: this one
+ * takes its place in the queue and that one is gone, which is how to add one when the queue is full.
+ * Both happen or neither does, so a pick that's refused leaves the old one where it was. `replaced` is
+ * false when that one had already gone out by then; this one is added like any other, if there's room.
+ */
+export function addRec(db: DB, user: UserRow, body: NewRec & { replaces?: unknown }, now: Date): { id: string; replaced: boolean } {
+  return tx(db, () => {
+    const old = body.replaces ? linedUpRecs(db, user.id, String(body.groupId ?? '')).find((r) => r.id === body.replaces) : undefined;
+    if (old) removeRec(db, user, old.id, now);
+    return { id: lineUp(db, user, body, now, old?.position), replaced: !!old };
+  });
+}
+
+/** `place` is the queue position it takes over; without one it goes last, and only if there's room. */
+function lineUp(db: DB, user: UserRow, body: NewRec, now: Date, place?: number): string {
   const groupId = String(body.groupId ?? '');
   requireMember(db, groupId, user.id);
   const albumId = String(body.albumId ?? '');
@@ -328,13 +345,13 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
   }
   const club = g.mode === 'club';
   const lined = linedUp(db, user.id, groupId);
-  if (lined >= QUEUE_MAX) {
+  if (place === undefined && lined >= QUEUE_MAX) {
     const others = db.prepare('SELECT u.name, u.email FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.user_id != ?').all(groupId, user.id) as {
       name: string | null;
       email: string;
     }[];
     const forWhom = others.length === 1 && !club ? displayName(others[0]) : g.name;
-    throw new HttpError(409, `You already have ${lined} lined up for ${forWhom}. Add another once one of them goes out.`);
+    throw new HttpError(409, `You already have ${lined} lined up for ${forWhom}. Replace one of them, or wait until one goes out.`);
   }
   // In an album club every pick goes to the whole group.
   const to = body.toUserId && !club ? String(body.toUserId) : null;
@@ -381,7 +398,7 @@ export function addRec(db: DB, user: UserRow, body: { groupId?: unknown; albumId
     meaning,
     JSON.stringify(favorites),
     JSON.stringify(lines),
-    (max ?? 0) + 1,
+    place ?? (max ?? 0) + 1,
     iso(now),
   );
   return id;

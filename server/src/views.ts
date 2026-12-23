@@ -354,13 +354,15 @@ export function stillQueued(db: DB, rec: RecRow): boolean {
   return rec.to_user_id === null && (db.prepare('SELECT COUNT(*) AS n FROM members WHERE group_id = ?').get(rec.group_id) as { n: number }).n === 1;
 }
 
-/** How many picks someone has lined up in a group that haven't gone out to anyone yet (QUEUE_MAX caps it). */
-export function linedUp(db: DB, userId: string, groupId: string): number {
+/** Someone's picks in a group that haven't gone out to anyone yet: what QUEUE_MAX caps, and what a new pick can take the place of. */
+export function linedUpRecs(db: DB, userId: string, groupId: string): RecRow[] {
   const recs = db
     .prepare('SELECT r.* FROM recs r WHERE r.group_id = ? AND r.sender_id = ? AND r.withdrawn_at IS NULL AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.rec_id = r.id)')
     .all(groupId, userId) as unknown as RecRow[];
-  return recs.filter((r) => stillQueued(db, r)).length;
+  return recs.filter((r) => stillQueued(db, r));
 }
+
+export const linedUp = (db: DB, userId: string, groupId: string): number => linedUpRecs(db, userId, groupId).length;
 
 /**
  * The sender's queue: what they've lined up that hasn't reached everyone yet, in each group's order.

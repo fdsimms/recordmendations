@@ -8,10 +8,10 @@ import { QUEUE_MAX, type Group } from '../../shared/types';
 import { Choice, T } from './kit';
 import { space } from './theme';
 
-/** Said on Send before a search, and on Compose before a note is written, when a group's queue is full (the server refuses with the same words). */
-export function queueFullNote(group: Group, meId: string): string {
+/** Said when a group's queue is full, before what to do about it: on Send, and on Compose, where you choose which one to replace (ReplacePick). */
+export function linedUpNote(group: Group, meId: string): string {
   const others = group.members.filter((m) => m.id !== meId);
-  return `You already have ${QUEUE_MAX} lined up for ${others.length === 1 && group.mode !== 'club' ? others[0].name : group.name}. Add another once one of them goes out.`;
+  return `You already have ${QUEUE_MAX} lined up for ${others.length === 1 && group.mode !== 'club' ? others[0].name : group.name}.`;
 }
 
 export function GroupPicker({ groups, value, lined, onChange }: { groups: Group[]; value: string; lined: number; onChange: (id: string) => void }) {

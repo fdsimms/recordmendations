@@ -4,7 +4,7 @@
  * in Swift: keep the two saying the same things.
  */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { groupTakes, kindNoun, QUEUE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, type Album, type Group, type QueuedRec, type TodayView } from '../../shared/types';
 import { upcomingDayLabel } from '../../shared/day';
@@ -17,7 +17,7 @@ import { AlbumArt } from '../ui/AlbumArt';
 import { ArtGlow } from '../ui/ArtGlow';
 import { Button, Choice, ErrorNote, Field, Loading, Screen, T } from '../ui/kit';
 import { showToast } from '../ui/Toast';
-import { queueFullNote } from '../ui/GroupPicker';
+import { ReplacePick } from '../ui/ReplacePick';
 import { TrackPicker } from '../ui/TrackPicker';
 import { space } from '../ui/theme';
 
@@ -26,7 +26,7 @@ export function ComposeScreen() {
   const { albumId, groupId: preferred } = useLocalSearchParams<{ albumId: string; groupId?: string }>();
   const { data: allGroups } = useApi<Group[]>('/groups');
   const { data: today } = useApi<TodayView>('/today');
-  const { data: queue } = useApi<QueuedRec[]>('/queue');
+  const { data: latestQueue, reload: reloadQueue } = useApi<QueuedRec[]>('/queue');
   const { data: a, error: albumError } = useApi<Album>(`/albums/${albumId}`);
   const [groupId, setGroupId] = useState<string | null>(null);
   const [to, setTo] = useState<string | null>(null);
@@ -34,8 +34,13 @@ export function ComposeScreen() {
   const [meaning, setMeaning] = useState('');
   const [favorites, setFavorites] = useState<string[]>([]);
   const [lines, setLines] = useState<Record<string, string>>({});
+  const [replacing, setReplacing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Held still from the tap on: sending changes the queue, and the page would rearrange itself as it slides away.
+  const heldQueue = useRef(latestQueue);
+  if (!busy) heldQueue.current = latestQueue;
+  const queue = heldQueue.current;
   // Only the groups that take this kind of pick (an albums-only group can't get an episode).
   const groups = a && allGroups ? allGroups.filter((g) => groupTakes(g.shares, a.kind)) : undefined;
   useEffect(() => {
@@ -52,8 +57,11 @@ export function ComposeScreen() {
   const noun = a ? kindNoun(a.kind) : 'album';
   const nextLabel = clubToday && today ? upcomingDayLabel(clubToday.nextDropDay, today.dayKey) : '';
   const clubHint = !group || !clubToday || !today ? null : clubToday.group.paused ? `${group.name} is paused. If you add this ${noun}, it goes out when the club resumes.` : clubToday.openToday ? `If you add this ${noun}, it goes to everyone in ${group.name} today.` : clubToday.waiting.length > 0 ? `Other picks are lined up first. If you add this ${noun}, it goes to everyone in ${group.name} after them.` : `If you add this ${noun}, it goes to everyone in ${group.name} ${nextLabel === 'tomorrow' ? nextLabel : `on ${nextLabel}`}.`;
-  // Two lined up at most (QUEUE_MAX): said here, before they've written a note for nothing.
-  const full = !!group && !!queue && linedUpIn(queue, group.id) >= QUEUE_MAX;
+  // Two lined up at most (QUEUE_MAX), so another takes the place of one of them. Looked up in the queue
+  // as it is now: the one chosen may have gone out since, or be in a club they've switched away from.
+  const lined = group && queue ? linedUpIn(queue, group.id) : [];
+  const full = lined.length >= QUEUE_MAX;
+  const old = full ? lined.find((r) => r.id === replacing) : undefined;
   // In a pair there's one person to send to; in a bigger group, everyone by default.
   useEffect(() => {
     setTo(others.length === 1 ? others[0].id : null);
@@ -85,17 +93,25 @@ export function ComposeScreen() {
     setBusy(true);
     setError(null);
     try {
-      const r = await post<{ id: string; deliveredNow: boolean }>('/recs', { groupId: group.id, albumId: a.id, toUserId: to, note, meaning, favoriteTracks: favorites, favoriteLines: lines });
+      const r = await post<{ id: string; deliveredNow: boolean; replaced: boolean }>('/recs', { groupId: group.id, albumId: a.id, toUserId: to, note, meaning, favoriteTracks: favorites, favoriteLines: lines, replaces: old?.id });
       invalidate();
       const who = to ? others.find((o) => o.id === to)?.name : 'everyone';
       const noun = kindNoun(a.kind);
       router.back();
-      const cover = { artworkUrl: a.artworkUrl, wide: a.kind === 'video' };
-      if (club) showToast({ ...cover, title: r.deliveredNow ? 'Sent' : 'Added to your picks', message: r.deliveredNow ? `This is today's ${noun} in ${group.name}.` : `This ${noun} goes to everyone in ${group.name} on your next turn.` });
-      else showToast({ ...cover, title: r.deliveredNow ? 'Sent' : 'Added to your queue', message: r.deliveredNow ? `This is ${who === 'everyone' ? `today's ${noun} for whoever didn't have one yet` : `${who}'s ${noun} for today`}.` : `This ${noun} goes out after anything ahead of it in your queue.` });
+      const gone = old && r.replaced ? `It replaced ${old.album.title}.` : '';
+      const sent = club ? `This is today's ${noun} in ${group.name}.` : who === 'everyone' ? `This is today's ${noun} for whoever didn't have one yet.` : `This is ${who}'s ${noun} for today.`;
+      const queued = club ? `This ${noun} goes to everyone in ${group.name} on your next turn.` : `This ${noun} goes out after anything ahead of it in your queue.`;
+      showToast({
+        artworkUrl: a.artworkUrl,
+        wide: a.kind === 'video',
+        title: r.deliveredNow ? 'Sent' : club ? 'Added to your picks' : 'Added to your queue',
+        message: r.deliveredNow ? `${sent} ${gone}`.trim() : gone || queued,
+      });
     } catch (e) {
       setError(messageOf(e));
       setBusy(false);
+      // It may be refused because the queue moved on, so show it as it is now.
+      void reloadQueue();
     }
   };
 
@@ -130,6 +146,7 @@ export function ComposeScreen() {
       ) : (
         <T soft>Nobody else is in {group?.name} yet. It'll wait in your queue until someone joins.</T>
       )}
+      {full ? <ReplacePick album={a} group={group!} meId={me.id} queue={queue!} options={lined} value={old?.id ?? null} onChange={setReplacing} /> : null}
       <Field
         label="Why they'll like it"
         optional
@@ -157,11 +174,8 @@ export function ComposeScreen() {
           <TrackPicker tracks={a.tracks} value={favorites} onChange={setFavorites} lines={lines} onLinesChange={setLines} />
         </View>
       ) : null}
-      {full ? (
-        <T soft>{queueFullNote(group!, me.id)}</T>
-      ) : null}
       {error ? <ErrorNote message={error} /> : null}
-      <Button label={club ? 'Add to my picks' : 'Add to queue'} icon="send" onPress={() => void send()} busy={busy} disabled={!a || !group || full} />
+      <Button label={`${full ? 'Replace and add' : 'Add'} to ${club ? 'my picks' : 'queue'}`} icon="send" onPress={() => void send()} busy={busy} disabled={!a || !group || (full && !old)} />
     </Screen>
   );
 }
