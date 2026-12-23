@@ -15,14 +15,16 @@ import { invalidate, useApi } from '../lib/useApi';
 import { AlbumFacts, AlbumTitle, OpenButtons } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
 import { ArtGlow } from '../ui/ArtGlow';
+import { ListenedToggle } from '../ui/CheckBox';
 import { Icon } from '../ui/Icon';
 import { Button, Card, Columns, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { ClubTile } from '../ui/ClubTile';
 import { accountCorner } from '../ui/AccountMenu';
 import { PickedBy } from '../ui/PickedBy';
 import { Stars } from '../ui/Stars';
-import { HeroCover, useHeroSize } from '../ui/TodayHero';
+import { CoverButton, HeroCover, useHeroSize } from '../ui/TodayHero';
 import { font, radius, space, useColors } from '../ui/theme';
+import { reach, Touch } from '../ui/Touch';
 import { Wordmark } from '../ui/Wordmark';
 import { JoinWithCode } from './Join';
 
@@ -97,7 +99,7 @@ function StreakPill({ count }: { count: number }) {
 function NoGroups() {
   return (
     <Card>
-      <T v="title">Start with someone</T>
+      <T level={2} v="title">Start with someone</T>
       <T soft>Recordmendations is for two people or a small club. Each of you lines up albums for the others, and one arrives each day.</T>
       <Button label="Start a club" icon="plus" onPress={() => router.push('/group-new')} />
       <JoinWithCode />
@@ -230,16 +232,20 @@ function TodayCard({ d, onChange, solo }: { d: Delivery; onChange: (d: Delivery)
       notify("Couldn't save that", messageOf(e));
     }
   };
+  const open = () => router.push(`/rec/${d.recId}`);
   return (
     <Card style={{ padding: space.xl, gap: space.lg, backgroundColor: c.surfaceOverArt }}>
-      <Pressable onPress={() => router.push(`/rec/${d.recId}`)} accessibilityRole="button" accessibilityLabel={`${d.album.title} by ${d.album.artist}. Open details.`} style={{ gap: space.lg }}>
-        <View style={{ alignItems: 'center' }}>
-          {solo ? (
-            <HeroCover recId={d.recId} album={d.album} me={me} size={heroSize} />
-          ) : (
+      {/* The cover opens the album too, but on its own: Play sits on it, and VoiceOver can't reach a button inside another button. */}
+      <View style={{ alignItems: 'center' }}>
+        {solo ? (
+          <HeroCover recId={d.recId} album={d.album} me={me} size={heroSize} onOpen={open} />
+        ) : (
+          <CoverButton onPress={open}>
             <AlbumArt uri={d.album.artworkUrl} size={d.album.kind === 'video' ? 300 : 210} wide={d.album.kind === 'video'} record={d.album.kind === 'album'} />
-          )}
-        </View>
+          </CoverButton>
+        )}
+      </View>
+      <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`${d.album.title} by ${d.album.artist}. Open details.`} style={{ gap: space.lg }}>
         <View style={{ gap: space.md }}>
           <AlbumTitle album={d.album} big />
           <AlbumFacts album={d.album} short />
@@ -248,17 +254,10 @@ function TodayCard({ d, onChange, solo }: { d: Delivery; onChange: (d: Delivery)
       </Pressable>
       <OpenButtons album={d.album} me={me} mineOnly />
       <View style={{ height: 1, backgroundColor: c.border }} />
-      <Row style={{ justifyContent: 'space-between' }}>
+      <Row wrap gap={space.sm} style={{ justifyContent: 'space-between' }}>
         {d.ratings ? <Stars value={d.mine.rating} onChange={(n) => void rate(n)} size={28} /> : <View />}
         {saving ? null : (
-          <Pressable onPress={() => void listened()} accessibilityRole="checkbox" accessibilityState={{ checked: !!d.mine.listenedAt }} hitSlop={8}>
-            <Row gap={6}>
-              <Icon name="check" size={18} color={d.mine.listenedAt ? c.accent : c.inkFaint} strokeWidth={2.6} />
-              <T v="small" color={d.mine.listenedAt ? c.accent : c.inkSoft} style={{ fontFamily: font.semi }}>
-                {d.mine.listenedAt ? 'Listened' : 'Mark listened'}
-              </T>
-            </Row>
-          </Pressable>
+          <ListenedToggle small on={!!d.mine.listenedAt} label="Mark listened" onPress={() => void listened()} />
         )}
       </Row>
       {d.unsent && (d.mine.rating !== null || d.mine.note) ? <Button label="Submit your take" onPress={() => void submit()} busy={saving} /> : null}
@@ -287,7 +286,7 @@ function ActivityList({ items }: { items: Activity[] }) {
       onArt
       title="New"
       action={
-        <Pressable
+        <Touch
           onPress={async () => {
             try {
               await post('/activity/seen');
@@ -296,13 +295,13 @@ function ActivityList({ items }: { items: Activity[] }) {
               notify("Couldn't clear that", messageOf(e));
             }
           }}
-          hitSlop={8}
+          hitSlop={reach(36, 20)}
         >
           {/* Ink rather than the accent: a pale cover's glow leaves the accent too faint to read. */}
           <T v="small" style={{ fontFamily: font.semi }}>
             Clear
           </T>
-        </Pressable>
+        </Touch>
       }
     >
       <Card style={{ gap: space.lg }}>

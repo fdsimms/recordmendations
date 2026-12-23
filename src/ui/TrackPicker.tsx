@@ -2,9 +2,9 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { FAVORITE_LINE_MAX, trackKey, type Track } from '../../shared/types';
-import { Icon } from './Icon';
+import { CheckBox } from './CheckBox';
 import { Card, Divider, Field, Row, T, tap } from './kit';
-import { font, space, useColors } from './theme';
+import { font, space } from './theme';
 
 /**
  * With `lines` and `onLinesChange`, each chosen track also asks for a line the sender loves from it,
@@ -23,7 +23,6 @@ export function TrackPicker({
   lines?: Record<string, string>;
   onLinesChange?: (lines: Record<string, string>) => void;
 }) {
-  const c = useColors();
   const discs = new Set(tracks.map((t) => t.disc)).size > 1;
   const chosen = new Set(value);
   return (
@@ -42,13 +41,11 @@ export function TrackPicker({
                 if (on && lines && onLinesChange && key in lines) onLinesChange(Object.fromEntries(Object.entries(lines).filter(([k]) => k !== key)));
               }}
               accessibilityRole="checkbox"
-              accessibilityState={{ checked: on }}
+              aria-checked={on}
               accessibilityLabel={t.title}
             >
               <Row gap={space.md} style={{ paddingVertical: 10 }}>
-                <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: on ? c.accent : c.inkFaint, backgroundColor: on ? c.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                  {on ? <Icon name="check" size={14} color={c.surface} strokeWidth={3} /> : null}
-                </View>
+                <CheckBox on={on} />
                 <T v="small" soft style={{ width: discs ? 34 : 22, textAlign: 'right' }}>
                   {discs ? `${t.disc}.${t.number}` : t.number}
                 </T>

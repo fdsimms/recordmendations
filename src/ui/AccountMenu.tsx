@@ -5,6 +5,7 @@ import { useSession } from '../lib/session';
 import { Avatar, Divider, T, tap } from './kit';
 import { Icon, type IconName } from './Icon';
 import { radius, space, useColors } from './theme';
+import { reach, Touch } from './Touch';
 
 const BUTTON = 36;
 const MENU_WIDTH = 260;
@@ -26,16 +27,16 @@ export function AccountButton() {
   };
   return (
     <>
-      <Pressable
+      <Touch
         ref={buttonRef}
         accessibilityRole="button"
         accessibilityLabel="Your account"
-        hitSlop={8}
+        hitSlop={reach(BUTTON)}
         onPress={open}
         style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
       >
         <Avatar name={me.name} look={me.avatar} size={BUTTON} />
-      </Pressable>
+      </Touch>
       {anchor ? <AccountMenu anchor={anchor} onClose={() => setAnchor(null)} /> : null}
     </>
   );

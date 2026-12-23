@@ -43,7 +43,7 @@ export function FavoriteTracks({ name, tracks, keys, lines }: { name: string; tr
   if (picked.length === 0) return null;
   return (
     <View style={{ gap: space.sm }}>
-      <T v="label">{name}'s favorites</T>
+      <T level={2} v="label">{name}'s favorites</T>
       {picked.map((t) => (
         <Row key={trackKey(t)} style={{ paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: c.border }}>
           <T color={c.accent}>♥</T>

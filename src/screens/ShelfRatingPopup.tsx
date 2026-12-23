@@ -40,7 +40,7 @@ function Header({ name, look, title, sub, dashed, onClose }: { name: string | nu
     <Row style={{ alignItems: 'center' }}>
       {name || dashed ? <PersonDot name={name} look={look} size={36} dashed={dashed} /> : null}
       <View style={{ flex: 1 }}>
-        <T v="heading">{title}</T>
+        <T level={2} v="heading">{title}</T>
         {sub ? (
           <T v="small" soft>
             {sub}
@@ -120,7 +120,7 @@ function Said({ review }: { review: ShelfReview }) {
       ) : null}
       {review.favoriteTracks.length > 0 ? (
         <View style={{ gap: 2 }}>
-          <T v="label">Favorite tracks</T>
+          <T level={3} v="label">Favorite tracks</T>
           {review.favoriteTracks.map((t) => (
             <T key={t}>{t}</T>
           ))}

@@ -58,7 +58,7 @@ export function ConfirmHost() {
               boxShadow: c.float,
             }}
           >
-            <T v="heading">{ask.title}</T>
+            <T level={2} v="heading">{ask.title}</T>
             <T soft>{ask.message}</T>
             <Row style={{ justifyContent: 'flex-end', marginTop: space.md }} wrap>
               <Button label="Cancel" kind="secondary" small onPress={() => reply(false)} />

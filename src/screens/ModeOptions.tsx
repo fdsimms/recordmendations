@@ -6,6 +6,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { GroupMode } from '../../shared/types';
 import { T, tap } from '../ui/kit';
+import { picked } from '../ui/picked';
 import { font, radius, space, useColors } from '../ui/theme';
 
 export const MODE_TITLE: Record<GroupMode, string> = {
@@ -30,7 +31,7 @@ export function ModeOptions({ value, onChange }: { value: GroupMode; onChange: (
           <Pressable
             key={mode}
             accessibilityRole="radio"
-            accessibilityState={{ selected: on }}
+            {...picked(on)}
             onPress={() => {
               tap();
               onChange(mode);

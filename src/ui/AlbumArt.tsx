@@ -3,6 +3,7 @@ import React, { useEffect, useId, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, FeColorMatrix, FeGaussianBlur, Filter, Image as SvgImage } from 'react-native-svg';
 import { artworkAt } from '../../shared/links';
+import { useReduceMotion } from '../lib/useReduceMotion';
 import { Icon } from './Icon';
 import { useColors } from './theme';
 
@@ -51,6 +52,29 @@ function CoverGlow({ uri, size, height }: { uri: string; size: number; height: n
   );
 }
 
+/** The record coming out of the sleeve, `peek` of it showing. Already out for anyone with reduced motion on. */
+function SlidingRecord({ size, peek, uri }: { size: number; peek: number; uri: string | null }) {
+  const slide = useRef(new Animated.Value(0)).current;
+  const still = useReduceMotion();
+  useEffect(() => {
+    if (still === null) return;
+    if (still) slide.setValue(1);
+    else Animated.timing(slide, { toValue: 1, duration: 700, delay: 150, easing: Easing.out(Easing.back(1.2)), useNativeDriver: true }).start();
+  }, [slide, still, uri]);
+  return (
+    <Animated.View
+      style={{
+        position: 'absolute',
+        top: size * 0.04,
+        left: 0,
+        transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, peek] }) }, { rotate: slide.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '120deg'] }) }],
+      }}
+    >
+      <Record size={size * 0.92} />
+    </Animated.View>
+  );
+}
+
 /**
  * An album's cover. With `record`, the record slides halfway out of the sleeve when it first appears
  * (today's album, a pick being sent) and the cover glows in its own colors. `wide` draws a video's
@@ -59,11 +83,6 @@ function CoverGlow({ uri, size, height }: { uri: string; size: number; height: n
 export function AlbumArt({ uri, size, record, radius = 10, wide }: { uri: string | null; size: number; record?: boolean; radius?: number; wide?: boolean }) {
   const height = wide ? Math.round((size * 9) / 16) : size;
   const c = useColors();
-  const slide = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!record) return;
-    Animated.timing(slide, { toValue: 1, duration: 700, delay: 150, easing: Easing.out(Easing.back(1.2)), useNativeDriver: true }).start();
-  }, [record, slide, uri]);
   const peek = size * 0.34;
   const px = Math.round(size * 2);
   const src = artworkAt(uri, px > 600 ? 600 : px) ?? uri;
@@ -96,16 +115,7 @@ export function AlbumArt({ uri, size, record, radius = 10, wide }: { uri: string
   if (!record) return cover;
   return (
     <View style={{ width: size + peek, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Animated.View
-        style={{
-          position: 'absolute',
-          top: size * 0.04,
-          left: 0,
-          transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, peek] }) }, { rotate: slide.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '120deg'] }) }],
-        }}
-      >
-        <Record size={size * 0.92} />
-      </Animated.View>
+      <SlidingRecord size={size} peek={peek} uri={uri} />
       {cover}
     </View>
   );

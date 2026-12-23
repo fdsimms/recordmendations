@@ -17,7 +17,10 @@ const light = {
   fill: '#F2EADB',
   ink: '#221C2E',
   inkSoft: '#5E566B',
+  /** Outlines and small icons only: too faint to read as text. */
   inkFaint: '#8C8497',
+  /** An empty field's example, fainter than what's typed but still 4.5 to 1. */
+  placeholder: '#746B80',
   border: '#E6DCCB',
   accent: '#A12BB0',
   onAccent: '#FFFFFF',
@@ -58,6 +61,7 @@ const dark: typeof light = {
   ink: '#F6EFE2',
   inkSoft: '#B9B0C5',
   inkFaint: '#857C93',
+  placeholder: '#948BA2',
   border: '#352D43',
   accent: '#EE8BFF',
   onAccent: '#15111C',

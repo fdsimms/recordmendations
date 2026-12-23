@@ -5,7 +5,7 @@
  */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { CADENCES, hourLabel, WEEKDAY_NAMES, type Cadence } from '../../shared/day';
 import { SHARE_KINDS, type Group, type ShareKind } from '../../shared/types';
 import { del, messageOf, patch, post, put } from '../lib/api';
@@ -23,6 +23,7 @@ import { CopyButton } from '../ui/CopyButton';
 import { ReportButton } from '../ui/Moderation';
 import { Avatar, Button, Card, Choice, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, Toggle } from '../ui/kit';
 import { radius, space, useColors } from '../ui/theme';
+import { reach, Touch } from '../ui/Touch';
 
 export function GroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -118,16 +119,16 @@ export function GroupScreen() {
             <View key={m.id} style={{ gap: space.md }}>
               {i > 0 ? <Divider /> : null}
               <Row>
-                <Pressable onPress={() => router.push(`/person/${m.id}`)} accessibilityRole="button" accessibilityLabel={`${m.name}'s profile`}>
+                <Touch hitSlop={reach(32)} onPress={() => router.push(`/person/${m.id}`)} accessibilityRole="button" accessibilityLabel={`${m.name}'s profile`}>
                   <Avatar name={m.name} look={m.avatar} size={32} />
-                </Pressable>
+                </Touch>
                 <Row gap={space.sm} style={{ flex: 1 }}>
-                  <Pressable onPress={() => router.push(`/person/${m.id}`)} accessibilityRole="button" style={{ flexShrink: 1 }}>
+                  <Touch hitSlop={reach(44, 24)} onPress={() => router.push(`/person/${m.id}`)} accessibilityRole="button" style={{ flexShrink: 1 }}>
                     <T style={{ flexShrink: 1 }} numberOfLines={1}>
                       {m.name}
                       {m.id === me.id ? ' (you)' : ''}
                     </T>
-                  </Pressable>
+                  </Touch>
                   {isAdmin ? (
                     <View style={{ backgroundColor: c.fill, borderRadius: radius.pill, paddingVertical: 2, paddingHorizontal: space.sm }}>
                       <T v="label" color={c.accent} style={{ letterSpacing: 0.8 }}>
@@ -287,7 +288,7 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
           </>
         ) : null}
         <View style={{ gap: space.sm }}>
-          <T v="label">Shareables</T>
+          <T level={3} v="label">Shareables</T>
           {SHARE_KINDS.map((k) => {
             const on = g.shares.includes(k);
             return (

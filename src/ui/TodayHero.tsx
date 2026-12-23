@@ -74,13 +74,26 @@ function useHeroPlay(recId: string, album: Playable, me: Pick<Me, 'service' | 'p
   return open;
 }
 
-export function HeroCover({ recId, album, me, size }: { recId: string; album: Playable; me: Pick<Me, 'service' | 'podcastService'>; size: number }) {
+/**
+ * A cover that opens its album when tapped. Screen readers skip it, since the title beside it is a
+ * button that does the same.
+ */
+export function CoverButton({ onPress, children }: { onPress: () => void; children: React.ReactNode }) {
+  return (
+    <Pressable onPress={onPress} accessible={false} aria-hidden tabIndex={-1}>
+      {children}
+    </Pressable>
+  );
+}
+
+export function HeroCover({ recId, album, me, size, onOpen }: { recId: string; album: Playable; me: Pick<Me, 'service' | 'podcastService'>; size: number; onOpen?: () => void }) {
   const c = useColors();
   const play = useHeroPlay(recId, album, me);
   const wide = album.kind === 'video';
+  const cover = <AlbumArt uri={album.artworkUrl} size={wide ? Math.max(size, 300) : size} wide={wide} record={album.kind === 'album'} />;
   return (
     <View>
-      <AlbumArt uri={album.artworkUrl} size={wide ? Math.max(size, 300) : size} wide={wide} record={album.kind === 'album'} />
+      {onOpen ? <CoverButton onPress={onOpen}>{cover}</CoverButton> : cover}
       {play ? (
         <Pressable
           accessibilityRole="button"

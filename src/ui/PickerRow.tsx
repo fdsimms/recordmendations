@@ -7,7 +7,9 @@ import React, { useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { Icon } from './Icon';
 import { Divider, T, tap } from './kit';
+import { picked } from './picked';
 import { font, radius, space, useColors } from './theme';
+import { reach, Touch } from './Touch';
 
 export function PickerRow<V extends string | number>({
   label,
@@ -25,7 +27,8 @@ export function PickerRow<V extends string | number>({
   const current = options.find((o) => o.value === value)?.label ?? '';
   return (
     <>
-      <Pressable
+      <Touch
+        hitSlop={reach(44, 32)}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${current}`}
         accessibilityHint="Opens the list to choose from"
@@ -40,7 +43,7 @@ export function PickerRow<V extends string | number>({
           {current}
         </T>
         <Icon name="chevronDown" size={18} color={c.inkFaint} />
-      </Pressable>
+      </Touch>
       {open ? (
         <PickerSheet
           title={label}
@@ -79,7 +82,7 @@ function PickerSheet<V extends string | number>({ title, options, value, onPick,
           }}
         >
           <View style={{ paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.sm }}>
-            <T v="heading">{title}</T>
+            <T level={2} v="heading">{title}</T>
           </View>
           <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.md }}>
             {options.map((o, i) => {
@@ -90,7 +93,7 @@ function PickerSheet<V extends string | number>({ title, options, value, onPick,
                   {i > 0 ? <Divider /> : null}
                   <Pressable
                     accessibilityRole="radio"
-                    accessibilityState={{ selected: on }}
+                    {...picked(on)}
                     onPress={() => {
                       tap();
                       onPick(o.value);

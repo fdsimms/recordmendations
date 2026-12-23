@@ -103,7 +103,7 @@ function ReportSheet({ target, who, onClose, onBlocked }: { target: ReportTarget
             }}
           >
             <View style={{ gap: space.xs }}>
-              <T v="heading">{target.kind === 'person' ? `Report ${who.name}` : `Report this ${what}`}</T>
+              <T level={2} v="heading">{target.kind === 'person' ? `Report ${who.name}` : `Report this ${what}`}</T>
               <T soft>Tell us what's wrong. {who.name} isn't told who reported it.</T>
             </View>
             <Choice options={REPORT_REASONS.map((r) => ({ value: r.value, label: r.label }))} value={reason} onChange={setReason} />

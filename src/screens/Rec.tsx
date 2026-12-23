@@ -23,6 +23,7 @@ import { MomentQuote, PinnedMoment } from '../ui/MomentQuote';
 import { AlbumArt } from '../ui/AlbumArt';
 import { ArtLightbox } from '../ui/ArtLightbox';
 import { ArtGlow } from '../ui/ArtGlow';
+import { ListenedToggle } from '../ui/CheckBox';
 import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Columns, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, tap } from '../ui/kit';
 import { Spot, useLanding } from '../ui/Landing';
@@ -32,6 +33,7 @@ import { ScrolledTitle, useTitleOnScroll } from '../ui/ScrolledTitle';
 import { Stars, ratingWord } from '../ui/Stars';
 import { TrackPicker } from '../ui/TrackPicker';
 import { font, radius, space, useColors, useIsWide } from '../ui/theme';
+import { reach, Touch } from '../ui/Touch';
 
 export function RecScreen() {
   const { id, at } = useLocalSearchParams<{ id: string; at?: RecSpot }>();
@@ -90,7 +92,7 @@ export function RecScreen() {
         {!isSender ? <ReportButton target={{ kind: 'rec', id: data.id }} who={data.from} onBlocked={() => router.back()} /> : null}
       </Row>
       <View style={{ gap: space.md }}>
-        <AlbumTitle album={data.album} big />
+        <AlbumTitle album={data.album} big level={1} />
         <AlbumFacts album={data.album} />
         {mine ? (
           <T v="small" soft>
@@ -263,7 +265,7 @@ function MyReview({ d, ratings, canPost, onChange, onOpened }: { d: Delivery; ra
   return (
     <Card style={{ gap: space.lg }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <T v="label">Your take</T>
+        <T level={2} v="label">Your take</T>
         {settled ? <IconButton icon="edit" label="Edit your take" size={18} color={c.inkSoft} onPress={() => setEditing(true)} /> : null}
       </Row>
       {ratings ? (
@@ -288,21 +290,7 @@ function MyReview({ d, ratings, canPost, onChange, onOpened }: { d: Delivery; ra
       ) : (
         <Field value={note} onChangeText={onNote} placeholder="What did you think?" multiline maxLength={NOTE_MAX} autoFocus={editing} hint={note.length > NOTE_MAX - 100 ? `${note.length}/${NOTE_MAX}` : undefined} />
       )}
-      <Pressable
-        onPress={() => {
-          tap();
-          void save({ listened: !d.mine.listenedAt });
-        }}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: !!d.mine.listenedAt }}
-      >
-        <Row gap={space.sm}>
-          <Icon name="check" size={20} color={d.mine.listenedAt ? c.accent : c.inkFaint} strokeWidth={2.6} />
-          <T color={d.mine.listenedAt ? c.accent : c.inkSoft} style={{ fontFamily: font.semi }}>
-            {d.mine.listenedAt ? 'Listened' : 'Mark as listened'}
-          </T>
-        </Row>
-      </Pressable>
+      <ListenedToggle on={!!d.mine.listenedAt} label="Mark as listened" onPress={() => void save({ listened: !d.mine.listenedAt })} />
       {/* The button appears once there's something to send, as on Today, rather than waiting disabled under an empty form. */}
       {submitted && !waiting ? (
         <T v="small" soft>
@@ -428,16 +416,16 @@ function Tracklist({ recId, album, me, artist, tracks, mine, reviews, pickedBy, 
                 ) : (
                   lead
                 )}
-                <Pressable onPress={() => void openLink(lyricsSearchUrl(artist, t.title))} hitSlop={10} accessibilityRole="link" accessibilityLabel={`Lyrics for ${t.title}`}>
+                <Touch onPress={() => void openLink(lyricsSearchUrl(artist, t.title))} hitSlop={reach(18)} accessibilityRole="link" accessibilityLabel={`Lyrics for ${t.title}`}>
                   <Icon name="note" size={18} color={c.inkFaint} />
-                </Pressable>
+                </Touch>
                 <T v="small" soft>
                   {duration(t.ms)}
                 </T>
                 {mine ? (
-                  <Pressable onPress={() => void toggle(key)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`Favorite ${t.title}`}>
+                  <Touch onPress={() => void toggle(key)} hitSlop={reach(20)} accessibilityRole="checkbox" aria-checked={on} accessibilityLabel={`Favorite ${t.title}`}>
                     <Icon name="heart" size={20} color={on ? c.star : c.inkFaint} fill={on ? c.star : undefined} />
-                  </Pressable>
+                  </Touch>
                 ) : null}
               </Row>
               {isCur ? <AlbumTrackControls playback={playback!} /> : null}
@@ -508,7 +496,7 @@ function SenderTools({ rec, onChanged }: { rec: RecDetail; onChanged: () => void
         <Field label="What it means to me" value={meaning} onChangeText={setMeaning} multiline maxLength={REC_MEANING_MAX} hint={`${meaning.length}/${REC_MEANING_MAX}`} />
         {rec.album.tracks.length > 0 ? (
           <View style={{ gap: space.md }}>
-            <T v="label">My favorite tracks</T>
+            <T level={2} v="label">My favorite tracks</T>
             <TrackPicker tracks={rec.album.tracks} value={favorites} onChange={setFavorites} lines={lines} onLinesChange={setLines} />
           </View>
         ) : null}

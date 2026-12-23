@@ -13,6 +13,7 @@ import { MINI_PLAYER_HEIGHT, usePlayer } from '../lib/player';
 import { Icon, type IconName } from './Icon';
 import { T, tap } from './kit';
 import { radius, space, useColors } from './theme';
+import { reach, Touch } from './Touch';
 
 /** The iPhone tab bar's height above the safe area. */
 const TAB_BAR = 49;
@@ -65,9 +66,9 @@ export function MiniBar({ title, artist, artworkUrl, playing, fraction, onOpen, 
             </View>
           </Pressable>
           {playing ? null : (
-            <Pressable accessibilityRole="button" accessibilityLabel="Close player" hitSlop={8} onPress={onClose} style={{ padding: space.xs }}>
+            <Touch accessibilityRole="button" accessibilityLabel="Close player" hitSlop={reach(26)} onPress={onClose} style={{ padding: space.xs }}>
               <Icon name="close" size={18} color={c.inkSoft} />
-            </Pressable>
+            </Touch>
           )}
           <SkipButton skip={back} />
           <Pressable
@@ -94,10 +95,10 @@ export function MiniBar({ title, artist, artworkUrl, playing, fraction, onOpen, 
 function SkipButton({ skip }: { skip: MiniSkip }) {
   const c = useColors();
   return (
-    <Pressable
+    <Touch
       accessibilityRole="button"
       accessibilityLabel={skip.label}
-      hitSlop={4}
+      hitSlop={reach(36, 44)}
       onPress={() => {
         tap();
         skip.onPress();
@@ -111,7 +112,7 @@ function SkipButton({ skip }: { skip: MiniSkip }) {
           {skip.text}
         </T>
       )}
-    </Pressable>
+    </Touch>
   );
 }
 

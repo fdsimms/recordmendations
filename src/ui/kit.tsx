@@ -14,6 +14,7 @@ import {
   TextInput,
   View,
   type StyleProp,
+  type Insets,
   type TextInputProps,
   type TextProps,
   type TextStyle,
@@ -26,13 +27,20 @@ import { Icon, type IconName } from './Icon';
 import type { AvatarLook } from '../../shared/avatar';
 import { useMiniPlayerInset } from '../lib/player';
 import type { Landing } from './Landing';
+import { picked } from './picked';
+import { reach, Touch } from './Touch';
 
 // ==== Type ====
 
 export type Variant = 'display' | 'title' | 'heading' | 'body' | 'small' | 'label';
 
+/**
+ * `level` makes it a heading, which VoiceOver and other screen readers can jump between: 1 for the
+ * page's own title (every `display` is one), 2 for a section or a dialog's title, 3 inside a section.
+ */
 export function T({
   v = 'body',
+  level = v === 'display' ? 1 : undefined,
   soft,
   color,
   style,
@@ -43,6 +51,7 @@ export function T({
   onTextLayout,
 }: {
   v?: Variant;
+  level?: 1 | 2 | 3;
   soft?: boolean;
   color?: string;
   style?: StyleProp<TextStyle>;
@@ -67,6 +76,8 @@ export function T({
               : { fontSize: size.body, lineHeight: size.body * 1.45 };
   return (
     <Text
+      accessibilityRole={level ? 'header' : undefined}
+      {...(Platform.OS === 'web' && level ? { 'aria-level': level } : null)}
       selectable={selectable}
       numberOfLines={numberOfLines}
       onTextLayout={onTextLayout}
@@ -219,7 +230,7 @@ export function Row({ children, gap = space.md, style, wrap }: { children: React
 export function Section({ title, action, leading, onArt, children }: { title: string; action?: React.ReactNode; leading?: React.ReactNode; onArt?: boolean; children: React.ReactNode }) {
   const c = useColors();
   const label = (
-    <T v="label" color={onArt ? c.ink : undefined}>
+    <T level={2} v="label" color={onArt ? c.ink : undefined}>
       {title}
     </T>
   );
@@ -246,6 +257,10 @@ export function Section({ title, action, leading, onArt, children }: { title: st
 export function tap() {
   if (Platform.OS === 'ios') void Haptics.selectionAsync();
 }
+
+/** A small button and a `Choice` pill are drawn shorter than a comfortable tap; both are wide enough. */
+const SMALL_REACH = reach(44, 34);
+const PILL_REACH = reach(44, 36);
 
 export function Button({
   label,
@@ -276,10 +291,11 @@ export function Button({
   const fg = disabled ? c.inkFaint : kind === 'primary' ? c.onPrimary : kind === 'danger' ? c.danger : kind === 'ghost' ? c.accent : c.ink;
   const off = disabled || busy;
   return (
-    <Pressable
+    <Touch
+      hitSlop={small ? SMALL_REACH : undefined}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: !!off, busy: !!busy }}
+      aria-busy={!!busy}
       disabled={off}
       onPress={() => {
         tap();
@@ -304,18 +320,18 @@ export function Button({
     >
       {busy ? <ActivityIndicator size="small" color={fg} /> : icon ? <Icon name={icon} size={small ? 16 : 18} color={fg} /> : null}
       <Text style={{ color: fg, fontFamily: font.heading, fontSize: small ? size.small : size.body }}>{label}</Text>
-    </Pressable>
+    </Touch>
   );
 }
 
-/** A round icon-only button, for a header or a row's end. */
-export function IconButton({ icon, onPress, label, color, size: s = 22, filled }: { icon: IconName; onPress: () => void; label: string; color?: string; size?: number; filled?: boolean }) {
+/** A round icon-only button, for a header or a row's end. It takes taps from a little around it; give `hitSlop` where another button is that close. */
+export function IconButton({ icon, onPress, label, color, size: s = 22, filled, hitSlop = reach(s + 12) }: { icon: IconName; onPress: () => void; label: string; color?: string; size?: number; filled?: boolean; hitSlop?: Insets }) {
   const c = useColors();
   return (
-    <Pressable
+    <Touch
       accessibilityRole="button"
       accessibilityLabel={label}
-      hitSlop={10}
+      hitSlop={hitSlop}
       onPress={() => {
         tap();
         onPress();
@@ -323,25 +339,39 @@ export function IconButton({ icon, onPress, label, color, size: s = 22, filled }
       style={({ pressed }) => ({ padding: 6, borderRadius: radius.pill, opacity: pressed ? 0.6 : 1 })}
     >
       <Icon name={icon} size={s} color={color ?? c.ink} fill={filled ? color ?? c.ink : undefined} />
-    </Pressable>
+    </Touch>
   );
 }
 
 /** A labelled text input. `optional` adds "(optional)" to the label; the placeholder holds only an example ("e.g. ..."). */
 export function Field({ label, optional, hint, error, style, ...props }: TextInputProps & { label?: string; optional?: boolean; hint?: string; error?: string | null }) {
   const c = useColors();
+  const [focused, setFocused] = React.useState(false);
+  const name = label && optional ? `${label} (optional)` : label;
+  const ring = error ? c.danger : c.accent;
   return (
     <View style={{ gap: space.sm }}>
-      {label ? <T v="label">{optional ? `${label} (optional)` : label}</T> : null}
+      {name ? <T v="label">{name}</T> : null}
       <TextInput
-        placeholderTextColor={c.inkFaint}
+        accessibilityLabel={name}
+        placeholderTextColor={c.placeholder}
         {...props}
+        onFocus={(e) => {
+          setFocused(true);
+          props.onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          props.onBlur?.(e);
+        }}
         style={[
           {
             backgroundColor: c.surface,
             borderRadius: radius.md,
             borderWidth: 1,
-            borderColor: error ? c.danger : c.border,
+            borderColor: error || focused ? ring : c.border,
+            // Around the border rather than a thicker one, so nothing moves when the field is picked.
+            boxShadow: focused ? `0 0 0 1px ${ring}` : undefined,
             paddingHorizontal: space.lg,
             paddingVertical: props.multiline ? 12 : 13,
             fontSize: size.body,
@@ -374,10 +404,11 @@ export function Choice<V extends string | number | null>({
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable
+          <Touch
             key={String(o.value)}
+            hitSlop={PILL_REACH}
             accessibilityRole="radio"
-            accessibilityState={{ selected: on }}
+            {...picked(on)}
             onPress={() => {
               tap();
               onChange(o.value);
@@ -398,7 +429,7 @@ export function Choice<V extends string | number | null>({
           >
             {o.color ? <View style={{ width: 12, height: 12, borderRadius: 4, backgroundColor: o.color }} /> : null}
             <Text style={{ color: on ? c.onPrimary : c.ink, fontFamily: font.semi, fontSize: size.small }}>{o.label}</Text>
-          </Pressable>
+          </Touch>
         );
       })}
     </Row>
@@ -411,7 +442,7 @@ export function Toggle({ label, hint, value, onChange }: { label: string; hint?:
   return (
     <Pressable
       accessibilityRole="switch"
-      accessibilityState={{ checked: value }}
+      aria-checked={value}
       onPress={() => {
         tap();
         onChange(!value);

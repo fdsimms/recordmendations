@@ -1,8 +1,9 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { Star } from './Icon';
 import { tap } from './kit';
 import { space, useColors } from './theme';
+import { reach, Touch } from './Touch';
 
 const WORDS = ['', 'Not for me', 'It was OK', 'Liked it', 'Really liked it', 'Loved it'];
 export const ratingWord = (n: number | null) => (n ? WORDS[n] : 'Not rated');
@@ -14,9 +15,10 @@ export function Stars({ value, onChange, size = 22, color, who }: { value: numbe
     <View style={{ flexDirection: 'row', gap: onChange ? space.sm : 2 }} accessibilityRole={onChange ? 'adjustable' : 'text'} accessibilityLabel={`${who ? `${who} rated it` : 'Rating'}: ${ratingWord(value)}`}>
       {[1, 2, 3, 4, 5].map((n) =>
         onChange ? (
-          <Pressable
+          <Touch
             key={n}
-            hitSlop={4}
+            // Half the gap to each side, so a tap between two stars picks the nearer one.
+            hitSlop={{ ...reach(size), left: space.sm / 2, right: space.sm / 2 }}
             accessibilityRole="button"
             accessibilityLabel={`${n} of 5: ${WORDS[n]}`}
             onPress={() => {
@@ -25,7 +27,7 @@ export function Stars({ value, onChange, size = 22, color, who }: { value: numbe
             }}
           >
             <Star size={size} filled={!!value && n <= value} color={c.star} outline={c.inkFaint} />
-          </Pressable>
+          </Touch>
         ) : (
           <Star key={n} size={size} filled={!!value && n <= value} color={color ?? c.star} outline={c.inkFaint} />
         ),

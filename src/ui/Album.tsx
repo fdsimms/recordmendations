@@ -53,10 +53,11 @@ export function AlbumFacts({ album, short }: { album: Parameters<typeof albumFac
   );
 }
 
-export function AlbumTitle({ album, big }: { album: Pick<Album, 'title' | 'artist'>; big?: boolean }) {
+/** `level` makes the title a heading (see `T`); without it, it's a name inside something else. */
+export function AlbumTitle({ album, big, level }: { album: Pick<Album, 'title' | 'artist'>; big?: boolean; level?: 1 | 2 }) {
   return (
     <View style={{ alignItems: 'flex-start' }}>
-      <Highlight kind="title" v={big ? 'title' : 'heading'}>
+      <Highlight kind="title" v={big ? 'title' : 'heading'} level={level}>
         {album.title}
       </Highlight>
       <Highlight kind="artist" v={big ? 'heading' : 'body'}>
@@ -121,7 +122,7 @@ export function OpenButtons({ album, me, hasPlayer, mineOnly }: { album: Album; 
       {others.length ? (
         // Left-aligned like the title, facts and note around it, so the card has one edge to read down.
         <View style={{ gap: space.sm }}>
-          <T v="label">Or open in</T>
+          <T level={2} v="label">Or open in</T>
           <Row gap={space.sm} wrap>
             {others.map((o) => (
               <Button key={o.label} kind="secondary" small label={o.label} onPress={() => void openLink(o.url)} />
@@ -152,7 +153,7 @@ export function SenderNote({ note, from, meaning }: { note: string; from: string
     <View style={{ gap: space.md, padding: space.xl, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceOverArt }}>
       {note ? (
         <>
-          <T v="label" color={c.accent}>
+          <T level={2} v="label" color={c.accent}>
             {from}'s note
           </T>
           <T v="heading" style={{ fontStyle: 'italic' }}>
@@ -187,7 +188,7 @@ export function OwnNote({ note, meaning }: { note: string; meaning: string }) {
 function Meaning({ to, meaning }: { to: string; meaning: string }) {
   return (
     <View style={{ gap: 2 }}>
-      <T v="label">What it means to {to}</T>
+      <T level={3} v="label">What it means to {to}</T>
       <T selectable>{meaning}</T>
     </View>
   );
