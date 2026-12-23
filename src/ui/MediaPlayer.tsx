@@ -2,7 +2,7 @@
  * The player on a pick's own screen, above the rating and note so you can listen and write without
  * leaving it. What plays comes from `playerFor` (shared/embed.ts): an episode with an audio file in
  * our own player (src/lib/player.tsx, which keeps going across screens), everything else in the
- * service's embedded player. A pick with neither shows nothing here and keeps the "Open in..." button.
+ * service's embedded player. A pick with neither shows only the button that opens it in their own service.
  */
 import React from 'react';
 import { Pressable, View } from 'react-native';
@@ -11,8 +11,10 @@ import type { Album, Me } from '../../shared/types';
 import { RATES, usePlayer } from '../lib/player';
 import { AppleMusicAlbumPlayer } from './AppleMusicAlbumPlayer';
 import { EmbedPlayer } from './EmbedPlayer';
+import { FoldedPlayer } from './FoldedPlayer';
 import { Icon } from './Icon';
 import { Button, Card, Row, T, tap } from './kit';
+import { OwnPlace, PlayRow } from './PlayRow';
 import { Scrubber } from './Scrubber';
 import { Transcript } from './Transcript';
 import { font, radius, space, useColors } from './theme';
@@ -20,9 +22,7 @@ import { font, radius, space, useColors } from './theme';
 /** Embedded players that play only a preview until the person signs in to that service inside the player. */
 const NEEDS_SIGN_IN = new Set(['Spotify', 'Apple Music', 'Apple Podcasts']);
 
-export function hasInAppPlayer(album: Pick<Album, 'kind' | 'links'>, me: Pick<Me, 'service' | 'podcastService'>): boolean {
-  return playerFor(album, me) !== null;
-}
+type Services = Pick<Me, 'service' | 'podcastService'>;
 
 /** What pinning a moment of an episode needs from the screen: where it goes and what is pinned now. */
 export interface PinProps {
@@ -30,17 +30,34 @@ export interface PinProps {
   pinnedAt: number | null;
 }
 
-export function MediaPlayer({ recId, album, me, pin }: { recId: string; album: Pick<Album, 'kind' | 'title' | 'artist' | 'artworkUrl' | 'links'>; me: Pick<Me, 'service' | 'podcastService' | 'showTranscripts'>; pin?: PinProps }) {
+export function MediaPlayer({ recId, album, me, pin, open }: { recId: string; album: Pick<Album, 'kind' | 'title' | 'artist' | 'artworkUrl' | 'links'>; me: Services & Pick<Me, 'showTranscripts'>; pin?: PinProps; /** The page was opened to play it. */ open: boolean }) {
   const player = playerFor(album, me);
-  if (player?.type === 'audio') return <EpisodePlayer recId={recId} url={player.url} album={album} transcripts={me.showTranscripts} pin={pin} />;
+  if (player?.type === 'audio') return <EpisodePlayer recId={recId} url={player.url} album={album} me={me} transcripts={me.showTranscripts} pin={pin} />;
   // An episode that only plays in a service's own player can't be followed or jumped in, but its transcript can still be read and pinned from.
   const reading = album.kind === 'episode' && me.showTranscripts ? <Transcript recId={recId} track={null} mine={false} pin={pin} /> : null;
-  if (!player) return reading;
+  if (!player) {
+    return (
+      <View style={{ gap: space.lg }}>
+        <PlayRow album={album} me={me} play={null} />
+        {reading}
+      </View>
+    );
+  }
   // An album for someone who listens in Apple Music plays in the app once Apple Music is allowed (AppleMusicAlbumPlayer).
-  if (player.type === 'embed' && player.source === 'Apple Music' && album.kind === 'album') return <AppleMusicAlbumPlayer recId={recId} album={album} embed={<EmbedBlock player={player} />} />;
+  if (album.kind === 'album' && player.source === 'Apple Music') return <AppleMusicAlbumPlayer recId={recId} album={album} me={me} open={open} embed={<EmbedBlock player={player} />} />;
+  if (album.kind === 'album' && player.source === 'Spotify') {
+    return (
+      <FoldedPlayer album={album} me={me} open={open}>
+        <EmbedBlock player={player} />
+      </FoldedPlayer>
+    );
+  }
   return (
     <View style={{ gap: space.lg }}>
-      <EmbedBlock player={player} />
+      <View style={{ gap: space.sm }}>
+        <EmbedBlock player={player} />
+        <OwnPlace album={album} me={me} />
+      </View>
       {reading}
     </View>
   );
@@ -62,7 +79,7 @@ function EmbedBlock({ player }: { player: Extract<Player, { type: 'embed' }> }) 
   );
 }
 
-function EpisodePlayer({ recId, url, album, transcripts, pin }: { recId: string; url: string; album: Pick<Album, 'title' | 'artist' | 'artworkUrl'>; transcripts: boolean; pin?: PinProps }) {
+function EpisodePlayer({ recId, url, album, me, transcripts, pin }: { recId: string; url: string; album: Pick<Album, 'kind' | 'title' | 'artist' | 'artworkUrl' | 'links'>; me: Services; transcripts: boolean; pin?: PinProps }) {
   const p = usePlayer();
   const c = useColors();
   const mine = p.track?.recId === recId && p.track.url === url;
@@ -73,7 +90,7 @@ function EpisodePlayer({ recId, url, album, transcripts, pin }: { recId: string;
   if (!mine) {
     return (
       <View style={{ gap: space.lg }}>
-        <Button label="Play episode" icon="play" onPress={start} />
+        <PlayRow album={album} me={me} play={{ playing: false, press: start, label: `Play ${album.title}` }} />
         {transcript}
       </View>
     );
@@ -105,6 +122,7 @@ function EpisodePlayer({ recId, url, album, transcripts, pin }: { recId: string;
           </T>
         </Row>
       </Card>
+      <OwnPlace album={album} me={me} />
       {transcript}
     </View>
   );

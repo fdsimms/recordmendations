@@ -10,29 +10,26 @@ export function CheckBox({ on, size = 22 }: { on: boolean; size?: number }) {
   const c = useColors();
   return (
     <View style={{ width: size, height: size, borderRadius: 6, borderWidth: 1.5, borderColor: on ? c.accent : c.inkFaint, backgroundColor: on ? c.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-      {on ? <Icon name="check" size={size * 0.64} color={c.surface} strokeWidth={3} /> : null}
+      {on ? <Icon name="check" size={size * 0.64} color={c.onAccent} strokeWidth={3} /> : null}
     </View>
   );
 }
 
-/** Marks an album as listened to. The check shows only once it's done, so the two don't differ by color alone. */
-export function ListenedToggle({ on, label, small, onPress }: { on: boolean; label: string; small?: boolean; onPress: () => void }) {
-  const c = useColors();
+/** Marks an album as listened to. */
+export function ListenedToggle({ on, onPress }: { on: boolean; onPress: () => void }) {
   return (
     <Touch
-      hitSlop={reach(TOGGLE_WIDTH, small ? 20 : 23)}
+      hitSlop={reach(TOGGLE_WIDTH, 22)}
       onPress={() => {
         tap();
         onPress();
       }}
       accessibilityRole="checkbox"
       aria-checked={on}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: small ? 6 : space.sm, alignSelf: small ? 'center' : 'flex-start' }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, alignSelf: 'center' }}
     >
-      <CheckBox on={on} size={small ? 18 : 20} />
-      <T v={small ? 'small' : 'body'} color={on ? c.accent : c.inkSoft} style={{ fontFamily: font.semi }}>
-        {on ? 'Listened' : label}
-      </T>
+      <CheckBox on={on} />
+      <T style={{ fontFamily: font.semi }}>Listened</T>
     </Touch>
   );
 }

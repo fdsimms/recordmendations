@@ -3,26 +3,28 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import type { AlbumKind, HistoryItem, Person } from '../../shared/types';
-import { matchesFilters, NO_FILTERS, type ShelfFilters, type ShelfSort, showShelfTools, sortShelf } from '../../shared/shelf';
+import { albumDayKey } from '../../shared/day';
+import { isNew, matchesFilters, NO_FILTERS, type ShelfFilters, type ShelfSort, showShelfTools, sortShelf } from '../../shared/shelf';
 import { useMe } from '../lib/session';
 import { useApi } from '../lib/useApi';
 import { AlbumArt } from '../ui/AlbumArt';
-import { ArtWash } from '../ui/ArtWash';
-import { Button, Card, Choice, ErrorNote, Loading, Screen, T } from '../ui/kit';
+import { Button, Card, ErrorNote, Loading, Screen, T } from '../ui/kit';
 import { accountCorner } from '../ui/AccountMenu';
-import { font, space, WIDE, WIDE_FROM } from '../ui/theme';
-import { SORT_LABEL, ShelfFilterPanel } from './ShelfFilters';
+import { size, space, WIDE, WIDE_FROM } from '../ui/theme';
+import { FilterButton, filtersInUse, SORT_LABEL, ShelfFilterPanel } from './ShelfFilters';
 import { ShelfStats } from './ShelfStats';
-import { PickBadge, pickLabel, TileRatings } from './ShelfTileInfo';
+import { type ShelfTab, ShelfTabs } from './ShelfTabs';
+import { NewSticker, pickLabel, TileRatings } from './ShelfTileInfo';
 
-type Filter = 'all' | 'received' | 'sent';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const monthOf = (key: string | null) => (key ? `${MONTHS[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}` : 'Not sent yet');
+/** "December", with the year once it isn't this one. */
+const monthOf = (key: string | null, thisYear: string) => (key ? `${MONTHS[Number(key.slice(5, 7)) - 1]}${key.slice(0, 4) === thisYear ? '' : ` ${key.slice(0, 4)}`}` : 'Not sent yet');
 
 export function ShelfScreen() {
   const me = useMe();
   const { data, error, loading, reload } = useApi<HistoryItem[]>('/history');
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<ShelfTab>('all');
+  const [filtering, setFiltering] = useState(false);
   const [filters, setFilters] = useState<ShelfFilters>(NO_FILTERS);
   const [sort, setSort] = useState<ShelfSort>('newest');
   const { width } = useWindowDimensions();
@@ -47,10 +49,11 @@ export function ShelfScreen() {
       matchesFilters(h, filters),
   ), sort);
   // Only a date order is grouped by month; any other order is one run under its own name.
+  const thisYear = albumDayKey(new Date(), me.timeZone, me.dropHour).slice(0, 4);
   const byDate = sort === 'newest' || sort === 'oldest';
   const months: [string, HistoryItem[]][] = [];
   for (const h of shown) {
-    const m = byDate ? monthOf(h.dayKey) : `Sorted by ${SORT_LABEL[sort].toLowerCase()}`;
+    const m = byDate ? monthOf(h.dayKey, thisYear) : `Sorted by ${SORT_LABEL[sort].toLowerCase()}`;
     if (months.at(-1)?.[0] !== m) months.push([m, []]);
     months.at(-1)![1].push(h);
   }
@@ -61,23 +64,15 @@ export function ShelfScreen() {
   return (
     <Screen wide topInset corner={accountCorner} onRefresh={reload} refreshing={loading && !!data}>
       <View style={{ gap: space.md }}>
-        <T v="display">Shelf</T>
+        <T v="poster">Shelf</T>
         {data && tools ? <ShelfStats shared={data.length} average={avg} /> : null}
       </View>
       {error && !data ? <ErrorNote message={error} onRetry={reload} /> : null}
       {!data && !error ? <Loading /> : null}
       {data && tools ? (
         <View style={{ gap: space.lg }}>
-          <Choice<Filter>
-            options={[
-              { value: 'all', label: 'All' },
-              { value: 'received', label: 'For you' },
-              { value: 'sent', label: 'From you' },
-            ]}
-            value={filter}
-            onChange={setFilter}
-          />
-          <ShelfFilterPanel kinds={kinds} people={people} filters={filters} onFilters={setFilters} sort={sort} onSort={setSort} />
+          <ShelfTabs value={filter} onChange={setFilter} action={<FilterButton count={filtersInUse(filters, sort)} open={filtering} onPress={() => setFiltering(!filtering)} />} />
+          {filtering ? <ShelfFilterPanel kinds={kinds} people={people} filters={filters} onFilters={setFilters} sort={sort} onSort={setSort} /> : null}
         </View>
       ) : null}
       {data && data.length === 0 ? (
@@ -90,24 +85,23 @@ export function ShelfScreen() {
       {data && data.length > 0 && shown.length === 0 ? <T soft>Nothing here with those filters.</T> : null}
       {months.map(([month, items]) => (
         <View key={month} style={{ gap: space.lg }}>
-          <T level={2} v="label">{month}</T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
+          <T level={2} v="section">{month}</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.md, rowGap: space.xl - 4 }}>
             {items.map((h) => {
               return (
                 // The album and its ratings are separate buttons, one above the other: VoiceOver can't reach a button inside another.
                 <View key={`${h.direction}-${h.recId}`} style={{ width: tile }}>
-                  <ArtWash uri={h.album.artworkUrl} bleed={WASH_BLEED} />
                   <Pressable
                     onPress={() => router.push(`/rec/${h.recId}`)}
                     accessibilityRole="button"
-                    accessibilityLabel={`${h.album.title} by ${h.album.artist}, ${pickLabel(h)}`}
-                    style={({ pressed }) => ({ gap: 4, opacity: pressed ? 0.7 : 1 })}
+                    accessibilityLabel={`${h.album.title} by ${h.album.artist}, ${pickLabel(h)}${isNew(h) ? ', new' : ''}`}
+                    style={({ pressed }) => ({ gap: 2, opacity: pressed ? 0.7 : 1 })}
                   >
-                    <View>
-                      <AlbumArt uri={h.album.artworkUrl} size={tile} radius={8} />
-                      <PickBadge h={h} />
+                    <View style={{ marginBottom: space.xs + 2 }}>
+                      <AlbumArt uri={h.album.artworkUrl} size={tile} radius={2} />
+                      {isNew(h) ? <NewSticker /> : null}
                     </View>
-                    <T v="small" numberOfLines={2} style={{ fontFamily: font.semi }}>
+                    <T v="track" numberOfLines={2} style={{ fontSize: size.body, lineHeight: size.body * 1.2 }}>
                       {h.album.title}
                     </T>
                     {h.album.kind !== 'album' ? (
@@ -129,8 +123,5 @@ export function ShelfScreen() {
     </Screen>
   );
 }
-
-// How far a tile's color wash reaches past it; under half the gap between tiles, so neighbors never touch.
-const WASH_BLEED = space.md / 2 - 1;
 
 const KIND_LABEL: Record<AlbumKind, string> = { album: 'Album', episode: 'Podcast', video: 'Video', mix: 'Mix' };

@@ -267,6 +267,14 @@ export const MIGRATIONS = [
   -- chooses: the app then picks one from the club's id (clubColor).
   ALTER TABLE groups ADD COLUMN color TEXT;
   `,
+  `
+  -- The cover's main colors, which the album's pages are drawn in (shared/albumColors.ts CoverColors, as
+  -- JSON), the artwork they were read from, and when that was last tried. NULL colors with a time are
+  -- a cover that couldn't be read (coverColors.ts tries it again later).
+  ALTER TABLE albums ADD COLUMN cover_colors TEXT;
+  ALTER TABLE albums ADD COLUMN cover_colors_from TEXT;
+  ALTER TABLE albums ADD COLUMN cover_colors_at TEXT;
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {

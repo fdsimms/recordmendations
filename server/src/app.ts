@@ -12,6 +12,7 @@ import * as views from './views.ts';
 import { statusView } from './status.ts';
 import { recTranscript } from './transcripts.ts';
 import { addAlbumLink, albumRow, cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
+import { colorAlbum } from './albumColoring.ts';
 import { announce, deliverDue, deliverForRec } from './drops.ts';
 import { isReviewEmail, reviewSignIn } from './review.ts';
 import { layout } from './mail.ts';
@@ -257,7 +258,10 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
       return c.json(cached);
     }
     const resolved = await ctx.music.resolve({ appleId, url, episodeId, showId });
-    return c.json(getAlbum(db, saveAlbum(db, resolved, ctx.now())));
+    const id = saveAlbum(db, resolved, ctx.now());
+    // Not waited for: the album is sent now, and its colors are there by the time anyone opens it.
+    void colorAlbum(ctx, id);
+    return c.json(getAlbum(db, id));
   });
 
   // ==== Today, the queue, history ====

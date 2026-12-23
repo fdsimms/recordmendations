@@ -19,6 +19,7 @@ const PATHS = {
   trash: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13',
   share: 'M12 3v12 M7 8l5-5 5 5 M5 13v7h14v-7',
   close: 'M6 6l12 12 M18 6L6 18',
+  filter: 'M4 7h16 M7 12h10 M10 17h4',
   search: null,
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   note: null,

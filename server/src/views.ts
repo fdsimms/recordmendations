@@ -244,7 +244,7 @@ function myClubPick(db: DB, groupId: string, userId: string, dayKey: string, mem
   if (!row) return null;
   const a = getAlbum(db, row.album_id);
   const counts = db.prepare('SELECT COUNT(*) AS n, COUNT(listened_at) AS listened FROM deliveries WHERE rec_id = ?').get(row.id) as { n: number; listened: number };
-  return { recId: row.id, album: { kind: a.kind, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, links: a.links }, delivered: counts.n, listened: counts.listened, members: memberCount - 1 };
+  return { recId: row.id, album: { kind: a.kind, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, links: a.links, coverColors: a.coverColors }, delivered: counts.n, listened: counts.listened, members: memberCount - 1 };
 }
 
 /** Reviews and comments from other people on recs this person can see, since they last looked (or the last two weeks). */

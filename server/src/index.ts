@@ -3,6 +3,7 @@ import { createApp } from './app.ts';
 import type { Ctx } from './context.ts';
 import { openDb } from './db.ts';
 import { announce, deliverAllDue } from './drops.ts';
+import { colorAlbums } from './albumColoring.ts';
 import { enrichAlbums } from './importer.ts';
 import { sendNudges } from './nudges.ts';
 import { LogMailer, ResendMailer } from './mail.ts';
@@ -61,6 +62,7 @@ async function tick() {
     await announce(ctx, deliverAllDue(db, ctx.now()));
     await sendNudges(ctx, ctx.now());
     await enrichAlbums(ctx);
+    await colorAlbums(ctx);
   } catch (e) {
     console.error('tick failed', e);
   } finally {

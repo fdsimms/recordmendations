@@ -1,14 +1,17 @@
-/** How an album is shown: its title and artist highlighted, the small facts, and where to play it. */
+/** How an album is shown: its title and artist highlighted, the small facts, and where to open it. */
 import React from 'react';
 import { View } from 'react-native';
 import type { Album, Me } from '../../shared/types';
 import { shortDate } from '../../shared/day';
+import { TITLE_MIN, titleMarkSize } from '../../shared/hero';
 import { episodeLinkFor, linkFor, PODCAST_SERVICE_NAMES, PODCAST_SERVICES, SERVICE_NAMES, SERVICES, webItemAction } from '../../shared/links';
 import { openLink } from '../lib/open';
 import { Facts } from './Facts';
 import { Highlight } from './Highlight';
-import { Button, Row, T } from './kit';
-import { radius, space, useColors } from './theme';
+import type { IconName } from './Icon';
+import { Button, Row, Section } from './kit';
+import { markPad } from './marks';
+import { space } from './theme';
 
 /** "1 hr 12 min" or "48 min". */
 export function lengthLabel(ms: number | null): string | null {
@@ -30,147 +33,76 @@ function albumFactLines(a: Pick<Album, 'kind' | 'year' | 'genre' | 'trackCount' 
 }
 
 /** An album's small facts, under its title. `short` leaves out the song count, so they fit on one line. */
-export function AlbumFacts({ album, short, onArt }: { album: Parameters<typeof albumFactLines>[0]; short?: boolean; onArt?: boolean }) {
-  return <Facts facts={albumFactLines(album, short)} onArt={onArt} />;
+export function AlbumFacts({ album, short }: { album: Parameters<typeof albumFactLines>[0]; short?: boolean }) {
+  return <Facts facts={albumFactLines(album, short)} />;
 }
 
-/** `level` makes the title a heading (see `T`); without it, it's a name inside something else. */
-export function AlbumTitle({ album, big, level }: { album: Pick<Album, 'title' | 'artist'>; big?: boolean; level?: 1 | 2 }) {
+/** The title and artist in highlighter, as big as `width` allows. `level` makes the title a heading (see `T`); without it, it's a name inside something else. */
+export function AlbumTitle({ album, level, width }: { album: Pick<Album, 'title' | 'artist'>; level?: 1 | 2; width: number }) {
+  const size = titleMarkSize(album.title, width - markPad(TITLE_MIN) * 2);
   return (
     <View style={{ alignItems: 'flex-start' }}>
-      <Highlight kind="title" v={big ? 'title' : 'heading'} level={level}>
+      <Highlight kind="title" size={size} level={level}>
         {album.title}
       </Highlight>
-      <Highlight kind="artist" v={big ? 'heading' : 'body'}>
+      <Highlight kind="artist" size={size > 40 ? 28 : 22}>
         {album.artist}
       </Highlight>
     </View>
   );
 }
 
+type Playable = Pick<Album, 'kind' | 'title' | 'artist' | 'links'>;
+type Services = Pick<Me, 'service' | 'podcastService'>;
+interface Place {
+  label: string;
+  url: string;
+  icon?: IconName;
+}
+
 /**
- * "Open in Spotify" for the person's own service (their podcast app, for an episode), and the others
- * as small buttons under it. An episode with an audio file can also play right in the browser, on any device.
- * `mineOnly` keeps to the person's own service (Today, where the rest are a tap away on the album's page),
- * plus the original link when their service can only be searched for it.
+ * Where this person listens to it: their own service (their podcast app, for an episode), or the page
+ * a video or mix lives on, the same for everyone. `hint` says why it's only a search, and `original`
+ * is the link it was sent with, when their own service can only be searched for it.
  */
-export function OpenButtons({ album, me, hasPlayer, mineOnly }: { album: Album; me: Pick<Me, 'service' | 'podcastService'>; hasPlayer?: boolean; mineOnly?: boolean }) {
-  // A video or mix plays on the page it lives on, the same for everyone, on any device.
-  if ((album.kind === 'video' || album.kind === 'mix') && album.links.other) {
-    const url = album.links.other;
-    return <Button label={webItemAction(album.kind, url)} icon="play" kind={hasPlayer ? 'secondary' : 'primary'} onPress={() => void openLink(url)} />;
-  }
+export function ownPlace(album: Playable, me: Services): Place & { hint?: string; original?: string } {
+  if ((album.kind === 'video' || album.kind === 'mix') && album.links.other) return { label: webItemAction(album.kind, album.links.other), url: album.links.other };
   const episode = album.kind === 'episode';
   const mine = episode ? episodeLinkFor(me.podcastService, album) : linkFor(me.service, album);
   const name = episode ? PODCAST_SERVICE_NAMES[me.podcastService] : SERVICE_NAMES[me.service];
-  const others = mineOnly ? [] : episode
-    ? PODCAST_SERVICES.filter((s) => s !== me.podcastService).map((s) => ({ label: PODCAST_SERVICE_NAMES[s], url: episodeLinkFor(s, album).url }))
-    : SERVICES.filter((s) => s !== me.service).map((s) => ({ label: SERVICE_NAMES[s], url: linkFor(s, album).url }));
-  const extra = [
-    ...(episode && album.links.audio && !mineOnly ? [{ label: 'Play in your browser', url: album.links.audio, icon: 'play' as const }] : []),
-    ...(album.links.other && !(mineOnly && mine.exact) ? [{ label: 'Original link', url: album.links.other, icon: 'external' as const }] : []),
+  return {
+    label: `${mine.exact ? 'Open' : mine.showOnly ? 'Open the show' : 'Find it'} in ${name}`,
+    url: mine.url,
+    hint: mine.hint,
+    original: mine.exact ? undefined : album.links.other ?? undefined,
+  };
+}
+
+/** Everywhere else it can be opened. An episode with an audio file can also play right in the browser, on any device. */
+function otherPlaces(album: Playable, me: Services): Place[] {
+  if ((album.kind === 'video' || album.kind === 'mix') && album.links.other) return [];
+  const services =
+    album.kind === 'episode'
+      ? PODCAST_SERVICES.filter((s) => s !== me.podcastService).map((s) => ({ label: PODCAST_SERVICE_NAMES[s], url: episodeLinkFor(s, album).url }))
+      : SERVICES.filter((s) => s !== me.service).map((s) => ({ label: SERVICE_NAMES[s], url: linkFor(s, album).url }));
+  return [
+    ...services,
+    ...(album.kind === 'episode' && album.links.audio ? [{ label: 'Play in your browser', url: album.links.audio, icon: 'play' as const }] : []),
+    ...(album.links.other ? [{ label: 'Original link', url: album.links.other, icon: 'external' as const }] : []),
   ];
-  const mineLabel = `${mine.exact ? 'Open' : mine.showOnly ? 'Open the show' : 'Find it'} in ${name}`;
-  // With a player on the page the links are a fallback, so they're one row of small buttons instead of a hero button and a heading.
-  if (hasPlayer) {
-    return (
-      <View style={{ gap: space.sm }}>
-        <Row gap={space.sm} wrap>
-          <Button kind="secondary" small label={mineLabel} onPress={() => void openLink(mine.url)} />
-          {others.map((o) => (
-            <Button key={o.label} kind="secondary" small label={o.label} onPress={() => void openLink(o.url)} />
-          ))}
-          {extra.map((o) => (
-            <Button key={o.label} kind="secondary" small icon={o.icon} label={o.label} onPress={() => void openLink(o.url)} />
-          ))}
-        </Row>
-        {mine.hint ? (
-          <T v="small" soft>
-            {mine.hint}
-          </T>
-        ) : null}
-      </View>
-    );
-  }
-  return (
-    <View style={{ gap: space.lg }}>
-      <Button label={mineLabel} icon="play" onPress={() => void openLink(mine.url)} />
-      {mine.hint ? (
-        <T v="small" soft>
-          {mine.hint}
-        </T>
-      ) : null}
-      {others.length ? (
-        // Left-aligned like the title, facts and note around it, so the card has one edge to read down.
-        <View style={{ gap: space.sm }}>
-          <T level={2} v="label">Or open in</T>
-          <Row gap={space.sm} wrap>
-            {others.map((o) => (
-              <Button key={o.label} kind="secondary" small label={o.label} onPress={() => void openLink(o.url)} />
-            ))}
-          </Row>
-        </View>
-      ) : null}
-      {extra.length ? (
-        <Row gap={space.sm} wrap>
-          {extra.map((o) => (
-            <Button key={o.label} kind="secondary" small icon={o.icon} label={o.label} onPress={() => void openLink(o.url)} />
-          ))}
-        </Row>
-      ) : null}
-    </View>
-  );
 }
 
-/**
- * What the sender said about it, on the album's own page: the pick's liner note, in a card labeled
- * with whose it is, then what it means to them. Their favorite tracks are hearts in the tracklist,
- * not text here. (Today has the short version, `PickedBy`.)
- */
-export function SenderNote({ note, from, meaning }: { note: string; from: string; meaning: string }) {
-  const c = useColors();
-  if (!note && !meaning) return null;
+/** The services that aren't the person's own, as a row of small buttons at the end of an album's page. */
+export function OtherPlaces({ album, me }: { album: Playable; me: Services }) {
+  const places = otherPlaces(album, me);
+  if (!places.length) return null;
   return (
-    <View style={{ gap: space.md, padding: space.xl, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceOverArt }}>
-      {note ? (
-        <>
-          <T level={2} v="label" color={c.accent}>
-            {from}'s note
-          </T>
-          <T v="heading" style={{ fontStyle: 'italic' }}>
-            “{note}”
-          </T>
-        </>
-      ) : null}
-      {meaning ? <Meaning to={from} meaning={meaning} /> : null}
-    </View>
-  );
-}
-
-/** Your own note on an album you sent, as others will read it. */
-export function OwnNote({ note, meaning }: { note: string; meaning: string }) {
-  const c = useColors();
-  if (!note && !meaning) return null;
-  return (
-    <View style={{ gap: space.md }}>
-      {note ? (
-        <View style={{ borderLeftWidth: 3, borderLeftColor: c.pink, paddingLeft: space.md, gap: 2 }}>
-          <T style={{ fontStyle: 'italic' }}>“{note}”</T>
-          <T v="small" soft>
-            Your note
-          </T>
-        </View>
-      ) : null}
-      {meaning ? <Meaning to="you" meaning={meaning} /> : null}
-    </View>
-  );
-}
-
-function Meaning({ to, meaning }: { to: string; meaning: string }) {
-  return (
-    <View style={{ gap: 2 }}>
-      <T level={3} v="label">What it means to {to}</T>
-      <T selectable>{meaning}</T>
-    </View>
+    <Section big title="Open it somewhere else">
+      <Row gap={space.sm} wrap>
+        {places.map((o) => (
+          <Button key={o.label} kind="secondary" small icon={o.icon} label={o.label} onPress={() => void openLink(o.url)} />
+        ))}
+      </Row>
+    </Section>
   );
 }

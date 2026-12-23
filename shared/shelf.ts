@@ -32,19 +32,15 @@ export interface TileRater {
 /**
  * One line under a tile, each led by a circle for whoever it's about:
  * - `rated`: one person's stars, yours (`mine`) or theirs;
- * - `prompt`: you haven't rated it yet;
- * - `waiting`: someone you sent it to hasn't rated it (`who` null when it went to several);
  * - `hidden`: others have reviewed it, but a club keeps theirs from you until you rate;
  * - `group`: several people's ratings, averaged.
  */
 export type TileRow =
   | { kind: 'rated'; mine: boolean; rater: TileRater }
-  | { kind: 'prompt'; who: Person }
-  | { kind: 'waiting'; who: Person | null }
   | { kind: 'hidden'; count: number }
   | { kind: 'group'; average: number; raters: TileRater[] };
 
-/** What a shelf tile says about ratings: yours first, then the others'. Nothing when the group has ratings off. */
+/** What a shelf tile says about ratings: yours first, then the others'. Nothing for anyone who hasn't rated it, or when the group has ratings off. */
 export function tileRows(h: HistoryItem): TileRow[] {
   if (!h.ratingsOn) return [];
   const rows: TileRow[] = [];
@@ -52,13 +48,12 @@ export function tileRows(h: HistoryItem): TileRow[] {
   const mine = h.direction === 'received' ? h.ratings[0] : undefined;
   if (mine) {
     const own = rater(mine);
-    rows.push(own ? { kind: 'rated', mine: true, rater: own } : { kind: 'prompt', who: mine.who });
+    if (own) rows.push({ kind: 'rated', mine: true, rater: own });
   }
   if (h.hiddenReviews > 0) rows.push({ kind: 'hidden', count: h.hiddenReviews });
   const others = (h.direction === 'received' ? h.otherRatings : h.ratings).flatMap((r) => rater(r) ?? []);
   if (others.length === 1) rows.push({ kind: 'rated', mine: false, rater: others[0] });
   else if (others.length > 1) rows.push({ kind: 'group', average: others.reduce((n, r) => n + r.rating, 0) / others.length, raters: others });
-  else if (h.direction === 'sent') rows.push({ kind: 'waiting', who: h.ratings.length === 1 ? h.ratings[0].who : null });
   return rows;
 }
 
@@ -66,6 +61,9 @@ export function tileRows(h: HistoryItem): TileRow[] {
 export function listenedTo(h: HistoryItem): boolean {
   return h.ratings.some((r) => r.listened || !!r.rating);
 }
+
+/** Sent to you and not listened to yet: the shelf puts a sticker on it. */
+export const isNew = (h: HistoryItem): boolean => h.direction === 'received' && !listenedTo(h);
 
 export function matchesFilters(h: HistoryItem, f: ShelfFilters): boolean {
   if (f.kind !== 'all' && h.album.kind !== f.kind) return false;

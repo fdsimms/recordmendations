@@ -5,65 +5,63 @@
  */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { albumDayKey, dayLabel } from '../../shared/day';
-import { lyricsSearchUrl } from '../../shared/links';
 import type { RecSpot } from '../../shared/recPath';
-import { COMMENT_MAX, kindNoun, NOTE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, trackKey, type Delivery, type Me, type Person, type RecDetail, type Review, type Track } from '../../shared/types';
+import { COMMENT_MAX, kindNoun, NOTE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, type Delivery, type RecDetail, type Review } from '../../shared/types';
 import { del, messageOf, patch, post } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
-import { useAlbumPlayback } from '../lib/albumPlayback';
-import { openLink } from '../lib/open';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
-import { AlbumTrackControls, PlayingBars } from '../ui/AlbumTrackControls';
-import { AlbumFacts, AlbumTitle, OpenButtons, OwnNote, SenderNote, duration } from '../ui/Album';
-import { MediaPlayer, hasInAppPlayer } from '../ui/MediaPlayer';
+import { AlbumFacts, OtherPlaces } from '../ui/Album';
+import { AlbumTheme, rememberedColors, statusBarOver, useAlbumColors, usePageLook } from '../ui/AlbumTheme';
+import { CoverHero, useCoverSize } from '../ui/CoverHero';
+import { MediaPlayer } from '../ui/MediaPlayer';
 import { MomentQuote, PinnedMoment } from '../ui/MomentQuote';
-import { AlbumArt } from '../ui/AlbumArt';
 import { ArtLightbox } from '../ui/ArtLightbox';
-import { ArtGlow } from '../ui/ArtGlow';
 import { Average } from '../ui/Average';
 import { ListenedToggle } from '../ui/CheckBox';
 import { Icon } from '../ui/Icon';
-import { Avatar, Button, Card, Columns, Divider, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T, tap } from '../ui/kit';
+import { Avatar, Button, Card, Column, Columns, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { Spot, useLanding } from '../ui/Landing';
-import { ReportButton } from '../ui/Moderation';
-import { FavoriteMark, FavoriteTracks, SenderChip } from '../ui/SenderChip';
-import { ScrolledTitle, useTitleOnScroll } from '../ui/ScrolledTitle';
+import { ReportButton, ReportSheet } from '../ui/Moderation';
+import { Byline, Note } from '../ui/Note';
+import { BarButton, PageBar, usePageBarHeight } from '../ui/PageBar';
+import { useTitleOnScroll } from '../ui/ScrolledTitle';
 import { Stars, ratingWord } from '../ui/Stars';
 import { TrackPicker } from '../ui/TrackPicker';
 import { font, radius, space, useColors, useIsWide } from '../ui/theme';
-import { reach, Touch } from '../ui/Touch';
+import { Tracklist } from './RecTracks';
 
 export function RecScreen() {
   const { id, at } = useLocalSearchParams<{ id: string; at?: RecSpot }>();
-  const landing = useLanding(at);
+  const bar = usePageBarHeight();
+  const landing = useLanding(at, bar);
   const me = useMe();
   const { data, error, reload, setData } = useApi<RecDetail>(`/recs/${id}`);
   const wide = useIsWide();
   // The moment of an episode pinned from its transcript, waiting to go with the next comment.
   const [pin, setPin] = useState<number | null>(null);
   const [artOpen, setArtOpen] = useState(false);
-  // The page's own title is about 220 points down; once it is under the header, the header names the album.
-  const { shown: titleShown, onScroll } = useTitleOnScroll(220);
+  const [reporting, setReporting] = useState(false);
+  // Until it has loaded, the page is the color Today showed it in.
+  const cover = data ? data.album.coverColors : rememberedColors(id);
+  const colors = useAlbumColors(cover);
+  const { height: coverHeight } = useCoverSize(data?.album.kind ?? 'album');
+  // Once the cover and the title over its edge are under the bar, the bar names the album.
+  const { shown: scrolled, onScroll } = useTitleOnScroll(coverHeight + (wide ? 60 : 30 - bar));
+  usePageLook(colors, data && !wide ? statusBarOver(cover, colors, scrolled) : colors && statusBarOver(null, colors, true));
 
   useEffect(() => {
     void post(`/recs/${id}/read`).catch(() => undefined);
   }, [id, data?.comments.length]);
 
-  if (error && !data) {
-    return (
-      <Screen>
-        <ErrorNote message={error} onRetry={reload} />
-      </Screen>
-    );
-  }
   if (!data) {
     return (
-      <Screen>
-        <Loading />
-      </Screen>
+      <AlbumTheme colors={colors}>
+        <Screen contentStyle={{ paddingTop: bar + space.lg }}>{error ? <ErrorNote message={error} onRetry={reload} /> : <Loading />}</Screen>
+        <PageBar shown={false} />
+      </AlbumTheme>
     );
   }
   const todayKey = albumDayKey(new Date(), me.timeZone, me.dropHour);
@@ -74,43 +72,35 @@ export function RecScreen() {
   const club = data.club;
   const ratings = data.reviews.map((r) => r.rating).filter((n): n is number => !!n);
 
-  // On a wide window the album and its tracks sit beside your review and the conversation.
-  const intro = (
+  const said = (
     <>
-      <View style={{ alignItems: 'center' }}>
-        <Pressable onPress={() => setArtOpen(true)} disabled={!data.album.artworkUrl} accessibilityRole="imagebutton" accessibilityLabel="View the cover full size">
-          <AlbumArt
-            uri={data.album.artworkUrl}
-            size={data.album.kind === 'video' ? 320 : 240}
-            wide={data.album.kind === 'video'}
-            record={data.album.kind === 'album' && !!mine && mine.dayKey === todayKey}
-          />
-        </Pressable>
-      </View>
-      {artOpen ? <ArtLightbox uri={data.album.artworkUrl} wide={data.album.kind === 'video'} onClose={() => setArtOpen(false)} /> : null}
-      <Row style={{ justifyContent: 'space-between' }}>
-        <SenderChip rec={data} meId={me.id} />
-        {!isSender ? <ReportButton target={{ kind: 'rec', id: data.id }} who={data.from} onBlocked={() => router.back()} /> : null}
-      </Row>
-      <View style={{ gap: space.md }}>
-        <AlbumTitle album={data.album} big level={1} />
-        <AlbumFacts album={data.album} />
-        {mine ? (
-          <T v="small" soft>
-            {arrivedLabel(mine.dayKey, todayKey)}
-          </T>
-        ) : null}
-      </View>
-      {isSender ? <SenderTools rec={data} onChanged={reload} /> : <SenderNote note={data.note} from={data.from.name} meaning={data.meaning} />}
-      {!isSender ? <FavoriteTracks name={data.from.name} tracks={data.album.tracks} keys={data.favoriteTracks} lines={data.favoriteLines} /> : null}
-      <Spot landing={landing} name="player">
-        <MediaPlayer recId={data.id} album={data.album} me={me} pin={{ onPin: setPin, pinnedAt: pin }} />
-      </Spot>
-      <OpenButtons album={data.album} me={me} hasPlayer={hasInAppPlayer(data.album, me)} />
+      <Note note={data.note} meaning={data.meaning} />
+      <Byline
+        who={data.from}
+        name={isSender ? 'You' : data.from.name}
+        lines={[pickedFor(data, me.id), ...(mine ? [arrivedLabel(mine.dayKey, todayKey)] : [])]}
+        onPress={() => router.push(`/person/${data.from.id}`)}
+        label={`${isSender ? 'You' : data.from.name}. ${pickedFor(data, me.id)}. Open profile.`}
+      />
     </>
   );
-  const review = (
-    <>
+
+  // On a wide window the album and its tracks sit beside your review and the conversation.
+  const intro = (
+    <View>
+      <CoverHero album={data.album} level={1} onCover={() => setArtOpen(true)} coverLabel="View the cover full size" />
+      {artOpen ? <ArtLightbox uri={data.album.artworkUrl} wide={data.album.kind === 'video'} onClose={() => setArtOpen(false)} /> : null}
+      <Column style={{ paddingTop: space.lg }}>
+        <AlbumFacts album={data.album} />
+        {isSender ? <SenderTools rec={data} said={said} onChanged={reload} /> : said}
+        <Spot landing={landing} name="player">
+          <MediaPlayer recId={data.id} album={data.album} me={me} pin={{ onPin: setPin, pinnedAt: pin }} open={at === 'player'} />
+        </Spot>
+      </Column>
+    </View>
+  );
+  const review = mine || data.hiddenReviews > 0 ? (
+    <Column>
       {mine ? (
         <Spot landing={landing} name="take">
           <MyReview d={mine} ratings={data.ratings} canPost={data.canPost !== false} onChange={setMine} onOpened={data.hiddenReviews > 0 ? reload : undefined} />
@@ -127,73 +117,92 @@ export function RecScreen() {
           </T>
         </Card>
       ) : null}
-    </>
-  );
+    </Column>
+  ) : null;
   const about = (
     <>
       {data.album.kind === 'episode' && data.album.description ? (
-        <Section title="About this episode">
-          <Card>
+        <Column>
+          <Section big title="About this episode">
             <T selectable>{data.album.description}</T>
-          </Card>
-        </Section>
+          </Section>
+        </Column>
       ) : null}
-      <Tracklist recId={data.id} album={data.album} me={me} artist={data.album.artist} tracks={data.album.tracks} mine={mine} reviews={others} pickedBy={{ from: data.from, keys: data.favoriteTracks, lines: data.favoriteLines, own: isSender }} onChange={setMine} />
+      <Tracklist recId={data.id} album={data.album} me={me} mine={mine} reviews={others} pickedBy={{ from: data.from, keys: data.favoriteTracks, lines: data.favoriteLines, own: isSender }} onChange={setMine} />
     </>
   );
   const rest = (
     <>
       {others.length > 0 ? (
-        <Spot landing={landing} name="said">
-          <Section title={isSender ? 'What they thought' : 'What the others thought'}>
-            {ratings.length > 1 ? (
-              <Average label value={ratings.reduce((a, b) => a + b, 0) / ratings.length} count={ratings.length} />
-            ) : null}
-            {others.map((r) => (
-              <ReviewCard key={r.userId} r={r} todayKey={todayKey} recId={data.id} />
-            ))}
-          </Section>
-        </Spot>
+        <Column>
+          <Spot landing={landing} name="said">
+            <Section big title={isSender ? 'What they thought' : 'What the others thought'}>
+              {ratings.length > 1 ? (
+                <Average label value={ratings.reduce((a, b) => a + b, 0) / ratings.length} count={ratings.length} />
+              ) : null}
+              {others.map((r) => (
+                <ReviewCard key={r.userId} r={r} todayKey={todayKey} recId={data.id} />
+              ))}
+            </Section>
+          </Spot>
+        </Column>
       ) : null}
       {isSender && data.waitingFor.length > 0 ? (
-        <T v="small" soft>
-          Still on its way to {data.waitingFor.map((p) => p.name).join(', ')}.
-        </T>
+        <Column>
+          <T v="small" soft>
+            Still on its way to {data.waitingFor.map((p) => p.name).join(', ')}.
+          </T>
+        </Column>
       ) : null}
-      <Spot landing={landing} name="talk">
-        <Comments rec={data} onChange={(rec) => setData(rec)} pin={pin} onClearPin={() => setPin(null)} />
-      </Spot>
+      <Column>
+        <Spot landing={landing} name="talk">
+          <Comments rec={data} onChange={(rec) => setData(rec)} pin={pin} onClearPin={() => setPin(null)} />
+        </Spot>
+      </Column>
+      <Column>
+        <OtherPlaces album={data.album} me={me} />
+      </Column>
     </>
   );
 
   return (
-    <Screen keyboard wide landing={landing} onScroll={onScroll} backdrop={data.album.artworkUrl ? <ArtGlow uri={data.album.artworkUrl} /> : undefined}>
-      <Stack.Screen options={{ title: data.album.title, headerTitle: () => <ScrolledTitle title={data.album.title} subtitle={data.album.artist} shown={titleShown} /> }} />
-      {wide ? (
-        <Columns
-          main={
-            <>
-              {intro}
-              {about}
-            </>
-          }
-          side={
-            <>
-              {review}
-              {rest}
-            </>
-          }
-        />
-      ) : (
-        <>
-          {intro}
-          {review}
-          {about}
-          {rest}
-        </>
-      )}
-    </Screen>
+    <AlbumTheme colors={colors}>
+      <Stack.Screen options={{ title: data.album.title }} />
+      <Screen keyboard wide bleed={!wide} landing={landing} onScroll={onScroll} contentStyle={wide ? { paddingTop: bar + space.md } : { gap: space.xxl }}>
+        {wide ? (
+          <Columns
+            main={
+              <>
+                {intro}
+                {about}
+              </>
+            }
+            side={
+              <>
+                {review}
+                {rest}
+              </>
+            }
+          />
+        ) : (
+          <>
+            {intro}
+            {about}
+            {review}
+            {rest}
+          </>
+        )}
+      </Screen>
+      <PageBar title={data.album.title} subtitle={data.album.artist} shown={scrolled} right={isSender ? undefined : <BarButton icon="more" label={`Report or block ${data.from.name}`} onPress={() => setReporting(true)} />} />
+      {reporting ? <ReportSheet target={{ kind: 'rec', id: data.id }} who={data.from} onBlocked={() => router.back()} onClose={() => setReporting(false)} /> : null}
+    </AlbumTheme>
   );
+}
+
+/** "Picked this for you": who the sender chose it for. */
+function pickedFor(rec: Pick<RecDetail, 'to' | 'club' | 'groupName'>, meId: string): string {
+  if (rec.club) return `Picked this for ${rec.groupName}`;
+  return rec.to ? `Picked this for ${rec.to.id === meId ? 'you' : rec.to.name}` : `Picked this for everyone in ${rec.groupName}`;
 }
 
 /** "Arrived today", "Arrived Saturday": when it reached you, which isn't a fact about the album, so it isn't one of its facts. */
@@ -262,16 +271,12 @@ function MyReview({ d, ratings, canPost, onChange, onOpened }: { d: Delivery; ra
   };
 
   return (
-    <Card style={{ gap: space.lg }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <T level={2} v="label">Your take</T>
-        {settled ? <IconButton icon="edit" label="Edit your take" size={18} color={c.inkSoft} onPress={() => setEditing(true)} /> : null}
-      </Row>
+    <Section big title="Your take" action={<ListenedToggle on={!!d.mine.listenedAt} onPress={() => void save({ listened: !d.mine.listenedAt })} />}>
       {ratings ? (
         <View style={{ gap: space.md }}>
           <Stars
             value={d.mine.rating}
-            size={32}
+            size={36}
             onChange={(rating) => {
               onChange({ ...d, mine: { ...d.mine, rating }, unsent: true });
               void save({ rating });
@@ -285,11 +290,15 @@ function MyReview({ d, ratings, canPost, onChange, onOpened }: { d: Delivery; ra
         </View>
       ) : null}
       {settled ? (
-        <T selectable>{d.mine.note}</T>
+        <Row style={{ alignItems: 'flex-start' }}>
+          <T selectable style={{ flex: 1 }}>
+            {d.mine.note}
+          </T>
+          <IconButton icon="edit" label="Edit your take" size={18} color={c.inkSoft} onPress={() => setEditing(true)} />
+        </Row>
       ) : (
         <Field value={note} onChangeText={onNote} placeholder="What did you think?" multiline maxLength={NOTE_MAX} autoFocus={editing} />
       )}
-      <ListenedToggle on={!!d.mine.listenedAt} label="Mark as listened" onPress={() => void save({ listened: !d.mine.listenedAt })} />
       {/* The button appears once there's something to send, as on Today, rather than waiting disabled under an empty form. */}
       {submitted && !waiting ? (
         <T v="small" soft>
@@ -307,125 +316,6 @@ function MyReview({ d, ratings, canPost, onChange, onOpened }: { d: Delivery; ra
           </T>
         </View>
       ) : null}
-    </Card>
-  );
-}
-
-/**
- * `pickedBy` is the sender's own favorites: their picture with a heart beside the title for the people they sent it to, a heart for the sender.
- * For an Apple Music album that plays in the app a row is a button: tap a track to play from it, and
- * the playing one holds the scrubber and controls (useAlbumPlayback).
- */
-function Tracklist({ recId, album, me, artist, tracks, mine, reviews, pickedBy, onChange }: { recId: string; album: RecDetail['album']; me: Me; artist: string; tracks: Track[]; mine: Delivery | null; reviews: Review[]; pickedBy: { from: Person; keys: string[]; lines: Record<string, string>; own: boolean }; onChange: (d: Delivery) => void }) {
-  const c = useColors();
-  const playback = useAlbumPlayback(recId, album, me);
-  const discs = new Set(tracks.map((t) => t.disc)).size > 1;
-  const favs = new Set(mine?.mine.favoriteTracks ?? []);
-  const toggle = async (key: string) => {
-    if (!mine) return;
-    const next = favs.has(key) ? [...favs].filter((k) => k !== key) : [...favs, key];
-    onChange({ ...mine, mine: { ...mine.mine, favoriteTracks: next } });
-    try {
-      onChange(await patch<Delivery>(`/deliveries/${mine.id}`, { favoriteTracks: next }));
-    } catch (e) {
-      onChange(mine);
-      notify("Couldn't save that", messageOf(e));
-    }
-  };
-  // Playing something that isn't one of the listed tracks (or an album with none listed): its controls still show, above the rows.
-  const orphan = playback?.current && playback.index < 0 ? playback : null;
-  if (!tracks.length && !orphan) return null;
-  return (
-    <Section title={tracks.length ? 'Tracks' : 'Now playing'}>
-      {playback && tracks.length && !playback.current ? (
-        <T v="small" soft>
-          Tap a track to play it.
-        </T>
-      ) : null}
-      <Card style={{ gap: 0, paddingVertical: space.sm }}>
-        {orphan ? (
-          <View style={{ gap: space.xs, paddingTop: space.sm }}>
-            <T numberOfLines={1}>{orphan.current!.title}</T>
-            <AlbumTrackControls playback={orphan} />
-          </View>
-        ) : null}
-        {tracks.map((t, i) => {
-          const key = trackKey(t);
-          const lovedBy = reviews.filter((r) => r.favoriteTracks.includes(key)).map((r) => r.name);
-          const on = favs.has(key);
-          const senderLoves = pickedBy.keys.includes(key);
-          const isCur = !!playback?.current && playback.index === i;
-          const bars = isCur && playback!.current!.playing;
-          const lead = (
-            <>
-              <View style={{ width: discs ? 34 : 22, alignItems: 'flex-end' }}>
-                {bars ? (
-                  <PlayingBars color={c.accent} />
-                ) : (
-                  <T v="small" soft>
-                    {discs ? `${t.disc}.${t.number}` : t.number}
-                  </T>
-                )}
-              </View>
-              {pickedBy.own ? <View style={{ width: 16 }}>{senderLoves ? <Icon name="heart" size={16} color={c.star} fill={c.star} /> : null}</View> : null}
-              <View style={{ flex: 1 }}>
-                <Row gap={space.sm}>
-                  <T numberOfLines={2} color={isCur ? c.accent : undefined} style={[{ flexShrink: 1 }, isCur && { fontFamily: font.semi }]}>
-                    {t.title}
-                  </T>
-                  {senderLoves && !pickedBy.own ? <FavoriteMark from={pickedBy.from} /> : null}
-                </Row>
-                {pickedBy.own && pickedBy.lines[key] ? (
-                  <T v="small" soft>
-                    "{pickedBy.lines[key]}"
-                  </T>
-                ) : null}
-                {lovedBy.length ? (
-                  <T v="small" color={c.accent}>
-                    ♥ {lovedBy.join(', ')}
-                  </T>
-                ) : null}
-              </View>
-            </>
-          );
-          return (
-            <View key={key} style={isCur ? { backgroundColor: c.fill, borderRadius: radius.md, marginHorizontal: -space.sm, paddingHorizontal: space.sm } : undefined}>
-              {i > 0 && !isCur && playback?.index !== i - 1 ? <Divider /> : null}
-              <Row gap={space.md} style={{ paddingVertical: 10 }}>
-                {playback ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${bars ? 'Pause' : 'Play'} ${t.title}`}
-                    onPress={() => {
-                      tap();
-                      if (isCur) playback.toggle();
-                      else playback.playTrack(i);
-                    }}
-                    style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 36 }}
-                  >
-                    {lead}
-                  </Pressable>
-                ) : (
-                  lead
-                )}
-                <Touch onPress={() => void openLink(lyricsSearchUrl(artist, t.title))} hitSlop={reach(20)} accessibilityRole="link" accessibilityLabel={`Lyrics for ${t.title}`}>
-                  <Icon name="lyrics" size={20} color={c.inkSoft} strokeWidth={1.8} />
-                </Touch>
-                {/* Digits of one width, so the lyrics buttons beside them line up down the list. */}
-                <T v="small" soft style={{ fontVariant: ['tabular-nums'] }}>
-                  {duration(t.ms)}
-                </T>
-                {mine ? (
-                  <Touch onPress={() => void toggle(key)} hitSlop={reach(20)} accessibilityRole="checkbox" aria-checked={on} accessibilityLabel={`Favorite ${t.title}`}>
-                    <Icon name="heart" size={20} color={on ? c.star : c.inkFaint} fill={on ? c.star : undefined} />
-                  </Touch>
-                ) : null}
-              </Row>
-              {isCur ? <AlbumTrackControls playback={playback!} /> : null}
-            </View>
-          );
-        })}
-      </Card>
     </Section>
   );
 }
@@ -472,7 +362,8 @@ function ReviewCard({ r, todayKey, recId }: { r: Review; todayKey: string; recId
 
 // ==== The sender's tools ====
 
-function SenderTools({ rec, onChanged }: { rec: RecDetail; onChanged: () => void }) {
+/** What the sender said, with the buttons to change it or stop sending it. While they're changing it, the fields take its place. */
+function SenderTools({ rec, said: shownNote, onChanged }: { rec: RecDetail; said: React.ReactNode; onChanged: () => void }) {
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState(rec.note);
   const [meaning, setMeaning] = useState(rec.meaning);
@@ -518,7 +409,7 @@ function SenderTools({ rec, onChanged }: { rec: RecDetail; onChanged: () => void
   }
   return (
     <View style={{ gap: space.lg }}>
-      <OwnNote note={rec.note} meaning={rec.meaning} />
+      {shownNote}
       <Row wrap gap={space.sm}>
         {rec.canPost !== false ? <Button label={said ? 'Edit what you said' : 'Add a note'} kind="secondary" small icon="edit" onPress={() => setEditing(true)} /> : null}
         {stillGoing ? (
@@ -572,7 +463,7 @@ function Comments({ rec, onChange, pin, onClearPin }: { rec: RecDetail; onChange
     }
   };
   return (
-    <Section title="Talk about it">
+    <Section big title="Talk about it">
       {rec.comments.length === 0 ? (
         <T v="small" soft>
           No comments yet.

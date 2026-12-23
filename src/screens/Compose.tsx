@@ -5,7 +5,7 @@
  */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { groupTakes, kindNoun, QUEUE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, type Album, type Group, type QueuedRec, type TodayView } from '../../shared/types';
 import { upcomingDayLabel } from '../../shared/day';
 import { linedUpIn } from './Send';
@@ -19,7 +19,7 @@ import { Button, Choice, ErrorNote, Field, Loading, Screen, T } from '../ui/kit'
 import { showToast } from '../ui/Toast';
 import { ReplacePick } from '../ui/ReplacePick';
 import { TrackPicker } from '../ui/TrackPicker';
-import { space } from '../ui/theme';
+import { READABLE, space } from '../ui/theme';
 
 export function ComposeScreen() {
   const me = useMe();
@@ -30,6 +30,7 @@ export function ComposeScreen() {
   const { data: a, error: albumError } = useApi<Album>(`/albums/${albumId}`);
   const [groupId, setGroupId] = useState<string | null>(null);
   const [to, setTo] = useState<string | null>(null);
+  const { width } = useWindowDimensions();
   const [note, setNote] = useState('');
   const [meaning, setMeaning] = useState('');
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -121,8 +122,8 @@ export function ComposeScreen() {
       <View style={{ gap: space.lg, alignItems: 'center' }}>
         <AlbumArt uri={a.artworkUrl} size={a.kind === 'video' ? 280 : 180} wide={a.kind === 'video'} record={a.kind === 'album'} />
         <View style={{ alignSelf: 'stretch', gap: space.md }}>
-          <AlbumTitle album={a} big level={2} />
-          <AlbumFacts album={a} onArt />
+          <AlbumTitle album={a} level={2} width={Math.min(width, READABLE) - (space.xl - 4) * 2} />
+          <AlbumFacts album={a} />
         </View>
       </View>
       {groups.length > 1 ? (
