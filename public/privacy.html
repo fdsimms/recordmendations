@@ -33,7 +33,7 @@ p,li{margin:0 0 12px}ul{padding-left:22px}a{color:var(--accent)}.soft{color:var(
 <li><strong>Notification details.</strong> A token that lets us send notifications to your phone or browser.</li>
 <li><strong>Your sign-in.</strong> A session token that keeps you signed in on each device. Only a scrambled form of it is stored on our server. If you make a status key in Settings, only a scrambled form of that is stored too.</li>
 </ul>
-<p>Our host keeps ordinary server logs, such as the time of a request and the address it came from, to keep the service running.</p>
+<p>Our host keeps ordinary server logs, such as the time of a request and the address it came from, to keep the service running. To limit how many sign-in codes are sent, our server also remembers the address a code was asked for from, and the email address it went to, for up to a day. That list is kept only in the server's memory.</p>
 
 <h2>Who can see it</h2>
 <ul>

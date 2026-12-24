@@ -1,5 +1,6 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
+import { onFly } from './clientAddress.ts';
 import type { Ctx } from './context.ts';
 import { openDb } from './db.ts';
 import { announce, deliverAllDue } from './drops.ts';
@@ -45,6 +46,7 @@ const ctx: Ctx = {
   },
   review: reviewAccount,
   reportsTo: env.REPORTS_EMAIL?.trim() || null,
+  onFly: onFly(env),
   webUrl: (env.WEB_URL ?? 'http://localhost:8081/').replace(/\/?$/, '/'),
   now: () => new Date(),
 };

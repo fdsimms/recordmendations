@@ -63,6 +63,52 @@ describe('the App Review account', () => {
     expect((await signIn(t)).status).toBe(200);
   });
 
+  it("counts wrong codes for each caller, so nobody uses up the reviewer's tries", async () => {
+    const t = setup({ review, onFly: true });
+    const verify = (code: string, fly: string) => t.call('POST', '/auth/verify', undefined, { email: review.email, code }, { fly });
+    for (let i = 0; i < 10; i++) expect((await verify('000000', '198.51.100.1')).status).toBe(400);
+    expect((await verify(review.code, '198.51.100.1')).status).toBe(429);
+    expect((await verify(review.code, '203.0.113.7')).status).toBe(200);
+    // Ten more later that day, and that's all until tomorrow.
+    t.clock.advanceHours(1.1);
+    for (let i = 0; i < 10; i++) expect((await verify('000000', '198.51.100.1')).status).toBe(400);
+    t.clock.advanceHours(1.1);
+    expect((await verify('000000', '198.51.100.1')).status).toBe(429);
+  });
+
+  it('gives each caller fewer tries once there have been many wrong codes, and still takes the right one', async () => {
+    const t = setup({ review, onFly: true });
+    const verify = (code: string, fly: string) => t.call('POST', '/auth/verify', undefined, { email: review.email, code }, { fly });
+    for (let i = 0; i < 30; i++) expect((await verify('000000', `198.51.100.${i % 5}`)).status).toBe(400);
+    // The reviewer mistypes it twice, then gets it right.
+    for (let i = 0; i < 2; i++) expect((await verify('000000', '203.0.113.7')).status).toBe(400);
+    expect((await verify(review.code, '203.0.113.7')).status).toBe(200);
+    for (let i = 0; i < 3; i++) expect((await verify('000000', '203.0.113.8')).status).toBe(400);
+    expect((await verify('000000', '203.0.113.8')).status).toBe(429);
+    for (let i = 0; i < 200; i++) await verify('000000', `192.0.2.${i}`);
+    expect((await verify(review.code, '203.0.113.9')).status).toBe(200);
+  });
+
+  it("doesn't let new people sign up through its clubs, set up or not", async () => {
+    const t = setup({ signups: { inviteOnly: true, allowed: ['ana@example.com'] }, review });
+    const { session } = (await signIn(t)).body;
+    const own = (await t.call('POST', '/groups', session, { name: 'Mine' })).body;
+    const demo = (await t.call('GET', '/groups', session)).body.find((g: any) => g.name === 'Demo club');
+    const ask = (invite: string) => t.call('POST', '/auth/code', undefined, { email: 'new@example.com', invite });
+    for (const g of [own, demo]) {
+      const refused = await ask(g.inviteCode);
+      expect(refused.status).toBe(403);
+      expect(refused.body.error).toMatch(/invite-only/);
+    }
+    t.ctx.review = null;
+    expect((await ask(own.inviteCode)).status).toBe(403);
+    // Someone who has an account can still join it, and a real person's club still works.
+    const ana = await t.person('Ana');
+    expect((await t.call('POST', `/invites/${own.inviteCode}/join`, ana.session)).status).toBe(200);
+    const g = (await t.call('POST', '/groups', ana.session, { name: 'Us' })).body;
+    expect((await ask(g.inviteCode)).status).toBe(200);
+  });
+
   it('is off unless it is set up', async () => {
     const t = setup();
     expect((await signIn(t)).status).toBe(400);

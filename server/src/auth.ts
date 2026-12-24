@@ -14,7 +14,6 @@ import { DEFAULT_TIME_ZONE, isValidTimeZone } from '../../shared/day.ts';
 export const SESSION_DAYS = 365;
 export const CODE_MINUTES = 15;
 const MAX_ATTEMPTS = 5;
-const MAX_CODES_PER_HOUR = 5;
 const EMAIL_MAX = 200;
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -38,6 +37,8 @@ export interface UserRow {
   avatar_color: string | null;
   avatar_emoji: string | null;
   activity_seen_at: string | null;
+  /** 1 for App Review's account and the made-up people in its club (review.ts). */
+  review: number;
   created_at: string;
 }
 
@@ -56,23 +57,22 @@ export const INVITE_ONLY_MESSAGE =
 /**
  * Whether this email may be sent a code. Anyone with an account always may. While sign-ups are
  * invite-only, a new email also needs a group's invite code (the one the invite link stored before
- * sign-in, `pendingInvite` in the app) or a place on the allowlist. Checked before a code is made,
- * so a refused email gets no email and no account.
+ * sign-in, `pendingInvite` in the app) or a place on the allowlist. App Review's clubs (review.ts) let
+ * nobody new in: that account is opened by a code that never changes. Checked before a code is made,
+ * so a refused email gets no email and no account. Answers what the limits on codes count
+ * (signInLimits.ts): whether the email is new, and the invite that let it in.
  */
-export function mayRequestCode(db: DB, signups: Signups, email: string, invite: unknown) {
-  if (!signups.inviteOnly || signups.allowed.includes(email)) return;
-  if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) return;
+export function mayRequestCode(db: DB, signups: Signups, email: string, invite: unknown): { isNew: boolean; invite: string | null } {
+  const isNew = !db.prepare('SELECT 1 FROM users WHERE email = ?').get(email);
+  if (!isNew || !signups.inviteOnly || signups.allowed.includes(email)) return { isNew, invite: null };
   const code = normalizeInviteCode(invite);
-  if (code && db.prepare('SELECT 1 FROM groups WHERE invite_code = ?').get(code)) return;
+  if (code && db.prepare('SELECT 1 FROM groups g JOIN users u ON u.id = g.created_by WHERE g.invite_code = ? AND u.review = 0').get(code)) return { isNew, invite: code };
   throw new HttpError(403, INVITE_ONLY_MESSAGE);
 }
 
 export function issueCode(db: DB, email: string, now: Date) {
-  const since = iso(addMs(now, -3600_000));
-  // Everyone's codes past the hour are long expired and no longer counted below, so their emails aren't kept.
-  db.prepare('DELETE FROM login_codes WHERE created_at <= ?').run(since);
-  const recent = db.prepare('SELECT COUNT(*) AS n FROM login_codes WHERE email = ? AND created_at > ?').get(email, since) as { n: number };
-  if (recent.n >= MAX_CODES_PER_HOUR) throw new HttpError(429, 'Several codes were sent to this address in the last hour. Wait a while, then try again.');
+  // Everyone's codes past the hour are long expired, so their emails aren't kept.
+  db.prepare('DELETE FROM login_codes WHERE created_at <= ?').run(iso(addMs(now, -3600_000)));
   const token = randomBytes(24).toString('base64url');
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
   db.prepare('INSERT INTO login_codes (id, email, code_hash, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(

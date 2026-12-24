@@ -27,5 +27,7 @@ export interface Ctx {
   review: ReviewAccount | null;
   /** Where a report is emailed (REPORTS_EMAIL); null keeps reports in the database only. */
   reportsTo: string | null;
+  /** Running on Fly, whose proxy says who each caller is (clientAddress.ts). */
+  onFly: boolean;
   now: () => Date;
 }

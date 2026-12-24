@@ -1,5 +1,5 @@
 /**
- * Acting on reports, from the server (README.md, "Acting on a report"). Each report email ends with
+ * Acting on reports, from the server (README.md, "Acting on a report"). Each report email starts with
  * the command for it. Nothing changes without --yes: without it, the command says what it would do.
  *
  *   node server/scripts/moderate.ts reports
@@ -33,6 +33,8 @@ const USAGE = 'Usage: node server/scripts/moderate.ts reports | remove <report i
 const dbPath = dbFlag ?? process.env.DATABASE_PATH;
 if (!dbPath || !existsSync(dbPath)) fail(`Say which database: --db /data/recordmendations.db${dbPath ? ` (there's no database at ${dbPath})` : ''}.`);
 const db = openDb(dbPath);
+/** What someone typed, on one line: it can't start a line of its own that reads as one of ours. */
+const typed = (s: string) => s.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ');
 
 try {
   if (command === 'reports') {
@@ -40,7 +42,7 @@ try {
     if (!open.length) console.log('No open reports.');
     for (const r of open) {
       console.log(
-        [`${r.id}  ${r.createdAt}  ${r.kind}, ${r.reason}${r.group ? ` in ${r.group}` : ''}`, r.about ? `  About: ${r.about}` : '  About: an account that no longer exists', r.excerpt ? `  Wrote: ${r.excerpt.replace(/\n/g, ' ')}` : '', r.details ? `  Details: ${r.details}` : '']
+        [`${r.id}  ${r.createdAt}  ${r.kind}, ${r.reason}${r.group ? ` in ${typed(r.group)}` : ''}`, r.about ? `  About: ${typed(r.about)}` : '  About: an account that no longer exists', r.excerpt ? `  Wrote: ${typed(r.excerpt)}` : '', r.details ? `  Details: ${typed(r.details)}` : '']
           .filter(Boolean)
           .join('\n'),
       );

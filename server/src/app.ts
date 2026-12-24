@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
+import { callerNetwork } from './clientAddress.ts';
 import type { Ctx } from './context.ts';
 import { tx } from './db.ts';
 import { HttpError } from './errors.ts';
@@ -16,11 +17,13 @@ import { addAlbumLink, albumRow, cachedAlbum, getAlbum, saveAlbum } from './albu
 import { colorAlbum } from './albumColoring.ts';
 import { announce, deliverDue, deliverForRec } from './drops.ts';
 import { isReviewEmail, reviewSignIn } from './review.ts';
+import { allowCode, RecentTimes } from './signInLimits.ts';
 import { layout } from './mail.ts';
 import { parseMusicLink, webItemKey } from '../../shared/links.ts';
 import type { Album } from '../../shared/types.ts';
 
-type Env = { Variables: { user: UserRow; session: string } };
+/** `incoming` is Node's own request, which @hono/node-server passes along; a request made in a test may have none. */
+type Env = { Variables: { user: UserRow; session: string }; Bindings: { incoming?: { socket: { remoteAddress?: string } } } };
 
 export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   const { db } = ctx;
@@ -73,12 +76,15 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
 
   // ==== Signing in ====
 
+  const recent = new RecentTimes();
+  const caller = (c: Context<Env>) => callerNetwork(c.req.header('Fly-Client-IP'), c.env?.incoming?.socket.remoteAddress, ctx.onFly);
+
   app.post('/auth/code', async (c) => {
     const b = await body(c);
     const email = normalizeEmail(b.email);
     // App Review's account has a fixed code and gets no email (review.ts).
     if (isReviewEmail(ctx.review, email)) return c.json({ ok: true });
-    mayRequestCode(db, ctx.signups, email, b.invite);
+    allowCode(recent, { email, caller: caller(c), ...mayRequestCode(db, ctx.signups, email, b.invite) }, ctx.now());
     const { code, token } = issueCode(db, email, ctx.now());
     const link = `${ctx.webUrl}signin?token=${encodeURIComponent(token)}`;
     await ctx.mailer.send({
@@ -97,7 +103,7 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
 
   app.post('/auth/verify', async (c) => {
     const b = await body(c);
-    const review = b.token ? null : await reviewSignIn(ctx, String(b.email ?? '').trim().toLowerCase(), b.code, b.timeZone);
+    const review = b.token ? null : await reviewSignIn(ctx, String(b.email ?? '').trim().toLowerCase(), b.code, b.timeZone, recent, caller(c));
     if (review) return c.json({ session: review.session, me: views.meView(review.user) });
     const { session, user } = b.token ? verifyToken(db, b.token, ctx.now(), b.timeZone) : verifyCode(db, b.email, b.code, ctx.now(), b.timeZone);
     return c.json({ session, me: views.meView(user) });
@@ -283,7 +289,7 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   app.get('/people/:id/listening', (c) => c.json(personListening(db, c.get('user').id, c.req.param('id'), ctx.now())));
   app.get('/listening', (c) => c.json(friendsListening(db, c.get('user').id, c.req.query('groupId'), ctx.now())));
   app.get('/groups/:id/profile', (c) => c.json(groupProfile(db, c.get('user').id, c.req.param('id'))));
-  app.get('/queue', (c) => c.json(views.queueView(db, c.get('user').id)));
+  app.get('/queue', (c) => c.json(views.queueView(db, c.get('user').id, ctx.now())));
   app.get('/history', (c) => c.json(views.historyView(db, c.get('user').id, { groupId: c.req.query('groupId'), personId: c.req.query('personId') })));
 
   app.post('/recs', async (c) => {

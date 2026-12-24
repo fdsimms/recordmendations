@@ -49,7 +49,7 @@ describe('an album club pick reaching everyone', () => {
     await pick(ana);
     await pick(ben);
     t.clock.set('2026-12-01T17:30:00Z');
-    expect((await today(wes)).today.from.name).toBe('Ana');
+    for (const p of [ben, wes]) expect((await today(p)).today.from.name).toBe('Ana');
     expect((await t.call('GET', '/queue', ben.session)).body).toEqual([]);
     t.clock.set('2026-12-02T17:30:00Z');
     for (const p of [ana, wes]) expect((await today(p)).today).toBeNull();

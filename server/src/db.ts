@@ -285,6 +285,21 @@ export const MIGRATIONS = [
     PRIMARY KEY (group_id, user_id)
   );
   `,
+  `
+  -- App Review's account and the made-up people in its club (review.ts), whose invites sign nobody new up
+  -- (mayRequestCode in auth.ts). Every sign-in to that account marks it again; this marks what is there now.
+  ALTER TABLE users ADD COLUMN review INTEGER NOT NULL DEFAULT 0;
+  UPDATE users SET review = 1 WHERE email IN ('demo-maya@recordmendations.invalid', 'demo-theo@recordmendations.invalid')
+    OR (name = 'App Review' AND id IN (
+      SELECT m.user_id FROM members m JOIN groups g ON g.id = m.group_id JOIN users u ON u.id = g.created_by
+      WHERE u.email = 'demo-maya@recordmendations.invalid'));
+  `,
+  `
+  -- The album a report is about, kept with it: a comment's is only on the comment, which may be gone by the
+  -- time an admin looks, and they're shown what was written only once that album has reached them.
+  ALTER TABLE reports ADD COLUMN rec_id TEXT;
+  UPDATE reports SET rec_id = CASE kind WHEN 'comment' THEN (SELECT rec_id FROM comments WHERE comments.id = target_id) WHEN 'person' THEN NULL ELSE target_id END;
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {

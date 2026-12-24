@@ -8,7 +8,8 @@ other, and every morning the next one arrives. It also works for a small club of
 - **Your own streaming service.** Each person picks Spotify, Apple Music or YouTube Music, and albums
   open in theirs, whatever the sender uses (as a search there when the exact album can't be matched,
   which is always the case for YouTube Music, and for Spotify without Spotify credentials). Find an album by searching, or paste a link from Spotify,
-  Apple Music, YouTube Music, Bandcamp, Tidal or Deezer (a song link finds its album). On iPhone,
+  Apple Music, YouTube Music, Bandcamp, Tidal or Deezer (a song link finds its album). The page
+  someone pasted is kept only for an album that isn't in Apple's catalog, where there's nothing else to open. On iPhone,
   share it straight from the music app: "Recordmendations" in the share sheet finds the album and
   sends it without leaving Spotify.
 - **Your queue.** Line up to two at a time in each club: one for next time and one in reserve for a
@@ -68,12 +69,18 @@ other, and every morning the next one arrives. It also works for a small club of
   link (or being on the `SIGNUP_EMAILS` list). Anyone with an account signs in as usual. The link says what
   the app is and names the club before sign-in (`GET /invites/:code/club`, the name and nothing else);
   who's in it shows after.
+- **Limits on sign-in codes.** Every code is an email, so there's a limit to how many go to one address, to
+  people on one network, to new people from one invite, and to new people altogether in a day
+  (`server/src/signInLimits.ts`). They're set so that a club of 15 signing up in one house is never refused.
+  Someone who already has an account is only held to the first two.
 - **Report and block.** A "…" button on a comment, a note, an album someone sent, or a person in a club opens a
   sheet to report it, block them, or both. A report is saved and emailed to `REPORTS_EMAIL` with what
   was written. Blocking hides that person's comments, notes and albums from the person who blocked them
   (and stops their notifications and deliveries); they aren't told. Blocked people are listed in
   Settings, where they can be unblocked. A club's admins also see its open reports on the club's page
-  (never who reported) and can mark them handled.
+  (never who reported) and can mark them handled. A report about something an admin can't see yet (an album
+  that hasn't reached them, others' notes before they've given their own) is listed without what was written.
+  One person can send 20 reports a day.
 - **Word filter.** Every name, note and comment is refused, with a message saying which, if it holds a slur or
   tells someone to kill themselves (`server/src/wordFilter.ts`, matched by whole word, so ordinary
   swearing and words that merely contain one get through). Favorite lines aren't filtered, since they quote lyrics, and
@@ -82,7 +89,8 @@ other, and every morning the next one arrives. It also works for a small club of
   (`REVIEW_EMAIL`) signs in with one fixed six-digit code (`REVIEW_CODE`) and no email is sent. The account
   gets a "Demo club" with made-up members, an album that arrived today, another from yesterday, notes and
   comments to report or block. It's rebuilt on every sign-in, so deleting the account (which reviewers
-  check) leaves nothing broken. It opens only that account and does nothing until both are set. Put the
+  check) leaves nothing broken. It opens only that account and does nothing until both are set. Wrong codes are
+  limited for each network, and an invite to a club that account made signs nobody new up. Put the
   email and code in App Store Connect, under App Review Information, "Sign-in required".
 - **Privacy policy, terms and support.** `public/privacy.html`, `public/terms.html` and `public/support.html`,
   served at recordmendations.com/privacy.html, /terms.html and /support.html (privacy and support are the URLs
@@ -141,8 +149,9 @@ Once:
    `SPOTIFY_CLIENT_SECRET` from a Spotify developer app, for exact Spotify links. Spotify blocks the
    Web API for an app whose owner has no Premium subscription, so skip these without one. Sign-ups are
    invite-only (`SIGNUPS = "invite"` in `fly.toml`), so the first account needs to be allowed in:
-   `fly secrets set SIGNUP_EMAILS=you@example.com` (a comma-separated list). For App Store review, `fly secrets set REVIEW_EMAIL=review@recordmendations.com REVIEW_CODE=123456` (pick your
-   own six digits). Reports from the app are
+   `fly secrets set SIGNUP_EMAILS=you@example.com` (a comma-separated list). For App Store review, `fly secrets set REVIEW_EMAIL=... REVIEW_CODE=...`
+   with six random digits, since that code never changes (`node -p "crypto.randomInt(1e6).toString().padStart(6, '0')"`
+   prints some), and `fly secrets unset REVIEW_EMAIL REVIEW_CODE` once the review is over. Reports from the app are
    emailed to `fly secrets set REPORTS_EMAIL=you@example.com`; without it they're only saved in the
    database. Deploy with
    `fly deploy --ha=false`, then `fly certs add api.recordmendations.com` for the API's own address, or add a `FLY_API_TOKEN` repo secret (`fly tokens create deploy`) and every
@@ -211,7 +220,7 @@ fly machine restart
 The terms promise every report is looked at within 24 hours, and that what breaks them comes down,
 with the account that posted it. A club's admins can remove someone from their club; anything more
 is done on the server with `server/scripts/moderate.ts` (logic in `server/src/takedown.ts`). Each
-report email ends with the commands for that report. Each one says what it would do, and only does
+report email starts with the commands for that report. Each one says what it would do, and only does
 it when run again with `--yes`:
 
 ```bash

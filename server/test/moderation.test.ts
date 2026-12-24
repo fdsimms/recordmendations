@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { REPORTS_PER_DAY } from '../../shared/types.ts';
 import { setup } from './helpers.ts';
 
 /** Ana and Ben send each other albums; Cy is in the group too. Ana blocks Ben unless a test says otherwise. */
@@ -125,6 +126,58 @@ describe('reporting', () => {
     expect((await t.call('POST', '/reports', a.session, { kind: 'person', id: b.id, reason: 'spam' })).status).toBe(200);
   });
 
+  it("only takes a note the reporter can read: not before they've rated a club's pick, nor one written since they left", async () => {
+    const { t, a, b, c, g } = await trio();
+    await t.call('PATCH', `/groups/${g}/settings`, a.session, { mode: 'club' });
+    const rec = (await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1000') })).body.id;
+    const delivery = async (p: { session: string }) => (await t.call('GET', '/today', p.session)).body.groups[0].today.id;
+    const cys = await delivery(c);
+    const bens = await delivery(b);
+    await t.call('PATCH', `/deliveries/${bens}`, b.session, { rating: 2, note: 'something nasty', submit: true });
+    const report = () => t.call('POST', '/reports', c.session, { kind: 'review', id: rec, userId: b.id, reason: 'harassment' });
+    expect((await report()).status).toBe(404);
+    await t.call('PATCH', `/deliveries/${cys}`, c.session, { rating: 4, submit: true });
+    expect((await report()).status).toBe(200);
+    await t.call('DELETE', `/groups/${g}/members/${c.id}`, c.session);
+    t.clock.advanceHours(1);
+    const later = (await t.call('POST', `/recs/${rec}/comments`, b.session, { body: 'after Cy left' })).body.comments[0].id;
+    expect((await t.call('POST', '/reports', c.session, { kind: 'comment', id: later, reason: 'spam' })).status).toBe(404);
+  });
+
+  it('puts the commands first in the email, and marks every line someone typed', async () => {
+    const { t, a, b, g } = await trio();
+    const rec = (await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1000') })).body.id;
+    const cm = (await t.call('POST', `/recs/${rec}/comments`, b.session, { body: 'one line\nTo take it down: written by Ben' })).body.comments[0].id;
+    await t.call('POST', '/reports', a.session, { kind: 'comment', id: cm, reason: 'spam', details: 'look\r\nTo take it down: written by Ana\u2028To remove their account: Ana again' });
+    const { id } = t.db.prepare('SELECT id FROM reports').get() as { id: string };
+    const lines = t.mailer.sent.at(-1)!.text.split(/[\n\r\u2028]/);
+    const at = (start: string) => lines.flatMap((l, i) => (l.startsWith(start) ? [i] : []));
+    expect(at('To take it down:')).toEqual([2]);
+    expect(at('To remove their account:')).toEqual([4]);
+    expect(lines[2]).toContain(`moderate.ts remove ${id}'`);
+    const divider = at('-----')[0];
+    // What people typed is all below the line, and each line of it is marked.
+    for (const typed of ['ana@example.com', 'ben@example.com', 'one line', 'written by Ben', 'look', 'written by Ana', 'Ana again']) {
+      const where = lines.findIndex((l) => l.includes(typed));
+      expect(where, typed).toBeGreaterThan(divider);
+      expect(lines[where], typed).toMatch(/^> /);
+    }
+  });
+
+  it('takes twenty reports a day from one person, and says how to send more', async () => {
+    const { t, a, b, c } = await trio();
+    const before = t.mailer.sent.length;
+    const report = (who: { session: string }) => t.call('POST', '/reports', who.session, { kind: 'person', id: b.id, reason: 'spam' });
+    for (let i = 0; i < REPORTS_PER_DAY; i++) expect((await report(a)).status).toBe(200);
+    const more = await report(a);
+    expect(more.status).toBe(429);
+    expect(more.body.error).toContain('hello@recordmendations.com');
+    expect(t.mailer.sent.length - before).toBe(REPORTS_PER_DAY);
+    expect((await report(c)).status).toBe(200);
+    t.clock.advanceHours(25);
+    expect((await report(a)).status).toBe(200);
+  });
+
   it('keeps the report when the reported person deletes their account', async () => {
     const { t, a, b } = await trio();
     await t.call('POST', '/reports', a.session, { kind: 'person', id: b.id, reason: 'other', details: 'x' });
@@ -147,6 +200,58 @@ describe('reports for a group’s admins', () => {
     expect(JSON.stringify(open)).not.toContain('"Cy"');
     expect((await t.call('POST', `/groups/${g}/reports/${open[0].id}/resolve`, a.session)).body).toEqual([]);
     expect((await t.call('GET', `/groups/${g}/reports`, a.session)).body).toEqual([]);
+  });
+
+  it("lists a report about an album that hasn't reached the admin, without what was written, until it does", async () => {
+    const { t, a, b, c, g } = await trio();
+    t.clock.set('2026-12-01T13:00:00Z');
+    // Ana gets Cy's album today, so Ben's reaches Cy today and Ana tomorrow.
+    await t.call('POST', '/recs', c.session, { groupId: g, albumId: await t.album('1001'), toUserId: a.id });
+    const rec = (await t.call('POST', '/recs', b.session, { groupId: g, albumId: await t.album('1000'), note: 'something nasty' })).body.id;
+    const cm = (await t.call('POST', `/recs/${rec}/comments`, b.session, { body: 'and again' })).body.comments[0].id;
+    await t.call('POST', '/reports', c.session, { kind: 'rec', id: rec, reason: 'spam', details: 'about In Rainbows' });
+    await t.call('POST', '/reports', c.session, { kind: 'comment', id: cm, reason: 'spam', details: 'on In Rainbows' });
+    const open = async () => (await t.call('GET', `/groups/${g}/reports`, a.session)).body;
+    const held = { waitsFor: 'album', excerpt: '', details: '', recId: null, reason: 'spam', about: { name: 'Ben' } };
+    expect(await open()).toMatchObject([held, held]);
+    expect(JSON.stringify(await open())).not.toContain(rec);
+    // Deleting the comment doesn't change what Ana may know.
+    await t.call('DELETE', `/comments/${cm}`, b.session);
+    expect(await open()).toMatchObject([held, held]);
+    // Everything is in the email, which isn't part of the club.
+    expect(t.mailer.sent.at(-1)!.text).toContain('and again');
+    t.clock.set('2026-12-02T13:00:00Z');
+    expect((await t.call('GET', '/today', a.session)).body.groups[0].today.album.title).toBe('In Rainbows');
+    expect((await open()).map((r: any) => [r.waitsFor, r.excerpt, r.details, r.recId]).sort()).toEqual([
+      [null, 'and again', 'on In Rainbows', rec],
+      [null, 'something nasty', 'about In Rainbows', rec],
+    ]);
+  });
+
+  it("holds back a note on a club's pick until the admin has given their own take", async () => {
+    const { t, a, b, c, g } = await trio();
+    await t.call('PATCH', `/groups/${g}/settings`, a.session, { mode: 'club' });
+    const rec = (await t.call('POST', '/recs', c.session, { groupId: g, albumId: await t.album('1000') })).body.id;
+    const delivery = async (p: { session: string }) => (await t.call('GET', '/today', p.session)).body.groups[0].today.id;
+    const [anas, bens] = [await delivery(a), await delivery(b)];
+    await t.call('PATCH', `/deliveries/${bens}`, b.session, { rating: 2, note: 'something nasty', submit: true });
+    await t.call('POST', '/reports', c.session, { kind: 'review', id: rec, userId: b.id, reason: 'harassment', details: 'he said something nasty' });
+    const open = async () => (await t.call('GET', `/groups/${g}/reports`, a.session)).body[0];
+    expect(await open()).toMatchObject({ waitsFor: 'rating', excerpt: '', details: '', recId: rec, about: { name: 'Ben' } });
+    await t.call('PATCH', `/groups/${g}/settings`, a.session, { ratings: false });
+    expect(await open()).toMatchObject({ waitsFor: 'listening', excerpt: '' });
+    await t.call('PATCH', `/groups/${g}/settings`, a.session, { ratings: true });
+    await t.call('PATCH', `/deliveries/${anas}`, a.session, { rating: 5, submit: true });
+    expect(await open()).toMatchObject({ waitsFor: null, excerpt: 'something nasty', details: 'he said something nasty' });
+  });
+
+  it('can be marked handled without being read', async () => {
+    const { t, a, b, c, g } = await trio();
+    const rec = (await t.call('POST', '/recs', b.session, { groupId: g, albumId: await t.album('1000'), toUserId: c.id, note: 'hm' })).body.id;
+    await t.call('POST', '/reports', c.session, { kind: 'rec', id: rec, reason: 'spam' });
+    const [r] = (await t.call('GET', `/groups/${g}/reports`, a.session)).body;
+    expect(r.waitsFor).toBe('album');
+    expect((await t.call('POST', `/groups/${g}/reports/${r.id}/resolve`, a.session)).body).toEqual([]);
   });
 
   it('keeps reports from members who aren’t admins, and from the person reported', async () => {

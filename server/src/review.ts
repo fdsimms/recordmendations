@@ -4,7 +4,8 @@
  * given a small group with made-up members, so every screen has something on it: an album that
  * arrived today, another from yesterday with notes, and comments to report or block.
  *
- * It only ever opens that one account, which holds nothing but this made-up group. It is built again
+ * It only ever opens that one account, which holds nothing but this made-up group, and an invite to a
+ * club it made signs nobody new up (`mayRequestCode`, by the `review` mark on its users). It is built again
  * on every sign-in, so a reviewer who deletes the account (they're asked to check that works) finds
  * it whole the next time.
  */
@@ -17,6 +18,7 @@ import { saveAlbum } from './albums.ts';
 import type { ResolvedAlbum } from './music.ts';
 import { createGroup } from './actions.ts';
 import { HttpError } from './errors.ts';
+import { DAY, HOUR, type RecentTimes } from './signInLimits.ts';
 
 export interface ReviewAccount {
   email: string;
@@ -30,20 +32,29 @@ const THEO = 'demo-theo@recordmendations.invalid';
 
 export const isReviewEmail = (review: ReviewAccount | null, email: string) => !!review && email === review.email;
 
-// Its code never changes or expires, so guesses at it are limited (an ordinary code's are in verifyCode).
-// Kept in memory: a restart forgives them, which still leaves far too few to find a six-digit code.
-const MAX_WRONG_PER_HOUR = 10;
-const wrongGuesses = new WeakMap<DB, number[]>();
+// Its code never changes or expires, so wrong ones are limited (an ordinary code's are in verifyCode).
+// Each caller has their own tries, so nobody can use up the reviewer's. Once there have been many
+// wrong codes altogether, each caller has only a few: the right one, from someone who hasn't been
+// trying others, is always taken.
+const WRONG_PER_HOUR = 10;
+const WRONG_PER_DAY = 20;
+const MANY_WRONG_PER_HOUR = 30;
+const WRONG_PER_HOUR_THEN = 3;
 
-/** The session for the review account when `code` is its code; null for anything else. */
-export async function reviewSignIn(ctx: Ctx, email: string, code: unknown, timeZone: unknown): Promise<{ session: string; user: UserRow } | null> {
+/** The session for the review account when `code` is its code; null for anything else. `caller` is their network (clientAddress.ts). */
+export async function reviewSignIn(ctx: Ctx, email: string, code: unknown, timeZone: unknown, recent: RecentTimes, caller: string): Promise<{ session: string; user: UserRow } | null> {
   const review = ctx.review;
   if (!review || email !== review.email) return null;
   const now = ctx.now().getTime();
-  const recent = (wrongGuesses.get(ctx.db) ?? []).filter((t) => t > now - 3600_000);
-  if (recent.length >= MAX_WRONG_PER_HOUR) throw new HttpError(429, 'Too many wrong codes. Wait an hour, then try again.');
+  const theirs = `wrong review code from ${caller}`;
+  const all = 'wrong review code';
+  const many = recent.count(all, HOUR, now) >= MANY_WRONG_PER_HOUR;
+  if (recent.count(theirs, HOUR, now) >= (many ? WRONG_PER_HOUR_THEN : WRONG_PER_HOUR) || recent.count(theirs, DAY, now) >= WRONG_PER_DAY) {
+    throw new HttpError(429, 'Too many wrong codes. Wait a while, then try again.');
+  }
   if (String(code ?? '').replace(/\D/g, '') !== review.code) {
-    wrongGuesses.set(ctx.db, [...recent, now]);
+    recent.add(theirs, now);
+    if (!many) recent.add(all, now);
     return null;
   }
   const signedIn = startSession(ctx.db, email, ctx.now(), timeZone);
@@ -56,7 +67,7 @@ function fakeUser(db: DB, email: string, name: string, now: Date): string {
   if (row) return row.id;
   const id = newId();
   // No notifications or emails, whatever the minute job does for them.
-  db.prepare('INSERT INTO users (id, email, name, push_drops, push_activity, email_drops, nudges, created_at) VALUES (?, ?, ?, 0, 0, 0, 0, ?)').run(id, email, name, iso(now));
+  db.prepare('INSERT INTO users (id, email, name, push_drops, push_activity, email_drops, nudges, review, created_at) VALUES (?, ?, ?, 0, 0, 0, 0, 1, ?)').run(id, email, name, iso(now));
   return id;
 }
 
@@ -79,7 +90,7 @@ async function demoAlbum(ctx: Ctx, title: string, artist: string, year: number, 
 async function ensureDemo(ctx: Ctx, reviewer: UserRow): Promise<void> {
   const { db } = ctx;
   const now = ctx.now();
-  db.prepare('UPDATE users SET name = COALESCE(name, ?), push_drops = 0, push_activity = 0, nudges = 0 WHERE id = ?').run('App Review', reviewer.id);
+  db.prepare('UPDATE users SET name = COALESCE(name, ?), push_drops = 0, push_activity = 0, nudges = 0, review = 1 WHERE id = ?').run('App Review', reviewer.id);
   const maya = fakeUser(db, MAYA, 'Maya', now);
   const theo = fakeUser(db, THEO, 'Theo', now);
 
