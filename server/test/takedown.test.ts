@@ -88,6 +88,27 @@ describe('removing an account', () => {
   });
 });
 
+describe("removing an account and the invite links they had", () => {
+  it('gives each club they were in, or had left, a new one', async () => {
+    const { t, a, b, c, g } = await reported();
+    const left = await t.group('Left', [a, b]);
+    const never = await t.group('Never in it', [a, c]);
+    const alone = await t.group('Only them', [b]);
+    await t.call('DELETE', `/groups/${left}/members/${b.id}`, b.session);
+    const codes = () => Object.fromEntries((t.db.prepare('SELECT id, invite_code FROM groups').all() as { id: string; invite_code: string }[]).map((r) => [r.id, r.invite_code]));
+    const before = codes();
+    removeAccount(t.db, accountFor(t.db, 'ben@example.com'), t.clock.now());
+    const after = codes();
+    expect(after[alone]).toBeUndefined();
+    expect(after[never]).toBe(before[never]);
+    for (const id of [g, left]) {
+      expect(after[id]).not.toBe(before[id]);
+      expect((await t.call('GET', `/invites/${before[id]}/club`)).status).toBe(404);
+      expect((await t.call('GET', `/invites/${after[id]}/club`)).status).toBe(200);
+    }
+  });
+});
+
 describe('the report email', () => {
   it('ends with the commands for acting on that report', async () => {
     const { t, a, b, g, cm, report } = await reported();

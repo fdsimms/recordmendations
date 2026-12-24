@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { CatalogMusic } from '../src/music.ts';
-import { isPrivateAddress } from '../src/safeFetch.ts';
+import { guardedFetch, isPrivateAddress, makeGuardedFetch } from '../src/safeFetch.ts';
 import { fetchTranscript } from '../src/transcriptFetch.ts';
 import { setup } from './helpers.ts';
 
@@ -8,8 +10,6 @@ const FEED = `<rss xmlns:podcast="https://podcastindex.org/namespace/1.0"><chann
 <item><title>Colors</title><enclosure url="https://audio.example/0.mp3" type="audio/mpeg"/>
 <podcast:transcript url="https://cdn.example/colors.vtt" type="text/vtt"/></item></channel></rss>`;
 const VTT = 'WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nSo the thing nobody tells you about colors is that they are made up.\n\n00:00:20.000 --> 00:00:24.000\nWhich is sort of the point of having names for them.';
-
-const publicResolve = async () => ['93.184.216.34'];
 
 function fakeFetch(routes: Record<string, () => Response>) {
   const asked: string[] = [];
@@ -28,29 +28,27 @@ const EP = { audioUrl: 'https://audio.example/0.mp3', title: 'Colors' };
 describe('fetchTranscript', () => {
   it("reads the transcript an episode's feed lists", async () => {
     const { f } = fakeFetch({ 'https://feeds.example/radiolab': ok(FEED, 'application/rss+xml'), 'https://cdn.example/colors.vtt': ok(VTT, 'text/vtt') });
-    const lines = await fetchTranscript('https://feeds.example/radiolab', EP, { fetch: f, resolve: publicResolve });
+    const lines = await fetchTranscript('https://feeds.example/radiolab', EP, { fetch: f });
     expect(lines.map((l) => l.at)).toEqual([1, 20]);
   });
 
   it('gives nothing when the feed lists none for that episode, or its file is not a timed transcript', async () => {
     const { f } = fakeFetch({ 'https://feeds.example/radiolab': ok(FEED), 'https://cdn.example/colors.vtt': ok('Just some words with no times.', 'text/vtt') });
-    expect(await fetchTranscript('https://feeds.example/radiolab', EP, { fetch: f, resolve: publicResolve })).toEqual([]);
-    expect(await fetchTranscript('https://feeds.example/radiolab', { audioUrl: null, title: 'Another' }, { fetch: f, resolve: publicResolve })).toEqual([]);
+    expect(await fetchTranscript('https://feeds.example/radiolab', EP, { fetch: f })).toEqual([]);
+    expect(await fetchTranscript('https://feeds.example/radiolab', { audioUrl: null, title: 'Another' }, { fetch: f })).toEqual([]);
   });
 
   it('never fetches an address on its own network', async () => {
     const { f, asked } = fakeFetch({ '': ok(FEED) });
-    const deps = { fetch: f, resolve: async () => ['10.0.0.5'] };
-    expect(await fetchTranscript('https://feeds.example/radiolab', EP, deps)).toEqual([]);
-    for (const bad of ['http://127.0.0.1/feed', 'http://169.254.169.254/latest', 'https://[::1]/feed', 'http://localhost/feed', 'https://app.internal/feed', 'ftp://feeds.example/feed', 'https://feeds.example:8080/feed', 'file:///etc/passwd', 'not a url']) {
-      expect(await fetchTranscript(bad, EP, { fetch: f, resolve: publicResolve })).toEqual([]);
+    for (const bad of ['http://127.0.0.1/feed', 'http://169.254.169.254/latest', 'https://[::1]/feed', 'https://[::ffff:10.0.0.1]/feed', 'http://2130706433/feed', 'http://localhost/feed', 'https://app.internal/feed', 'ftp://feeds.example/feed', 'https://feeds.example:8080/feed', 'file:///etc/passwd', 'not a url']) {
+      expect(await fetchTranscript(bad, EP, { fetch: f })).toEqual([]);
     }
     expect(asked).toEqual([]);
   });
 
   it('checks each redirect, so a public address cannot send it somewhere private', async () => {
     const { f, asked } = fakeFetch({ 'https://feeds.example/radiolab': () => new Response(null, { status: 302, headers: { Location: 'http://169.254.169.254/latest' } }) });
-    expect(await fetchTranscript('https://feeds.example/radiolab', EP, { fetch: f, resolve: publicResolve })).toEqual([]);
+    expect(await fetchTranscript('https://feeds.example/radiolab', EP, { fetch: f })).toEqual([]);
     expect(asked).toEqual(['https://feeds.example/radiolab']);
   });
 
@@ -60,7 +58,7 @@ describe('fetchTranscript', () => {
       'https://feeds.example/radiolab': ok(FEED),
       'https://cdn.example/colors.vtt': ok(VTT),
     });
-    expect(await fetchTranscript('https://feeds.example/old', EP, { fetch: f, resolve: publicResolve })).toHaveLength(2);
+    expect(await fetchTranscript('https://feeds.example/old', EP, { fetch: f })).toHaveLength(2);
   });
 });
 
@@ -68,6 +66,52 @@ describe('isPrivateAddress', () => {
   it('recognizes addresses that are not on the public internet', () => {
     for (const a of ['10.1.2.3', '127.0.0.1', '172.16.0.1', '172.31.255.255', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd12::1', 'fe80::1', '::ffff:10.0.0.1']) expect(isPrivateAddress(a), a).toBe(true);
     for (const a of ['93.184.216.34', '172.32.0.1', '8.8.8.8', '2606:4700::1111']) expect(isPrivateAddress(a), a).toBe(false);
+  });
+
+  it('reads the IPv4 address inside an IPv6 one, however it is written', () => {
+    for (const a of ['::ffff:a00:1', '::FFFF:7F00:1', '0:0:0:0:0:ffff:a9fe:a9fe', '64:ff9b::10.0.0.1']) expect(isPrivateAddress(a), a).toBe(true);
+    for (const a of ['::ffff:8.8.8.8', '::ffff:808:808', '64:ff9b::808:808']) expect(isPrivateAddress(a), a).toBe(false);
+  });
+
+  it('takes an IPv6 address outside the public range, or anything that is not an address, as private', () => {
+    for (const a of ['::', 'fec0::1', 'ff02::1', 'fe80::1%eth0', '2002:a00:1::', '2001:0:a00:1::', '2001::1', '2001:db8::1', '', 'feeds.example', '10.0.0']) expect(isPrivateAddress(a), a).toBe(true);
+    for (const a of ['2001:4860:4860::8888', '2a00:1450:4001:81b::200e', '2620:fe::fe']) expect(isPrivateAddress(a), a).toBe(false);
+  });
+});
+
+describe('guardedFetch', () => {
+  /** A server on this machine, and how many requests reached it. */
+  async function local() {
+    let hits = 0;
+    const server = createServer((_, res) => {
+      hits++;
+      res.end('ok');
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    onTestFinished(() => void server.close());
+    return { port: (server.address() as AddressInfo).port, hits: () => hits };
+  }
+
+  it('connects to no name that leads to a private address', async () => {
+    const { port, hits } = await local();
+    expect(await (await fetch(`http://localhost:${port}/`)).text()).toBe('ok');
+    await expect(guardedFetch(`http://localhost:${port}/`)).rejects.toMatchObject({ cause: { code: 'EPRIVATE' } });
+    for (const answer of [['127.0.0.1'], ['203.0.113.1', '127.0.0.1'], []]) {
+      const f = makeGuardedFetch((_host, _options, done) => done(null, answer.map((address) => ({ address, family: 4 }))));
+      await expect(f(`http://feeds.example:${port}/`)).rejects.toMatchObject({ cause: { code: 'EPRIVATE' } });
+    }
+    expect(hits()).toBe(1);
+  });
+
+  it('connects to the address it checked, and looks a name up once', async () => {
+    const { port, hits } = await local();
+    // A documentation address, which nothing answers at, then this machine for any later lookup.
+    const answers = ['203.0.113.1', '127.0.0.1'];
+    let lookups = 0;
+    const f = makeGuardedFetch((_host, _options, done) => done(null, [{ address: answers[lookups++] ?? '127.0.0.1', family: 4 }]));
+    await expect(f(`http://feeds.example:${port}/`, { signal: AbortSignal.timeout(300) })).rejects.toThrow();
+    expect(lookups).toBe(1);
+    expect(hits()).toBe(0);
   });
 });
 
@@ -78,7 +122,7 @@ describe('CatalogMusic.episodeTranscript', () => {
       'https://feeds.example/radiolab': ok(FEED),
       'https://cdn.example/colors.vtt': ok(VTT),
     });
-    const music = new CatalogMusic({ fetch: f, resolve: publicResolve });
+    const music = new CatalogMusic({ fetch: f });
     expect(await music.episodeTranscript({ showId: '152249110', ...EP })).toHaveLength(2);
     expect(await music.episodeTranscript({ showId: null, ...EP })).toEqual([]);
   });

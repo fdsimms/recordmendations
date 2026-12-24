@@ -21,7 +21,6 @@ function picture(color: (x: number, y: number) => Rgb, size = 100) {
 const TITANIC = picture((_, y) => (y < 20 ? PEACH : NAVY));
 const jpeg = (p: ReturnType<typeof picture>) => new Uint8Array(encode(p, 90).data);
 
-const publicResolve = async () => ['93.184.216.34'];
 const serving = (body: Uint8Array | string, asked: string[] = []) =>
   (async (url: string | URL | Request) => {
     asked.push(String(url));
@@ -45,13 +44,13 @@ describe('colorsOf', () => {
 describe('readCoverColors', () => {
   it('reads a small copy of the cover', async () => {
     const asked: string[] = [];
-    const got = await readCoverColors('https://is1-ssl.mzstatic.com/image/thumb/x/600x600bb.jpg', { fetch: serving(jpeg(TITANIC), asked), resolve: publicResolve });
+    const got = await readCoverColors('https://is1-ssl.mzstatic.com/image/thumb/x/600x600bb.jpg', { fetch: serving(jpeg(TITANIC), asked) });
     expect(asked).toEqual(['https://is1-ssl.mzstatic.com/image/thumb/x/100x100bb.jpg']);
     expect(near(got!.swatches[0].hex, NAVY)).toBe(true);
   });
 
   it('gives nothing for a picture that is not a JPEG, or is broken', async () => {
-    const read = (body: Uint8Array | string) => readCoverColors('https://img.example/a.jpg', { fetch: serving(body), resolve: publicResolve });
+    const read = (body: Uint8Array | string) => readCoverColors('https://img.example/a.jpg', { fetch: serving(body) });
     expect(await read('<html>Not found</html>')).toBeNull();
     expect(await read(jpeg(TITANIC).slice(0, 200))).toBeNull();
   });

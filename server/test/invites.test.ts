@@ -23,3 +23,43 @@ describe('an invite link before signing in', () => {
     expect(r.body.error).toBe("That invite isn't valid anymore. Ask for a new link.");
   });
 });
+
+describe("a club's invite link when someone is out of it", () => {
+  async function club() {
+    const t = setup();
+    const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];
+    const g = await t.group('Friends', [ana, ben, cy]);
+    const code = async () => (await t.call('GET', '/groups', ana.session)).body[0].inviteCode as string;
+    const remove = async (who: { id: string }, by: { session: string }) => (await t.call('DELETE', `/groups/${g}/members/${who.id}`, by.session)).status;
+    const join = async (p: { session: string }, with_: string) => (await t.call('POST', `/invites/${with_}/join`, p.session)).status;
+    return { t, g, ana, ben, cy, code, remove, join };
+  }
+
+  it('is a new one when an admin removes them, and the old one stops working', async () => {
+    const { t, ana, cy, code, remove, join } = await club();
+    const old = await code();
+    expect(await remove(cy, ana)).toBe(200);
+    expect(await code()).not.toBe(old);
+    expect(await join(cy, old)).toBe(404);
+    expect((await t.call('GET', `/invites/${old}/club`)).status).toBe(404);
+    expect((await t.call('GET', '/groups', cy.session)).body).toEqual([]);
+    // An admin can still ask them back.
+    expect(await join(cy, await code())).toBe(200);
+  });
+
+  it('stays the same when they leave on their own', async () => {
+    const { cy, code, remove, join } = await club();
+    const old = await code();
+    expect(await remove(cy, cy)).toBe(200);
+    expect(await code()).toBe(old);
+    expect(await join(cy, old)).toBe(200);
+  });
+
+  it('stays the same when the person was already out of it', async () => {
+    const { ana, cy, code, remove } = await club();
+    await remove(cy, ana);
+    const now = await code();
+    expect(await remove(cy, ana)).toBe(200);
+    expect(await code()).toBe(now);
+  });
+});

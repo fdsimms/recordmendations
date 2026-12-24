@@ -54,7 +54,7 @@ try {
     }
   } else if (command === 'remove-account' && target) {
     const user = accountFor(db, target);
-    const what = `Remove ${displayName(user)} <${user.email}>: their account, and everything they wrote and sent, for everyone.`;
+    const what = `Remove ${displayName(user)} <${user.email}>: their account, and everything they wrote and sent, for everyone. Each club they were in gets a new invite link, and the old one stops working.`;
     if (!yes) console.log(`${what}\nRun again with --yes to do it. It can't be undone.`);
     else {
       removeAccount(db, user, new Date());

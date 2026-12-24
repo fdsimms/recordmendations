@@ -4,6 +4,7 @@
  *   never which ones, until it arrives.
  * - A rec, its reviews and its comments are seen by its sender and by whoever it has reached.
  *   Another member it hasn't reached yet gets "isn't there" (404), so nothing is spoiled.
+ * - Someone out of the club keeps what they had, and none of what the others write after (departures.ts).
  */
 import { NO_AVATAR, type AvatarLook } from '../../shared/avatar.ts';
 import { clubColor } from '../../shared/clubColor.ts';
@@ -16,6 +17,7 @@ import type { DB } from './db.ts';
 import { notFound } from './errors.ts';
 import { albumFromRow, getAlbum, type AlbumRow } from './albums.ts';
 import { blockedBy, hasBlocked, notBlockedSql, recNotBlockedSql } from './blocks.ts';
+import { canReadSql, reviewsReadableBy } from './departures.ts';
 import { clubDayOpen, clubDayOver, clubHadAlbumSql, clubPending, pendingFor } from './drops.ts';
 
 export const displayName = (u: { name: string | null; email?: string }) => u.name?.trim() || (u.email ? u.email.split('@')[0] : 'Someone');
@@ -172,8 +174,11 @@ export function deliveryView(db: DB, d: DeliveryRow): Delivery {
     group_name: string;
   };
   const counts = db
-    .prepare(`SELECT COUNT(*) AS n, SUM(CASE WHEN created_at > ? AND user_id != ? THEN 1 ELSE 0 END) AS unread FROM comments WHERE rec_id = ? AND ${notBlockedSql('user_id', '?')}`)
-    .get(d.comments_read_at ?? '', d.user_id, d.rec_id, d.user_id) as { n: number; unread: number | null };
+    .prepare(
+      `SELECT COUNT(*) AS n, SUM(CASE WHEN created_at > $read AND user_id != $me THEN 1 ELSE 0 END) AS unread FROM comments
+       WHERE rec_id = $rec AND ${notBlockedSql('user_id', '$me')} AND ${canReadSql('user_id', 'created_at', '$group', '$me')}`,
+    )
+    .get({ $read: d.comments_read_at ?? '', $me: d.user_id, $rec: d.rec_id, $group: d.group_id }) as { n: number; unread: number | null };
   return {
     id: d.id,
     recId: d.rec_id,
@@ -260,6 +265,8 @@ export function activityFor(db: DB, user: UserRow, now: Date): Activity[] {
          AND (g.ratings OR d.review != '')
          -- Nothing from someone they blocked, nor on an album a blocked person sent.
          AND ${notBlockedSql('d.user_id', '$me')} AND ${notBlockedSql('r.sender_id', '$me')}
+         -- Nor anything written after they left the club.
+         AND ${canReadSql('d.user_id', 'd.reviewed_at', 'r.group_id', '$me')}
          -- reviewsHiddenFrom, as SQL: a club pick's reviews wait until they've rated it (or listened).
          AND (r.sender_id = $me
            OR NOT EXISTS (SELECT 1 FROM club_days cd WHERE cd.rec_id = r.id)
@@ -274,6 +281,7 @@ export function activityFor(db: DB, user: UserRow, now: Date): Activity[] {
        FROM comments c JOIN recs r ON r.id = c.rec_id JOIN albums a ON a.id = r.album_id
        WHERE c.user_id != $me AND c.created_at > $since AND ${visible}
          AND ${notBlockedSql('c.user_id', '$me')} AND ${notBlockedSql('r.sender_id', '$me')}
+         AND ${canReadSql('c.user_id', 'c.created_at', 'r.group_id', '$me')}
        ORDER BY c.created_at DESC LIMIT 20`,
     )
     .all({ $me: user.id, $since: since }) as { rec_id: string; user_id: string; body: string; created_at: string; title: string; artist: string; artwork_url: string | null }[];
@@ -440,8 +448,12 @@ export function recDetail(db: DB, recId: string, viewer: string, now: Date): Rec
   const mine = deliveries.find((d) => d.user_id === viewer);
   const hidden = reviewsHiddenFrom(db, rec, viewer);
   const blocked = blockedBy(db, viewer);
+  const member = isMember(db, rec.group_id, viewer);
+  const readable = deliveries.filter(reviewsReadableBy(db, rec.group_id, viewer));
   const comments: Comment[] = (
-    db.prepare('SELECT * FROM comments WHERE rec_id = ? ORDER BY created_at').all(rec.id) as { id: string; user_id: string; body: string; created_at: string; moment_at: number | null; moment_text: string | null }[]
+    db
+      .prepare(`SELECT * FROM comments WHERE rec_id = $rec AND ${canReadSql('user_id', 'created_at', '$group', '$me')} ORDER BY created_at`)
+      .all({ $rec: rec.id, $group: rec.group_id, $me: viewer }) as { id: string; user_id: string; body: string; created_at: string; moment_at: number | null; moment_text: string | null }[]
   )
     .filter((c) => !blocked.has(c.user_id))
     .map((c) => ({ id: c.id, userId: c.user_id, name: person(db, c.user_id).name, avatar: person(db, c.user_id).avatar, body: c.body, createdAt: c.created_at, moment: c.moment_at !== null && c.moment_text ? { at: c.moment_at, text: c.moment_text } : null }));
@@ -460,11 +472,12 @@ export function recDetail(db: DB, recId: string, viewer: string, now: Date): Rec
     withdrawn: !!rec.withdrawn_at,
     club: picked || (group.mode === 'club' && deliveries.length === 0),
     myDelivery: mine ? deliveryView(db, mine) : null,
-    reviews: (hidden ? deliveries.filter((d) => d.user_id === viewer) : deliveries.filter((d) => !blocked.has(d.user_id))).map((d) => (d.user_id === viewer ? myReviewFrom(db, d) : reviewFrom(db, d))),
-    hiddenReviews: hidden ? hiddenReviewCount(deliveries, viewer, blocked) : 0,
+    reviews: (hidden ? readable.filter((d) => d.user_id === viewer) : readable.filter((d) => !blocked.has(d.user_id))).map((d) => (d.user_id === viewer ? myReviewFrom(db, d) : reviewFrom(db, d))),
+    hiddenReviews: hidden ? hiddenReviewCount(readable, viewer, blocked) : 0,
     ratings: usesRatings(db, rec.group_id),
-    waitingFor: rec.sender_id === viewer && !rec.withdrawn_at ? onItsWayTo(db, rec, group.mode === 'club', now) : [],
-    canPost: isMember(db, rec.group_id, viewer),
+    // This names the club's members, so its sender only sees it while they're one.
+    waitingFor: rec.sender_id === viewer && member && !rec.withdrawn_at ? onItsWayTo(db, rec, group.mode === 'club', now) : [],
+    canPost: member,
     comments,
   };
 }
@@ -475,7 +488,12 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
   const params: Record<string, string> = { $me: userId };
   if (opts.groupId) params.$group = opts.groupId;
   const blocked = blockedBy(db, userId);
-  const commentCount = (recId: string) => (db.prepare(`SELECT COUNT(*) AS n FROM comments WHERE rec_id = ? AND ${notBlockedSql('user_id', '?')}`).get(recId, userId) as { n: number }).n;
+  const commentCount = (recId: string, groupId: string) =>
+    (
+      db
+        .prepare(`SELECT COUNT(*) AS n FROM comments WHERE rec_id = $rec AND ${notBlockedSql('user_id', '$me')} AND ${canReadSql('user_id', 'created_at', '$group', '$me')}`)
+        .get({ $rec: recId, $group: groupId, $me: userId }) as { n: number }
+    ).n;
   const received = db
     .prepare(
       `SELECT d.*, r.sender_id, r.to_user_id, r.album_id, g.name AS group_name FROM deliveries d
@@ -489,7 +507,7 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
     const a = albumFromRow(db.prepare('SELECT * FROM albums WHERE id = ?').get(d.album_id) as unknown as AlbumRow);
     // What everyone else it went to gave it, held back by the same rule as the album's own page.
     const hidden = reviewsHiddenFrom(db, { id: d.rec_id, sender_id: d.sender_id, group_id: d.group_id }, userId);
-    const theirs = (db.prepare('SELECT * FROM deliveries WHERE rec_id = ? AND user_id != ? ORDER BY day_key, delivered_at').all(d.rec_id, userId) as unknown as DeliveryRow[]).filter((o) => !blocked.has(o.user_id));
+    const theirs = (db.prepare('SELECT * FROM deliveries WHERE rec_id = ? AND user_id != ? ORDER BY day_key, delivered_at').all(d.rec_id, userId) as unknown as DeliveryRow[]).filter((o) => !blocked.has(o.user_id)).filter(reviewsReadableBy(db, d.group_id, userId));
     const others = hidden ? [] : theirs.filter((o) => o.rating !== null);
     items.push({
       recId: d.rec_id,
@@ -504,7 +522,7 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
       otherRatings: usesRatings(db, d.group_id) ? others.map((o) => ({ who: person(db, o.user_id), rating: o.rating as number, review: shelfReview(o, a.tracks) })) : [],
       ratingsOn: usesRatings(db, d.group_id),
       hiddenReviews: hidden ? hiddenReviewCount(theirs, userId, blocked) : 0,
-      commentCount: commentCount(d.rec_id),
+      commentCount: commentCount(d.rec_id, d.group_id),
     });
   }
   const sent = db
@@ -517,7 +535,7 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
   for (const r of sent) {
     const ds = db.prepare('SELECT * FROM deliveries WHERE rec_id = ? ORDER BY day_key').all(r.id) as unknown as DeliveryRow[];
     if (opts.personId && !ds.some((d) => d.user_id === opts.personId)) continue;
-    const visibleDs = ds.filter((d) => !blocked.has(d.user_id));
+    const visibleDs = ds.filter((d) => !blocked.has(d.user_id)).filter(reviewsReadableBy(db, r.group_id, userId));
     const a = getAlbum(db, r.album_id);
     items.push({
       recId: r.id,
@@ -532,7 +550,7 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
       otherRatings: [],
       ratingsOn: usesRatings(db, r.group_id),
       hiddenReviews: 0,
-      commentCount: commentCount(r.id),
+      commentCount: commentCount(r.id, r.group_id),
     });
   }
   return items.sort((a, b) => ((a.dayKey ?? '') < (b.dayKey ?? '') ? 1 : (a.dayKey ?? '') > (b.dayKey ?? '') ? -1 : 0));

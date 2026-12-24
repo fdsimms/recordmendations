@@ -13,6 +13,7 @@ import { HttpError, notFound } from './errors.ts';
 import { isWebToken, parseWebToken, pushTo } from './push.ts';
 import { getAlbum } from './albums.ts';
 import { hasBlocked } from './blocks.ts';
+import { recordDeparture } from './departures.ts';
 import { clearListening } from './listening.ts';
 import { pinnedMoment } from './transcripts.ts';
 import { blockedWordMessage, hasBlockedWord } from './wordFilter.ts';
@@ -244,9 +245,14 @@ export function updateGroupSettings(db: DB, user: UserRow, groupId: string, body
   }
 }
 
+/** Gives a club a new invite code, so links with the old one stop working. Whoever calls it has checked that they may. */
+export function renewInvite(db: DB, groupId: string) {
+  db.prepare('UPDATE groups SET invite_code = ? WHERE id = ?').run(newInviteCode(db), groupId);
+}
+
 export function resetInvite(db: DB, user: UserRow, groupId: string) {
   requireAdmin(db, groupId, user.id, 'make a new invite link');
-  db.prepare('UPDATE groups SET invite_code = ? WHERE id = ?').run(newInviteCode(db), groupId);
+  renewInvite(db, groupId);
 }
 
 function invitedGroup(db: DB, code: unknown) {
@@ -276,18 +282,25 @@ export function joinGroup(db: DB, user: UserRow, code: unknown, now: Date): stri
   return groupId;
 }
 
-/** Leaving (yourself) or removing someone (admins only). History stays with the group. */
-export function removeMember(db: DB, user: UserRow, groupId: string, memberId: string) {
+/**
+ * Leaving (yourself) or removing someone (admins only). History stays with the group. Removing someone
+ * also gives the club a new invite code: they have the old link, and it would let them straight back in.
+ */
+export function removeMember(db: DB, user: UserRow, groupId: string, memberId: string, now: Date) {
   if (memberId === user.id) requireMember(db, groupId, user.id);
   else requireAdmin(db, groupId, user.id, 'remove people from it');
   const g = db.prepare('SELECT created_by FROM groups WHERE id = ?').get(groupId) as { created_by: string };
   tx(db, () => {
-    db.prepare('DELETE FROM members WHERE group_id = ? AND user_id = ?').run(groupId, memberId);
+    const gone = db.prepare('DELETE FROM members WHERE group_id = ? AND user_id = ?').run(groupId, memberId);
+    // Someone who wasn't in it (two admins removing the same person at once) changes nothing.
+    if (!gone.changes) return;
     const left = db.prepare('SELECT user_id FROM members WHERE group_id = ? ORDER BY joined_at, rowid LIMIT 1').get(groupId) as { user_id: string } | undefined;
     if (!left) {
       db.prepare('DELETE FROM groups WHERE id = ?').run(groupId);
       return;
     }
+    recordDeparture(db, groupId, memberId, iso(now));
+    if (memberId !== user.id) renewInvite(db, groupId);
     keepAnAdmin(db, groupId);
     // created_by only says who started it, but it must name someone still around.
     if (g.created_by === memberId) db.prepare('UPDATE groups SET created_by = ? WHERE id = ?').run(left.user_id, groupId);

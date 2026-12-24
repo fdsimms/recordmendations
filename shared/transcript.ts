@@ -5,6 +5,7 @@
  * is following along and jumping to a moment; a plain HTML or text transcript is skipped.
  * Pure, so the rules are tested; the server fetches (server/src/transcripts.ts) and the screens draw.
  */
+import { tags } from './tags.ts';
 
 export interface TranscriptLine {
   /** Seconds into the episode. */
@@ -52,7 +53,7 @@ function parseCues(body: string): TranscriptLine[] {
       lines
         .slice(i + 1)
         .join(' ')
-        .replace(/<[^>]*>/g, '')
+        .replace(/<[^<>]*>/g, '')
         .replace(/\s+/g, ' ')
         .trim(),
     );
@@ -130,30 +131,34 @@ export const fileKey = (url: string): string => {
 
 const titleKey = (s: string) => decodeEntities(s).replace(/<!\[CDATA\[|\]\]>/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
+const first = <T>(of: Iterable<T>): T | undefined => {
+  for (const x of of) return x;
+  return undefined;
+};
+
 /**
  * The transcripts a feed lists for one episode, usable ones best first. The episode is found by its
  * audio file, since the feed and the Apple catalog agree on that, or failing that by its title.
  */
 export function feedTranscripts(xml: string, ep: { audioUrl: string | null; title: string }): FeedTranscript[] {
-  const items = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) ?? [];
   const audio = ep.audioUrl ? fileKey(ep.audioUrl) : null;
   const wanted = titleKey(ep.title);
   let byTitle: string | null = null;
   let hit: string | null = null;
-  for (const item of items) {
-    const enclosure = /<enclosure\b[^>]*>/i.exec(item)?.[0];
-    const url = enclosure ? attr(enclosure, 'url') : null;
+  for (const { body: item } of tags(xml, 'item', true)) {
+    const enclosure = first(tags(item, 'enclosure'));
+    const url = enclosure ? attr(enclosure.open, 'url') : null;
     if (audio && url && fileKey(url) === audio) {
       hit = item;
       break;
     }
-    const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(item)?.[1];
+    const title = first(tags(item, 'title', true))?.body;
     if (!byTitle && wanted && title && titleKey(title) === wanted) byTitle = item;
   }
   const item = hit ?? byTitle;
   if (!item) return [];
   const found: FeedTranscript[] = [];
-  for (const tag of item.match(/<podcast:transcript\b[^>]*>/gi) ?? []) {
+  for (const { open: tag } of tags(item, 'podcast:transcript')) {
     const url = attr(tag, 'url');
     const type = (attr(tag, 'type') ?? '').toLowerCase();
     if (url && PREFERRED.includes(type)) found.push({ url, type });

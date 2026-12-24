@@ -5,8 +5,8 @@
  * asks for that; group admins can only remove someone from their own group.
  */
 import type { UserRow } from './auth.ts';
-import { deleteAccount } from './actions.ts';
-import { type DB, iso } from './db.ts';
+import { deleteAccount, renewInvite } from './actions.ts';
+import { type DB, iso, tx } from './db.ts';
 
 interface ReportRow {
   id: string;
@@ -91,10 +91,14 @@ export function accountFor(db: DB, reportIdOrEmail: string): UserRow {
 
 /**
  * Removes an account exactly as Delete my account does (everything they wrote and sent goes, for
- * everyone), and marks every open report about them handled. Coming back needs a new account
- * through a group's invite link; an admin who makes a new link shuts the old one.
+ * everyone), and marks every open report about them handled. Every club they were in, or had left,
+ * gets a new invite code, so a link they still have doesn't let them back in with another email.
  */
 export function removeAccount(db: DB, user: UserRow, now: Date) {
-  db.prepare('UPDATE reports SET resolved_at = ? WHERE subject_id = ? AND resolved_at IS NULL').run(iso(now), user.id);
-  deleteAccount(db, user);
+  tx(db, () => {
+    const clubs = db.prepare('SELECT group_id FROM members WHERE user_id = $id UNION SELECT group_id FROM departures WHERE user_id = $id').all({ $id: user.id }) as { group_id: string }[];
+    db.prepare('UPDATE reports SET resolved_at = ? WHERE subject_id = ? AND resolved_at IS NULL').run(iso(now), user.id);
+    deleteAccount(db, user);
+    for (const { group_id } of clubs) renewInvite(db, group_id);
+  });
 }

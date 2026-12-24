@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { feedTranscripts, joinCues, lineAt, momentText, parseTranscript } from '../../shared/transcript.ts';
+import { ONE_PASS_MS, took } from '../../server/test/took.ts';
 
 const VTT = `WEBVTT
 
@@ -77,6 +78,20 @@ describe('feedTranscripts', () => {
     expect(feedTranscripts(FEED, { audioUrl: null, title: 'the hiss is a fingerprint' })).toHaveLength(2);
     expect(feedTranscripts(FEED, { audioUrl: 'https://cdn.example/none.mp3', title: 'Nothing' })).toEqual([]);
     expect(feedTranscripts('not a feed', { audioUrl: null, title: 'x' })).toEqual([]);
+  });
+});
+
+describe('a long or unfinished file', () => {
+  const quick = (fn: () => unknown) => expect(took(fn)).toBeLessThan(ONE_PASS_MS);
+  it('is read once through', () => {
+    const ep = { audioUrl: 'https://cdn.example/hiss.mp3', title: 'The Hiss' };
+    quick(() => feedTranscripts('<item>'.repeat(30_000), ep));
+    quick(() => feedTranscripts(`<item>${'<title>'.repeat(20_000)}</item>`, ep));
+    quick(() => parseTranscript(`WEBVTT\n\n00:01 --> 00:02\n${'<'.repeat(50_000)}`, 'text/vtt'));
+  });
+
+  it('gives the episodes that came before the part that never ends', () => {
+    expect(feedTranscripts(`${FEED}<item><title>Cut off`, { audioUrl: 'https://cdn.example/hiss.mp3', title: '' })).toHaveLength(2);
   });
 });
 

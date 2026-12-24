@@ -139,3 +139,139 @@ describe('what each person can see', () => {
     expect(opened.reviews.find((r: { name: string }) => r.name === 'Ben').note).toBe('Track 4!');
   });
 });
+
+describe('what someone out of a club can see', () => {
+  /**
+   * Ana's album has reached Ben and Cy, and Cy's has reached Ana. Ana and Cy write something while
+   * they're both in the club. An hour later Cy is out of it, and an hour after that Ana and Ben write more.
+   */
+  async function afterCyIsOut(how: 'left' | 'removed') {
+    const t = setup();
+    const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];
+    const g = await t.group('Friends', [ana, ben, cy]);
+    const rec = (await t.call('POST', '/recs', ana.session, { groupId: g, albumId: await t.album('1000') })).body.id as string;
+    const cyRec = (await t.call('POST', '/recs', cy.session, { groupId: g, albumId: await t.album('1001'), toUserId: ana.id })).body.id as string;
+    const review = async (p: { id: string; session: string }, r: string, body: object) => {
+      const d = t.db.prepare('SELECT id FROM deliveries WHERE rec_id = ? AND user_id = ?').get(r, p.id) as { id: string };
+      expect((await t.call('PATCH', `/deliveries/${d.id}`, p.session, { ...body, submit: true })).status).toBe(200);
+    };
+    const comment = async (p: { session: string }, r: string, body: string) => expect((await t.call('POST', `/recs/${r}/comments`, p.session, { body })).status).toBe(200);
+    await comment(cy, rec, 'Cy early');
+    await comment(ana, rec, 'Ana early');
+    await review(cy, rec, { rating: 3, note: 'Cy reviewed' });
+    await comment(ana, cyRec, 'Thanks, Cy');
+
+    t.clock.advanceHours(1);
+    expect((await t.call('DELETE', `/groups/${g}/members/${cy.id}`, (how === 'left' ? cy : ana).session)).status).toBe(200);
+    t.clock.advanceHours(1);
+    await comment(ana, rec, 'Ana later');
+    await review(ben, rec, { rating: 5, note: 'Ben later' });
+    await comment(ana, cyRec, 'Ana later');
+    await review(ana, cyRec, { rating: 1, note: 'Ana reviewed' });
+
+    const page = async (p: { session: string }, r: string) => (await t.call('GET', `/recs/${r}`, p.session)).body;
+    const shelf = async (p: { session: string }, r: string) => (await t.call('GET', '/history', p.session)).body.find((i: { recId: string }) => i.recId === r);
+    const activity = async (p: { session: string }) => (await t.call('GET', '/today', p.session)).body.activity.map((a: { who: { name: string }; text: string }) => `${a.who.name}: ${a.text}`);
+    return { t, g, ana, ben, cy, rec, cyRec, page, shelf, activity };
+  }
+  const bodies = (page: { comments: { body: string }[] }) => page.comments.map((c) => c.body);
+  const reviewers = (page: { reviews: { name: string }[] }) => page.reviews.map((r) => r.name).sort();
+
+  for (const how of ['left', 'removed'] as const) {
+    it(`${how}: what the others had written by then, and nothing they write after`, async () => {
+      const { ana, ben, cy, rec, cyRec, page, shelf, activity } = await afterCyIsOut(how);
+      // An album they got.
+      const got = await page(cy, rec);
+      expect(bodies(got)).toEqual(['Cy early', 'Ana early']);
+      expect(reviewers(got)).toEqual(['Cy']);
+      expect(got.reviews[0]).toMatchObject({ rating: 3, note: 'Cy reviewed' });
+      expect(got.myDelivery).toMatchObject({ commentCount: 2, unreadComments: 0 });
+      expect(await shelf(cy, rec)).toMatchObject({ commentCount: 2, otherRatings: [] });
+      // One they sent.
+      const sent = await page(cy, cyRec);
+      expect(bodies(sent)).toEqual(['Thanks, Cy']);
+      expect(sent.reviews).toEqual([]);
+      expect(await shelf(cy, cyRec)).toMatchObject({ commentCount: 1, ratings: [] });
+
+      expect((await activity(cy)).sort()).toEqual(['Ana: Ana early', 'Ana: Thanks, Cy']);
+
+      // The people still in it see everything, Cy's words too.
+      expect(bodies(await page(ben, rec))).toEqual(['Cy early', 'Ana early', 'Ana later']);
+      expect(reviewers(await page(ana, rec))).toEqual(['Ben', 'Cy']);
+      expect((await shelf(ben, rec)).otherRatings).toHaveLength(1);
+    });
+  }
+
+  it("shows none of the others' words when nobody knows when they left", async () => {
+    const { t, cy, rec, cyRec, page, shelf, activity } = await afterCyIsOut('left');
+    // Everyone who left before it was recorded.
+    t.db.exec('DELETE FROM departures');
+    expect(bodies(await page(cy, rec))).toEqual(['Cy early']);
+    expect(reviewers(await page(cy, rec))).toEqual(['Cy']);
+    expect(bodies(await page(cy, cyRec))).toEqual([]);
+    expect(await shelf(cy, rec)).toMatchObject({ commentCount: 1, otherRatings: [] });
+    expect(await activity(cy)).toEqual([]);
+  });
+
+  it('shows everything again once they come back, and leaving again counts from then', async () => {
+    const { t, g, ana, cy, rec, cyRec, page, shelf, activity } = await afterCyIsOut('removed');
+    const { inviteCode } = (await t.call('GET', '/groups', ana.session)).body[0];
+    await t.call('POST', `/invites/${inviteCode}/join`, cy.session);
+    expect(bodies(await page(cy, rec))).toEqual(['Cy early', 'Ana early', 'Ana later']);
+    expect(reviewers(await page(cy, rec))).toEqual(['Ben', 'Cy']);
+    expect(reviewers(await page(cy, cyRec))).toEqual(['Ana']);
+    expect((await shelf(cy, rec)).otherRatings).toHaveLength(1);
+    expect(await activity(cy)).toHaveLength(6);
+
+    t.clock.advanceHours(1);
+    await t.call('DELETE', `/groups/${g}/members/${cy.id}`, cy.session);
+    t.clock.advanceHours(1);
+    await t.call('POST', `/recs/${rec}/comments`, ana.session, { body: 'Ana last' });
+    expect(bodies(await page(cy, rec))).toEqual(['Cy early', 'Ana early', 'Ana later']);
+  });
+
+  it('a review written by the time they left, until it changes', async () => {
+    const t = setup();
+    const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];
+    const g = await t.group('Friends', [ana, ben, cy]);
+    const rec = (await t.call('POST', '/recs', ana.session, { groupId: g, albumId: await t.album('1000') })).body.id;
+    const { id } = (await t.call('GET', '/today', ben.session)).body.groups[0].today;
+    await t.call('PATCH', `/deliveries/${id}`, ben.session, { rating: 5, note: 'Loved it', submit: true });
+    t.clock.advanceHours(1);
+    await t.call('DELETE', `/groups/${g}/members/${cy.id}`, ana.session);
+    const bens = async () => (await t.call('GET', `/recs/${rec}`, cy.session)).body.reviews.filter((r: { name: string }) => r.name === 'Ben');
+    expect(await bens()).toMatchObject([{ rating: 5, note: 'Loved it' }]);
+    expect((await t.call('GET', '/history', cy.session)).body[0].otherRatings).toMatchObject([{ rating: 5 }]);
+
+    t.clock.advanceHours(1);
+    await t.call('PATCH', `/deliveries/${id}`, ben.session, { rating: 2, note: 'Not anymore', submit: true });
+    expect(await bens()).toEqual([]);
+  });
+
+  it("doesn't count reviews written after they left as waiting for their rating", async () => {
+    const t = setup();
+    const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];
+    const g = await t.group('Work', [ana, ben, cy]);
+    await t.call('PATCH', `/groups/${g}/settings`, ana.session, { mode: 'club' });
+    const rec = (await t.call('POST', '/recs', ana.session, { groupId: g, albumId: await t.album('1000') })).body.id;
+    const ds = [];
+    for (const p of [ben, cy]) ds.push((await t.call('GET', '/today', p.session)).body.groups[0].today);
+    await t.call('DELETE', `/groups/${g}/members/${cy.id}`, cy.session);
+    t.clock.advanceHours(1);
+    await t.call('PATCH', `/deliveries/${ds[0].id}`, ben.session, { rating: 5, note: 'Loved it', submit: true });
+    expect((await t.call('GET', `/recs/${rec}`, cy.session)).body).toMatchObject({ hiddenReviews: 0, reviews: [{ name: 'Cy' }] });
+    expect((await t.call('GET', '/history', cy.session)).body[0].hiddenReviews).toBe(0);
+  });
+
+  it('stops naming the members an album of theirs was still on its way to', async () => {
+    const t = setup();
+    const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];
+    const g = await t.group('Friends', [ana, ben, cy]);
+    t.clock.set('2026-12-01T03:00:00Z');
+    const rec = (await t.call('POST', '/recs', cy.session, { groupId: g, albumId: await t.album('1000') })).body.id;
+    const waitingFor = async () => (await t.call('GET', `/recs/${rec}`, cy.session)).body.waitingFor;
+    expect(await waitingFor()).toHaveLength(2);
+    await t.call('DELETE', `/groups/${g}/members/${cy.id}`, cy.session);
+    expect(await waitingFor()).toEqual([]);
+  });
+});

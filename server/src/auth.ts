@@ -15,6 +15,7 @@ export const SESSION_DAYS = 365;
 export const CODE_MINUTES = 15;
 const MAX_ATTEMPTS = 5;
 const MAX_CODES_PER_HOUR = 5;
+const EMAIL_MAX = 200;
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 const addMs = (d: Date, ms: number) => new Date(d.getTime() + ms);
@@ -42,7 +43,8 @@ export interface UserRow {
 
 export function normalizeEmail(raw: unknown): string {
   const email = String(raw ?? '').trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) {
+  // The length first: the pattern takes far longer the longer the text is.
+  if (email.length > EMAIL_MAX || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new HttpError(400, "That email address doesn't look right. Check it and try again.");
   }
   return email;
