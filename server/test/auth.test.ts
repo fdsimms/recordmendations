@@ -64,6 +64,47 @@ describe('signing in', () => {
     expect((await t.call('GET', '/today', 'nonsense')).status).toBe(401);
   });
 
+  it('signs out every other device, and stops their notifications', async () => {
+    const t = setup();
+    const ana = await t.person('Ana');
+    const ben = await t.person('Ben');
+    const phone = await t.signInAgain('ana@example.com');
+    const laptop = await t.signInAgain('ana@example.com');
+    await t.call('POST', '/push-tokens', phone, { token: 'ExponentPushToken[phone]' });
+    const tokens = () => (t.db.prepare('SELECT token FROM push_tokens ORDER BY token').all() as { token: string }[]).map((r) => r.token);
+    expect(tokens()).toEqual(['ExponentPushToken[Ana]', 'ExponentPushToken[Ben]', 'ExponentPushToken[phone]']);
+
+    const res = await t.call('POST', '/auth/signout-others', ana.session, { pushToken: 'ExponentPushToken[Ana]' });
+    expect(res.body).toEqual({ others: true });
+    expect((await t.call('GET', '/me', ana.session)).status).toBe(200);
+    expect((await t.call('GET', '/me', phone)).status).toBe(401);
+    expect((await t.call('GET', '/me', laptop)).status).toBe(401);
+    // A signed-out phone can't put its notifications back.
+    expect((await t.call('POST', '/push-tokens', phone, { token: 'ExponentPushToken[phone]' })).status).toBe(401);
+    // Nobody else is touched.
+    expect((await t.call('GET', '/me', ben.session)).status).toBe(200);
+    expect(tokens()).toEqual(['ExponentPushToken[Ana]', 'ExponentPushToken[Ben]']);
+  });
+
+  it("can't keep or remove someone else's notifications while signing out other devices", async () => {
+    const t = setup();
+    const ana = await t.person('Ana');
+    await t.person('Ben');
+    await t.call('POST', '/auth/signout-others', ana.session, { pushToken: 'ExponentPushToken[Ben]' });
+    expect(t.db.prepare('SELECT token FROM push_tokens').all()).toEqual([{ token: 'ExponentPushToken[Ben]' }]);
+  });
+
+  it('says when no other device was signed in, a sign-in that had run out included', async () => {
+    const t = setup();
+    const ana = await t.person('Ana');
+    expect((await t.call('POST', '/auth/signout-others', ana.session, {})).body).toEqual({ others: false });
+    t.clock.advanceHours(24 * 200);
+    const now = await t.signInAgain('ana@example.com');
+    t.clock.advanceHours(24 * 200);
+    expect((await t.call('GET', '/me', ana.session)).status).toBe(401);
+    expect((await t.call('POST', '/auth/signout-others', now, {})).body).toEqual({ others: false });
+  });
+
   it('deletes an account and hands its groups on', async () => {
     const t = setup();
     const a = await t.person('Ana');

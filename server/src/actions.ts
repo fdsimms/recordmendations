@@ -6,7 +6,7 @@ import { CLUB_COLORS } from '../../shared/clubColor.ts';
 import { CADENCES, isValidTimeZone, shortDate, type Cadence } from '../../shared/day.ts';
 import { PODCAST_SERVICES, SERVICES, type PodcastService } from '../../shared/links.ts';
 import { recPath } from '../../shared/recPath.ts';
-import type { UserRow } from './auth.ts';
+import { endOtherSessions, type UserRow } from './auth.ts';
 import type { Ctx } from './context.ts';
 import { type DB, iso, newId, tx } from './db.ts';
 import { HttpError, notFound } from './errors.ts';
@@ -163,6 +163,18 @@ export function addPushToken(db: DB, user: UserRow, token: unknown, now: Date) {
 
 export function removePushToken(db: DB, user: UserRow, token: string) {
   db.prepare('DELETE FROM push_tokens WHERE token = ? AND user_id = ?').run(token, user.id);
+}
+
+/**
+ * Signs this person out everywhere but here. The other devices' notifications go too: a lost phone would
+ * otherwise go on showing each new album on its lock screen. `pushToken` is this device's own, which stays.
+ */
+export function signOutOthers(db: DB, user: UserRow, session: string, pushToken: unknown, now: Date): { others: boolean } {
+  const keep = typeof pushToken === 'string' ? pushToken : '';
+  return tx(db, () => {
+    db.prepare('DELETE FROM push_tokens WHERE user_id = ? AND token != ?').run(user.id, keep);
+    return { others: endOtherSessions(db, user.id, session, now) };
+  });
 }
 
 // ==== Groups ====

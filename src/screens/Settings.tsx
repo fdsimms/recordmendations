@@ -23,6 +23,7 @@ import { ALL_HOURS } from '../ui/HourChoice';
 import { useAppearance, type AppearanceChoice } from '../ui/appearance';
 import { space, useIsWide } from '../ui/theme';
 import { JoinWithCodeButton } from './Join';
+import { SignOutOthersButton } from './SignOutOthersButton';
 import { StatusKeyCard } from './StatusKeyCard';
 
 export function SettingsScreen() {
@@ -179,6 +180,7 @@ export function SettingsScreen() {
       <Section title="Account">
         <View style={{ gap: space.lg }}>
           <Button label="Sign out" kind="secondary" onPress={() => void signOut()} />
+          <SignOutOthersButton />
           <Button
             label="Delete my account"
             kind="danger"

@@ -160,6 +160,12 @@ export function endSession(db: DB, session: string) {
   db.prepare('DELETE FROM sessions WHERE id_hash = ?').run(sha256(session));
 }
 
+/** Ends every other sign-in this person has, keeping `session`. Returns whether any of them still worked. */
+export function endOtherSessions(db: DB, userId: string, session: string, now: Date): boolean {
+  const ended = db.prepare('DELETE FROM sessions WHERE user_id = ? AND id_hash != ? RETURNING expires_at').all(userId, sha256(session)) as { expires_at: string }[];
+  return ended.some((s) => s.expires_at > iso(now));
+}
+
 /** Makes (or replaces) the key another app reads GET /status with. It is shown once: only its hash is kept. */
 export function makeStatusKey(db: DB, userId: string): string {
   const key = `rmk_${randomBytes(24).toString('base64url')}`;
