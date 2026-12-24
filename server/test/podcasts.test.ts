@@ -126,7 +126,7 @@ describe('sending episodes', () => {
   async function pair() {
     const t = setup();
     const a = await t.person('Ana');
-    const b = await t.person('Ben');
+    const b = await t.person('Ben', { wrapPicks: false });
     const g = await t.group('Us', [a, b]);
     return { t, a, b, g };
   }

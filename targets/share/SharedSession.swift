@@ -15,6 +15,9 @@ enum SharedSession {
   /// The API's address the app was built with (EXPO_PUBLIC_API_URL).
   static var apiURL: URL? { read("rec.apiUrl").flatMap(URL.init(string:)) }
 
+  /// The wrapping chosen last in the app (src/lib/lastWrap.ts), or nil when they haven't chosen any.
+  static var lastWrap: String? { read("rec.wrap") }
+
   private static func read(_ key: String) -> String? {
     let account = Data(key.utf8)
     let query: [String: Any] = [

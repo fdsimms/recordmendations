@@ -20,6 +20,10 @@ other, and every morning the next one arrives. It also works for a small club of
   own time zone. When several people have albums lined up for you, they take turns. An album sent to
   everyone in a club reaches each person on a day of their own. Albums lined up for you stay a
   surprise: you see how many are waiting and from whom, never which ones.
+- **Each pick arrives wrapped.** Whoever sends it chooses wrapping paper (their own color and emoji) or
+  a record mailer, and their note goes on the front. You rip the paper off or pull the mailer's tab to
+  see what it is, or tap "Just show me". Until then nothing names it: not the notification, the email,
+  the Shelf or `GET /status`. "Wrap new picks" in Settings turns it off for you.
 - **Podcast episodes too.** A club can share albums, podcast episodes, videos and mixes, or any
   combination of them (whoever started it chooses). Find an episode by searching for the show and
   picking from its recent episodes, or paste or share a link from Apple Podcasts, Spotify, Overcast
@@ -106,7 +110,8 @@ other, and every morning the next one arrives. It also works for a small club of
 ```
 src/app       routes (Expo Router), each a thin wrapper around a screen
 src/screens   the screens
-src/ui        the design system: theme tokens, kit.tsx (type, buttons, fields, cards), icons, album art
+src/ui        the design system: theme tokens, kit.tsx (type, buttons, fields, cards), icons, album art;
+              the wrapping is in src/ui/wrap (shared/tear.ts works out the tear)
 src/lib       the API client, the session, notifications, small platform helpers (*.web.ts for the web)
 shared/       pure TypeScript both sides use: album days (day.ts), who sends next (rotation.ts),
               music links (links.ts), the API's shapes (types.ts)

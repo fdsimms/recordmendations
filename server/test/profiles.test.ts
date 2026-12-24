@@ -4,7 +4,7 @@ import { setup } from './helpers.ts';
 describe('profiles', () => {
   it('shows only picks that have reached the reader, never one lined up', async () => {
     const t = setup();
-    const [ana, ben] = [await t.person('Ana'), await t.person('Ben')];
+    const [ana, ben] = [await t.person('Ana'), await t.person('Ben', { wrapPicks: false })];
     const g = await t.group('Us', [ana, ben]);
     t.clock.set('2026-12-01T03:00:00Z');
     await t.call('POST', '/recs', ana.session, { groupId: g, albumId: await t.album('1000'), toUserId: ben.id });

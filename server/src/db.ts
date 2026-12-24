@@ -300,6 +300,14 @@ export const MIGRATIONS = [
   ALTER TABLE reports ADD COLUMN rec_id TEXT;
   UPDATE reports SET rec_id = CASE kind WHEN 'comment' THEN (SELECT rec_id FROM comments WHERE comments.id = target_id) WHEN 'person' THEN NULL ELSE target_id END;
   `,
+  `
+  -- A pick arrives wrapped in what its sender chose (shared/wrap.ts) and is a surprise until it's opened. Everything
+  -- that had arrived before wrapping counts as opened, as does everything for someone who has it turned off.
+  ALTER TABLE recs ADD COLUMN wrap TEXT NOT NULL DEFAULT 'paper';
+  ALTER TABLE deliveries ADD COLUMN opened_at TEXT;
+  UPDATE deliveries SET opened_at = delivered_at;
+  ALTER TABLE users ADD COLUMN wrap_picks INTEGER NOT NULL DEFAULT 1;
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {

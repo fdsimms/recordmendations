@@ -130,13 +130,13 @@ export function setup(opts: { signups?: Ctx['signups']; review?: Ctx['review']; 
   }
 
   /** Signs someone in with the code from their email, sets their name, and returns their session and id. */
-  async function person(name: string, opts: { timeZone?: string; dropHour?: number } = {}) {
+  async function person(name: string, opts: { timeZone?: string; dropHour?: number; /** False for a test about an album once it's open: theirs arrive that way. */ wrapPicks?: boolean } = {}) {
     const email = `${name.toLowerCase()}@example.com`;
     await call('POST', '/auth/code', undefined, { email });
     const code = /code is (\d{6})/.exec(mailer.sent.at(-1)!.text)![1];
     const v = await call('POST', '/auth/verify', undefined, { email, code, timeZone: opts.timeZone ?? 'America/New_York' });
     const session = v.body.session as string;
-    const me = await call('PATCH', '/me', session, { name, ...(opts.dropHour !== undefined ? { dropHour: opts.dropHour } : {}) });
+    const me = await call('PATCH', '/me', session, { name, ...(opts.dropHour !== undefined ? { dropHour: opts.dropHour } : {}), ...(opts.wrapPicks !== undefined ? { wrapPicks: opts.wrapPicks } : {}) });
     await call('POST', '/push-tokens', session, { token: `ExponentPushToken[${name}]` });
     return { session, id: me.body.id as string, name };
   }

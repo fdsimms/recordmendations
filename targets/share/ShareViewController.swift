@@ -42,6 +42,9 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
   private let meaning = UITextField()
   /// The sender's favorite tracks, as trackKeys; kept here so changing group (which redraws the card) keeps them.
   private var favorites = Set<String>()
+  /// What it arrives wrapped in: the same choices, by the same names, as the app's (shared/wrap.ts).
+  private static let wraps = [(id: "paper", name: "Wrapping paper"), (id: "mailer", name: "Record mailer")]
+  private var wrap = ShareViewController.wraps.first { $0.id == SharedSession.lastWrap } ?? ShareViewController.wraps[0]
   private let errorLabel = UILabel()
   private var sendButton: UIButton?
 
@@ -154,9 +157,10 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     let noun = album.noun
     let picked = "\(album.title), \(album.artist)"
     let old = replacing
+    let wrapId = wrap.id
     Task {
       do {
-        let sent = try await api.send(groupId: groupId, albumId: album.id, to: toId, note: text, meaning: meant, favoriteTracks: loved, replaces: old?.id)
+        let sent = try await api.send(groupId: groupId, albumId: album.id, to: toId, note: text, meaning: meant, favoriteTracks: loved, wrap: wrapId, replaces: old?.id)
         let gone = sent.replaced == true ? old.map { "It replaced \($0.album.title)." } : nil
         if club {
           showDone(
@@ -491,6 +495,14 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     if let tracks = album.tracks, !tracks.isEmpty {
       stack.addArrangedSubview(favoritesPicker(tracks))
     }
+
+    let wrapOptions = Self.wraps.map { w in
+      Option(title: w.name, on: w.id == wrap.id) { [weak self] in
+        self?.wrap = w
+        self?.showForm()
+      }
+    }
+    stack.addArrangedSubview(picker("Wrapping", current: wrap.name, options: wrapOptions))
 
     errorLabel.font = .preferredFont(forTextStyle: .subheadline)
     errorLabel.textColor = .systemRed

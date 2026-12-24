@@ -20,6 +20,7 @@ import { ConfirmHost } from '../ui/ConfirmDialog';
 import { AppleMiniPlayer } from '../ui/AppleMiniPlayer';
 import { MiniPlayer } from '../ui/MiniPlayer';
 import { ToastHost } from '../ui/Toast';
+import { FlightHost } from '../ui/wrap/Flight';
 import { font, useColors } from '../ui/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -115,6 +116,7 @@ function ThemedRoot() {
             </PageTheme>
           </PlayerProvider>
         </SessionProvider>
+        <FlightHost />
         <ToastHost />
         {Platform.OS === 'web' ? <ConfirmHost /> : null}
       </ThemeProvider>

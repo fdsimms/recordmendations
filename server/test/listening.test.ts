@@ -4,7 +4,7 @@ import { setup } from './helpers.ts';
 async function pair() {
   const t = setup();
   const a = await t.person('Ana');
-  const b = await t.person('Ben');
+  const b = await t.person('Ben', { wrapPicks: false });
   const g = await t.group('Us', [a, b]);
   const rec = (await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1000'), toUserId: b.id })).body.id;
   const delivery = (await t.call('GET', '/today', b.session)).body.groups[0].today;

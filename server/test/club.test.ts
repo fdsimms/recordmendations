@@ -4,7 +4,7 @@ import { setup } from './helpers.ts';
 /** Ana (who starts the group), Ben, Cy and Dee in an album club, with Ben and Cy's picks queued the night before. */
 async function club() {
   const t = setup();
-  const [ana, ben, cy, dee] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy'), await t.person('Dee')];
+  const [ana, ben, cy, dee] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy', { wrapPicks: false }), await t.person('Dee')];
   const g = await t.group('Work', [ana, ben, cy, dee]);
   expect((await t.call('PATCH', `/groups/${g}/settings`, ana.session, { mode: 'club' })).status).toBe(200);
   t.clock.set('2026-12-01T03:00:00Z'); // 10 PM the night before in New York: nothing drops while queueing

@@ -119,6 +119,8 @@ export function SettingsScreen() {
             </T>
             {me.timeZone !== deviceZone ? <Button label={`Use ${deviceZone.replace(/_/g, ' ')}`} kind="secondary" small onPress={() => void save({ timeZone: deviceZone })} style={{ alignSelf: 'flex-start' }} /> : null}
           </View>
+          <Divider />
+          <Toggle label="Wrap new picks" hint="You open each one to see what it is. Turn this off to see it right away." value={me.wrapPicks} onChange={(wrapPicks) => void save({ wrapPicks })} />
         </Card>
       </Section>
 

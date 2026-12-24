@@ -10,7 +10,7 @@
  */
 import { hasBlocked, notBlockedSql } from './blocks.ts';
 import { albumDayKey, isDropDay, wallClock, type Cadence } from '../../shared/day.ts';
-import { kindNoun, type GroupMode } from '../../shared/types.ts';
+import { aNoun, kindNoun, type GroupMode } from '../../shared/types.ts';
 import { pickNextRec, type PendingRec } from '../../shared/rotation.ts';
 import { defaultPodcastService, episodeLinkFor, linkFor, PODCAST_SERVICE_NAMES, SERVICE_NAMES, webItemAction, type PodcastService, type Service } from '../../shared/links.ts';
 import type { Ctx } from './context.ts';
@@ -19,6 +19,8 @@ import type { UserRow } from './auth.ts';
 import { getAlbum } from './albums.ts';
 import { pushTo } from './push.ts';
 import { layout } from './mail.ts';
+
+const STOP_EMAILS = 'To stop these emails, turn off "Email me when one arrives" in the app\'s Settings.';
 
 export const DROP_WINDOW_HOURS = 11;
 
@@ -183,8 +185,9 @@ export function deliverDue(db: DB, groupId: string, user: UserRow, now: Date): s
   }
   const id = newId();
   const res = db
-    .prepare('INSERT OR IGNORE INTO deliveries (id, rec_id, group_id, user_id, day_key, delivered_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(id, recId, groupId, user.id, dayKey, iso(now));
+    .prepare('INSERT OR IGNORE INTO deliveries (id, rec_id, group_id, user_id, day_key, delivered_at, opened_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    // It arrives wrapped, or already open for someone who has wrapping turned off.
+    .run(id, recId, groupId, user.id, dayKey, iso(now), user.wrap_picks ? null : iso(now));
   return res.changes ? id : null;
 }
 
@@ -218,13 +221,13 @@ export async function announce(ctx: Ctx, deliveryIds: string[], quietFor?: strin
   for (const id of deliveryIds) {
     const d = ctx.db
       .prepare(
-        `SELECT d.id, d.rec_id, d.user_id, d.notified_at, r.album_id, r.note, s.name AS sender_name, g.name AS group_name, g.mode,
+        `SELECT d.id, d.rec_id, d.user_id, d.notified_at, d.opened_at, r.album_id, r.note, s.name AS sender_name, g.name AS group_name, g.mode,
                 (SELECT COUNT(*) FROM members WHERE group_id = d.group_id) AS member_count
          FROM deliveries d JOIN recs r ON r.id = d.rec_id JOIN users s ON s.id = r.sender_id JOIN groups g ON g.id = d.group_id
          WHERE d.id = ?`,
       )
       .get(id) as
-      | { id: string; rec_id: string; user_id: string; notified_at: string | null; album_id: string; note: string; sender_name: string | null; group_name: string; mode: string; member_count: number }
+      | { id: string; rec_id: string; user_id: string; notified_at: string | null; opened_at: string | null; album_id: string; note: string; sender_name: string | null; group_name: string; mode: string; member_count: number }
       | undefined;
     if (!d || d.notified_at) continue;
     ctx.db.prepare('UPDATE deliveries SET notified_at = ? WHERE id = ?').run(iso(ctx.now()), id);
@@ -237,15 +240,34 @@ export async function announce(ctx: Ctx, deliveryIds: string[], quietFor?: strin
     const episode = album.kind === 'episode';
     const web = album.kind === 'video' || album.kind === 'mix';
     const noun = kindNoun(album.kind);
+    // Nothing that reaches them outside the app names a pick they haven't opened.
+    const wrapped = d.opened_at === null;
     const what = album.kind === 'album' ? `${album.title} by ${album.artist}` : `${album.title}, from ${album.artist}`;
     if (user.push_drops) {
       await pushTo(ctx.db, ctx.pusher, user.id, {
         title: club ? `Today's ${noun} in ${d.group_name}: ${sender}'s pick` : `Today's ${noun} from ${sender}${where}`,
-        body: `${what}${d.note ? `: "${d.note}"` : ''}`,
+        body: wrapped ? (d.note ? `"${d.note}"` : 'Open it to see what it is.') : `${what}${d.note ? `: "${d.note}"` : ''}`,
         data: { path: `/rec/${d.rec_id}` },
       });
     }
-    if (user.email_drops) {
+    if (user.email_drops && wrapped) {
+      const appUrl = `${ctx.webUrl}rec/${d.rec_id}`;
+      const lines = [
+        club ? `Today's ${noun} in ${d.group_name} is ${sender}'s pick. Everyone in the club got it today.` : `${sender} picked ${aNoun(album.kind)} for you today${where}.`,
+        ...(d.note ? [`"${d.note}"`] : []),
+        "It's wrapped. Open it in Recordmendations to see what it is.",
+      ];
+      try {
+        await ctx.mailer.send({
+          to: user.email,
+          subject: club ? `Today's ${noun} in ${d.group_name} is here` : `Today's ${noun} from ${sender} is here`,
+          text: `${lines.join('\n\n')}\n\nOpen it: ${appUrl}\n\n${STOP_EMAILS}`,
+          html: layout({ heading: club ? `${sender}'s pick is here` : `From ${sender}`, lines, button: { label: 'Open it', url: appUrl }, footer: STOP_EMAILS }),
+        });
+      } catch (e) {
+        console.error('drop email failed', e);
+      }
+    } else if (user.email_drops) {
       const podcastService = (user.podcast_service as PodcastService | null) ?? defaultPodcastService(user.service as Service);
       const open: { url: string; showOnly?: boolean; hint?: string } = web ? { url: album.links.other ?? '', showOnly: false } : episode ? episodeLinkFor(podcastService, album) : linkFor(user.service as Service, album);
       const appName = episode ? PODCAST_SERVICE_NAMES[podcastService] : SERVICE_NAMES[user.service as Service];
@@ -265,13 +287,13 @@ export async function announce(ctx: Ctx, deliveryIds: string[], quietFor?: strin
         await ctx.mailer.send({
           to: user.email,
           subject: `Today's ${noun}: ${what}`,
-          text: `${lines.join('\n\n')}\n\nRate it and leave a note: ${appUrl}\n\nTo stop these emails, turn off "Email me when one arrives" in the app's Settings.`,
+          text: `${lines.join('\n\n')}\n\nRate it and leave a note: ${appUrl}\n\n${STOP_EMAILS}`,
           html: layout({
             heading: `${album.title}`,
             lines: [album.kind === 'album' ? `by ${album.artist}` : `from ${album.artist}`, ...lines.slice(0, d.note ? 2 : 1), ...(open.hint ? [open.hint] : []), ...(episode && album.links.audio ? [`Or play it in your browser: ${album.links.audio}`] : [])],
             image: album.artworkUrl,
             button: { label: web ? action : `${open.showOnly ? 'Open the show' : 'Open'} in ${appName}`, url: open.url },
-            footer: `Rate it and leave a note at ${appUrl}. To stop these emails, turn off "Email me when one arrives" in the app's Settings.`,
+            footer: `Rate it and leave a note at ${appUrl}. ${STOP_EMAILS}`,
           }),
         });
       } catch (e) {

@@ -232,7 +232,7 @@ describe('what someone out of a club can see', () => {
 
   it('a review written by the time they left, until it changes', async () => {
     const t = setup();
-    const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];
+    const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy', { wrapPicks: false })];
     const g = await t.group('Friends', [ana, ben, cy]);
     const rec = (await t.call('POST', '/recs', ana.session, { groupId: g, albumId: await t.album('1000') })).body.id;
     const { id } = (await t.call('GET', '/today', ben.session)).body.groups[0].today;
@@ -250,7 +250,7 @@ describe('what someone out of a club can see', () => {
 
   it("doesn't count reviews written after they left as waiting for their rating", async () => {
     const t = setup();
-    const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];
+    const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy', { wrapPicks: false })];
     const g = await t.group('Work', [ana, ben, cy]);
     await t.call('PATCH', `/groups/${g}/settings`, ana.session, { mode: 'club' });
     const rec = (await t.call('POST', '/recs', ana.session, { groupId: g, albumId: await t.album('1000') })).body.id;

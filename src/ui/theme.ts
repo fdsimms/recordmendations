@@ -118,6 +118,30 @@ export function useColors(): Colors {
   return album ?? own;
 }
 
+/** What a pick comes wrapped in: paper, ribbon and cardboard, the same things in either scheme. The paper itself is its sender's color. */
+export const wrapping = {
+  /** The white side of the paper: a torn edge, the strip curling off, the tag. */
+  inside: '#F7F1E6',
+  insideLit: '#FFFFFF',
+  insideShade: '#CFC5B4',
+  insideDeep: '#A99F90',
+  onTag: '#221C2E',
+  onTagSoft: '#6B6076',
+  light: '#FFFFFF',
+  shade: '#1E0A32',
+  /** A ribbon's own color, its folds and its shine. The second is for paper the first would vanish on. */
+  ribbon: { main: '#D978EA', fold: '#B355C6', shine: '#EDA6F8' },
+  otherRibbon: { main: '#34C79D', fold: '#1E9C78', shine: '#86E8CB' },
+  kraft: '#CFA270',
+  kraftLit: '#DDB787',
+  kraftDeep: '#B98A56',
+  kraftInside: '#EED6B2',
+  kraftEdge: '#A87642',
+  mailerDark: '#6E4A2A',
+  onKraft: '#3E2712',
+  stamp: '#FFFBF1',
+};
+
 export const font = {
   display: 'BricolageGrotesque_800ExtraBold',
   heading: 'BricolageGrotesque_700Bold',

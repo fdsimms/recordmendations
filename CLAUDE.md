@@ -31,6 +31,9 @@ Read the closing `git status` of `npm run verify`: an uncommitted file looks exa
   would never get it.
 - **An album lined up for someone is a surprise until it arrives.** Anything new that exposes a rec
   goes through `canSeeRec` (server/src/views.ts) and gets a case in `server/test/visibility.test.ts`.
+  It arrives wrapped, and until they open it (`deliveries.opened_at`) nothing else names it: a list
+  leaves it out, a message says only who it's from (`stillWrapped`, `server/test/wrap.test.ts`), and a
+  screen asks `wrapOn` (src/lib/wrapped.ts) before it shows a title, a cover or the cover's colors.
   Anything new that shows a review also goes through `reviewsHiddenFrom` (when everyone gets the same
   pick, reviews wait until you've rated) and `usesRatings` (a group can turn ratings off).
 - **Every change checks permission in `server/src/actions.ts`**, not in the app. A group's admin-only

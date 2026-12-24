@@ -158,7 +158,7 @@ describe('the daily drop', () => {
   it('announces each album once, by push and by email when asked', async () => {
     const t = setup();
     const a = await t.person('Ana');
-    const b = await t.person('Ben');
+    const b = await t.person('Ben', { wrapPicks: false });
     await t.call('PATCH', '/me', b.session, { emailDrops: true, service: 'spotify' });
     const g = await t.group('Us', [a, b]);
     t.clock.set('2026-12-01T03:00:00Z');

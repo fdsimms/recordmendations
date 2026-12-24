@@ -34,7 +34,7 @@ describe('GET /status', () => {
   it("shows today's album once it has arrived and whether it's answered, never one still lined up", async () => {
     const t = setup();
     const a = await t.person('Ana');
-    const b = await t.person('Ben');
+    const b = await t.person('Ben', { wrapPicks: false });
     const g = await t.group('Us', [a, b]);
     const key = await keyFor(t, b.session);
     t.clock.set('2026-12-01T03:00:00Z');
