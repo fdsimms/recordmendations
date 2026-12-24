@@ -3,20 +3,23 @@
  * its bottom edge. On a desktop window the cover keeps to its column.
  */
 import { Image } from 'expo-image';
-import React from 'react';
-import { PixelRatio, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import React, { useRef } from 'react';
+import { PixelRatio, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { heroCoverHeight } from '../../shared/hero';
 import { artworkAt } from '../../shared/links';
 import type { Album } from '../../shared/types';
 import { AlbumTitle } from './Album';
 import { Icon } from './Icon';
 import { space, useColors, useIsWide } from './theme';
+import { type Box, useCoverFlight } from './wrap/Flight';
 
 /** The cover on a desktop window. */
 const WIDE_COVER = 440;
 /** How far the marks reach up over the cover, and in from its side. */
 const OVERLAP = 30;
 const INSET = space.lg - 2;
+/** How long it fades in. On the web a cover that's still loading as another page opens over it fades out for good, so there it doesn't. */
+const FADE = Platform.OS === 'web' ? null : 200;
 
 /** The cover's width and height here. `crop` lets a short window take a strip off it (Today, where the play button should show). */
 export function useCoverSize(kind: Album['kind'], crop?: boolean): { width: number; height: number } {
@@ -50,10 +53,14 @@ export function CoverHero({
   // Apple serves a cover at any size asked for; steps of 300 keep the same picture for every phone of about one size.
   const px = Math.min(1200, Math.ceil((width * PixelRatio.get()) / 300) * 300);
   const src = artworkAt(album.artworkUrl, px);
+  // Just unwrapped, it flies in from there.
+  const box = useRef<Box>(null);
+  const coming = useCoverFlight(box, album.artworkUrl);
   const title = <AlbumTitle album={album} level={level} width={width - INSET * 2} />;
   return (
-    <View>
+    <View style={coming ? { opacity: 0 } : undefined}>
       <Pressable
+        ref={box}
         onPress={onCover}
         disabled={!src && !!coverLabel}
         accessibilityRole="imagebutton"
@@ -62,7 +69,7 @@ export function CoverHero({
         style={{ width, height, backgroundColor: c.fill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', ...(wide ? { borderRadius: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: c.artEdge } : null) }}
       >
         {src ? (
-          <Image source={{ uri: src }} placeholder={{ uri: artworkAt(album.artworkUrl, 100) ?? undefined }} placeholderContentFit="cover" style={{ width, height }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />
+          <Image source={{ uri: src }} placeholder={{ uri: artworkAt(album.artworkUrl, 100) ?? undefined }} placeholderContentFit="cover" style={{ width, height }} contentFit="cover" transition={FADE} accessibilityIgnoresInvertColors />
         ) : (
           <Icon name="note" size={72} color={c.inkFaint} />
         )}

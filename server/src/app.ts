@@ -144,7 +144,7 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   // ==== You ====
 
   app.get('/me', (c) => c.json(views.meView(c.get('user'))));
-  app.patch('/me', async (c) => c.json(views.meView(act.updateMe(db, c.get('user'), await body(c)))));
+  app.patch('/me', async (c) => c.json(views.meView(act.updateMe(db, c.get('user'), await body(c), ctx.now()))));
   app.delete('/me', (c) => {
     act.deleteAccount(db, c.get('user'));
     return c.json({ ok: true });
@@ -327,6 +327,10 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   });
   app.delete('/comments/:id', (c) => {
     act.deleteComment(db, c.get('user'), c.req.param('id'));
+    return c.json({ ok: true });
+  });
+  app.post('/deliveries/:id/open', (c) => {
+    act.openDelivery(db, c.get('user'), c.req.param('id'), ctx.now());
     return c.json({ ok: true });
   });
   app.patch('/deliveries/:id', async (c) => {

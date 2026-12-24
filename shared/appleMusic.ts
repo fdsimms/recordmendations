@@ -111,7 +111,7 @@ const titleKey = (s: string) =>
  * Which of an album's tracks MusicKit is playing, found by title, since that is all the player
  * reports. Apple's title can carry more than ours ("Walk On (Remastered)"), so an exact match is
  * tried first and then one that starts the other. When several tracks match, `hint` (the one last
- * tapped) wins. -1 when none does.
+ * tapped or heard) wins, then the next one after it. -1 when none does.
  */
 export function currentTrackIndex(titles: string[], playing: string, hint = -1): number {
   const want = titleKey(playing);
@@ -120,5 +120,5 @@ export function currentTrackIndex(titles: string[], playing: string, hint = -1):
   let hits = keys.flatMap((k, i) => (k === want ? [i] : []));
   if (!hits.length) hits = keys.flatMap((k, i) => (k && (k.startsWith(want) || want.startsWith(k)) ? [i] : []));
   if (!hits.length) return -1;
-  return hits.includes(hint) ? hint : hits[0];
+  return hits.includes(hint) ? hint : (hits.find((i) => i > hint) ?? hits[0]);
 }

@@ -3,6 +3,7 @@ import type { CoverColors } from './albumColors.ts';
 import type { AlbumLinks, PodcastService, Service } from './links.ts';
 import type { Cadence } from './day.ts';
 import type { AvatarLook } from './avatar.ts';
+import type { Wrap } from './wrap.ts';
 
 export interface Track {
   disc: number;
@@ -24,6 +25,8 @@ export type AlbumKind = 'album' | 'episode' | 'video' | 'mix';
 
 /** "album", "episode", "video", "mix": how the app names one in a sentence. */
 export const kindNoun = (kind: AlbumKind) => kind;
+/** "an album", "a video". */
+export const aNoun = (kind: AlbumKind) => `${/^[aeiou]/.test(kindNoun(kind)) ? 'an' : 'a'} ${kindNoun(kind)}`;
 
 export interface Album {
   id: string;
@@ -117,6 +120,10 @@ export interface Me extends Person {
   shareListening: boolean;
   /** True unless they've turned transcripts off: a podcast episode shows its transcript, when its show publishes one. */
   showTranscripts: boolean;
+  /** True unless they've turned wrapping off: a pick arrives wrapped, and they open it to see what it is. */
+  wrapPicks: boolean;
+  /** True unless they've turned the record player, the tape deck and the TV off: a pick that plays in the app plays on the one it goes on, and otherwise with plain controls. */
+  recordPlayer: boolean;
   /** True until they've picked a name: the app shows the welcome screen first. */
   needsSetup: boolean;
 }
@@ -210,6 +217,8 @@ export interface Delivery {
   unsent: boolean;
   commentCount: number;
   unreadComments: number;
+  /** What it's wrapped in while they haven't opened it, else null. Nothing on screen may give the album away until then. */
+  wrapped: Wrap | null;
 }
 
 export interface TodayGroup {
@@ -278,6 +287,8 @@ export interface RecDetail {
   /** A line the sender loves from some of those tracks, by `trackKey`. */
   favoriteLines: Record<string, string>;
   album: Album;
+  /** What the sender wrapped it in. */
+  wrap: Wrap;
   createdAt: string;
   withdrawn: boolean;
   /** An album club's pick (or one waiting for its turn in a club). */
@@ -393,13 +404,13 @@ export interface StatusView {
 export interface StatusGroup {
   id: string;
   name: string;
-  /** Today's album when one has reached them, else null. Albums lined up for them never appear. */
+  /** Today's album when one has reached them, else null. Albums lined up for them never appear, and one they haven't opened isn't named. */
   today: {
     kind: Album['kind'];
     title: string;
     artist: string;
     from: string;
-    /** Opens it in their own app (their music service or podcast app), or a search there when no exact match is known. */
+    /** Opens it in their own app (their music service or podcast app), or a search there when no exact match is known. Empty while it's wrapped. */
     url: string;
     /** True once they've rated it (in a group that uses ratings) or written a note. */
     done: boolean;

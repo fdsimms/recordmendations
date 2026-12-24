@@ -82,8 +82,8 @@ struct ShareApi {
   func groups() async throws -> [Group] { try await call("GET", "/groups") }
   func me() async throws -> Me { try await call("GET", "/me") }
   func queue() async throws -> [Queued] { try await call("GET", "/queue") }
-  func send(groupId: String, albumId: String, to: String?, note: String, meaning: String, favoriteTracks: [String], replaces: String?) async throws -> Sent {
-    try await call("POST", "/recs", ["groupId": groupId, "albumId": albumId, "toUserId": to ?? NSNull(), "note": note, "meaning": meaning, "favoriteTracks": favoriteTracks, "replaces": replaces ?? NSNull()])
+  func send(groupId: String, albumId: String, to: String?, note: String, meaning: String, favoriteTracks: [String], wrap: String, replaces: String?) async throws -> Sent {
+    try await call("POST", "/recs", ["groupId": groupId, "albumId": albumId, "toUserId": to ?? NSNull(), "note": note, "meaning": meaning, "favoriteTracks": favoriteTracks, "wrap": wrap, "replaces": replaces ?? NSNull()])
   }
 
   private func call<T: Decodable>(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> T {

@@ -128,14 +128,15 @@ async function ensureDemo(ctx: Ctx, reviewer: UserRow): Promise<void> {
   const yesterday = addDays(today, -1);
   tx(db, () => {
     const give = db.prepare(
-      `INSERT OR IGNORE INTO deliveries (id, rec_id, group_id, user_id, day_key, delivered_at, notified_at, listened_at, rating, review, reviewed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR IGNORE INTO deliveries (id, rec_id, group_id, user_id, day_key, delivered_at, notified_at, listened_at, rating, review, reviewed_at, opened_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     // Maya heard Theo's album last week and liked it, so there is a review to read.
-    give.run(newId(), rumoursRec, group, maya, addDays(today, -7), iso(now), iso(now), iso(now), 5, 'Still sounds new. Second Hand News is my favorite.', iso(now));
-    give.run(newId(), kindRec, group, theo, addDays(today, -6), iso(now), iso(now), iso(now), 4, 'Quiet and sharp. Good with headphones.', iso(now));
-    give.run(newId(), rumoursRec, group, reviewer.id, yesterday, iso(now), iso(now), null, null, '', null);
-    give.run(newId(), kindRec, group, reviewer.id, today, iso(now), iso(now), null, null, '', null);
+    give.run(newId(), rumoursRec, group, maya, addDays(today, -7), iso(now), iso(now), iso(now), 5, 'Still sounds new. Second Hand News is my favorite.', iso(now), iso(now));
+    give.run(newId(), kindRec, group, theo, addDays(today, -6), iso(now), iso(now), iso(now), 4, 'Quiet and sharp. Good with headphones.', iso(now), iso(now));
+    // The reviewer's own come already open: both albums are there to look at from the first screen.
+    give.run(newId(), rumoursRec, group, reviewer.id, yesterday, iso(now), iso(now), null, null, '', null, iso(now));
+    give.run(newId(), kindRec, group, reviewer.id, today, iso(now), iso(now), null, null, '', null, iso(now));
     // Each day the reviewer comes back, the same two albums are today's and yesterday's.
     const move = db.prepare('UPDATE deliveries SET day_key = ? WHERE rec_id = ? AND user_id = ?');
     move.run('moving-1', kindRec, reviewer.id);

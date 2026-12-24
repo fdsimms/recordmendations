@@ -64,7 +64,7 @@ describe('sending videos and mixes', () => {
     const { f } = fakeFetch([['https://www.youtube.com/oembed', body(fixture('youtube-oembed.json'))]]);
     t.ctx.music = Object.assign(t.music, { resolve: (input: { url?: string }) => new CatalogMusic({ fetch: f }).resolve(input) });
     const a = await t.person('Ana');
-    const b = await t.person('Ben');
+    const b = await t.person('Ben', { wrapPicks: false });
     const g = await t.group('Us', [a, b]);
     return { t, a, b, g };
   }

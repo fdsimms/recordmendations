@@ -81,6 +81,9 @@ describe('currentTrackIndex', () => {
     expect(currentTrackIndex(titles, 'Walk On')).toBe(0);
     expect(currentTrackIndex(titles, 'Walk On', 3)).toBe(3);
   });
+  it('takes the next of them after the track that was playing', () => {
+    expect(currentTrackIndex(titles, 'Walk On', 2)).toBe(3);
+  });
   it('is -1 when nothing matches or nothing is playing', () => {
     expect(currentTrackIndex(titles, 'Motion Pictures')).toBe(-1);
     expect(currentTrackIndex(titles, '')).toBe(-1);

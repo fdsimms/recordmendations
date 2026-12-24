@@ -20,6 +20,7 @@ import { ConfirmHost } from '../ui/ConfirmDialog';
 import { AppleMiniPlayer } from '../ui/AppleMiniPlayer';
 import { MiniPlayer } from '../ui/MiniPlayer';
 import { ToastHost } from '../ui/Toast';
+import { FlightHost } from '../ui/wrap/Flight';
 import { font, useColors } from '../ui/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -68,6 +69,7 @@ function RootStack() {
       <Stack.Protected guard={ready}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
         <Stack.Screen name="rec/[id]" options={{ headerShown: false, title: '' }} />
+        <Stack.Screen name="play/[id]" options={{ presentation: 'fullScreenModal', headerShown: false, title: 'Player' }} />
         <Stack.Screen name="compose" options={{ presentation: 'modal', title: 'New recordmendation', headerLeft: CloseButton }} />
         <Stack.Screen name="group/[id]" options={pushedPage({ title: 'Club' })} />
         <Stack.Screen name="person/[id]" options={pushedPage({ title: '' })} />
@@ -115,6 +117,7 @@ function ThemedRoot() {
             </PageTheme>
           </PlayerProvider>
         </SessionProvider>
+        <FlightHost />
         <ToastHost />
         {Platform.OS === 'web' ? <ConfirmHost /> : null}
       </ThemeProvider>

@@ -20,6 +20,21 @@ other, and every morning the next one arrives. It also works for a small club of
   own time zone. When several people have albums lined up for you, they take turns. An album sent to
   everyone in a club reaches each person on a day of their own. Albums lined up for you stay a
   surprise: you see how many are waiting and from whom, never which ones.
+- **Each pick arrives wrapped.** Whoever sends it chooses wrapping paper (their own color and emoji) or
+  a record mailer, and their note goes on the front. You rip the paper off or pull the mailer's tab to
+  see what it is, or tap "Just show me". Until then nothing names it: not the notification, the email,
+  the Shelf or `GET /status`. "Wrap new picks" in Settings turns it off for you.
+- **A record player.** Press play and the pick goes on a record player: its cover is the label, its songs
+  are the bands on the record, and the arm moves across as it plays. Drag the arm to any part of it (it
+  catches on the start of each song), tap a song, or turn the record over. When it's finished it asks how it
+  was. It's for Apple Music albums on the iPhone.
+- **A tape deck for podcasts.** An episode goes in as a cassette with your name on its label. Turn a reel to
+  move through it (one turn is a minute), hold a key to wind, or drag along the line. A comment someone
+  pinned to a moment has a flag on the line and comes up when the tape gets there, and an episode with a
+  transcript shows the words as they're said.
+- **A TV for videos.** A YouTube video plays on a TV in its own colors, and the lights go down while it's on.
+  The dial moves through it. The TV remembers where you turned it off.
+- "Record player, tape deck and TV" in Settings turns all three off for you, which leaves plain buttons.
 - **Podcast episodes too.** A club can share albums, podcast episodes, videos and mixes, or any
   combination of them (whoever started it chooses). Find an episode by searching for the show and
   picking from its recent episodes, or paste or share a link from Apple Podcasts, Spotify, Overcast
@@ -29,7 +44,7 @@ other, and every morning the next one arrives. It also works for a small club of
   (`server/src/pocketcasts.ts`, an undocumented API, so it falls back to the show). Overcast has no
   way to look an episode up, so it opens the show with a hint for finding the episode, unless someone
   pasted that episode's link from Overcast's own share button.
-- **Plays in the app.** A pick plays on its own screen, above your rating and note (press the record to start it or to open its player), so you can listen and write without leaving. Videos play in YouTube's player, mixes in SoundCloud's or Mixcloud's (NTS still opens on its site), and an album in your own service's player when its exact album is known (Spotify, Apple Music, or YouTube Music's playlist). Those players are web pages: an album plays in full only once you sign in to that service inside the player, and they stop when the app is in the background. A podcast episode with an audio file plays in the app's own player instead: it keeps playing with the screen off, has lock screen controls, speed, back 15 and forward 30, remembers where you were, and shows a mini player above the tabs on other screens. Anything without a player keeps "Open in...".
+- **Plays in the app.** A pick plays on its own screen, above your rating and note (press the record to start it or to open its player), so you can listen and write without leaving. Videos play in YouTube's player (on the TV, through `public/tv.html` on our own site, because YouTube refuses to play for an app that doesn't say where it is), mixes in SoundCloud's or Mixcloud's (NTS still opens on its site), and an album in your own service's player when its exact album is known (Spotify, Apple Music, or YouTube Music's playlist). Those players are web pages: an album plays in full only once you sign in to that service inside the player, and they stop when the app is in the background. A podcast episode with an audio file plays in the app's own player instead: it keeps playing with the screen off, has lock screen controls, speed, back 15 and forward 30, remembers where you were, and shows a mini player above the tabs on other screens. Anything without a player keeps "Open in...".
 - **Transcripts and pinned moments.** An episode from a show that publishes a transcript in its feed (the Podcast 2.0 `<podcast:transcript>` tag, as WebVTT, SubRip or JSON with times) shows it under the player, with the line being spoken highlighted. Tap a line to play from there or pin it: the pinned moment goes with your next comment as the time and the words said there, and anyone it reaches can listen from that spot. The server finds the feed through the Apple catalog and fetches the transcript the first time anyone opens the episode (`server/src/transcripts.ts`, `transcriptFetch.ts`), then keeps it; a show with none is looked at again after a week. Settings, Transcripts turns it off. Following along and "Play from here" need the app's own player (an audio file); an episode that only plays in a service's player shows the transcript to read and pin from. A plain text or HTML transcript is skipped since it has no times.
 - **Say more than a note.** Along with why they'll like it, a pick can carry what it means to you and the
   tracks you love most, checked off from the album's own list. They show to the people it reaches, and
@@ -52,7 +67,7 @@ other, and every morning the next one arrives. It also works for a small club of
   fallback for a browser that can't.
 - **dundundun.** Settings can make a key that opens `GET /status` and nothing else: today's album per club, whether you've rated or noted it, and whether a pick is yours to line up. The dundundun app reads it and turns them into tasks. Only a hash of the key is stored, and it can't send albums or write reviews.
 - **Apple Music listening (iPhone only).** Two switches in Settings, both off until turned on. "Suggest albums from my Apple Music" shows the albums you play most at the top of Send, read on the phone through MusicKit (`modules/apple-music`) and sent nowhere. "Share what I'm playing" sends those albums to the server about once a day, and people who share a club with you see them under "What <name> has been playing" on Send and as "Playing lately" on your profile. Blocks hide it both ways, a report older than 30 days stops showing, and turning it off deletes it (`server/src/listening.ts`). It needs an Apple Music subscription to have anything to show. No key or server secret is involved: MusicKit makes its own developer token, once the **MusicKit App Service** is switched on for the app's ID (developer.apple.com, Certificates, Identifiers & Profiles, Identifiers, `com.fdsimms.recordmendations`, App Services). The Swift can't be built or run off a Mac, so check it on a phone after `npm run build:ios`.
-- **Playing an album in the app (iPhone, Apple Music listeners).** Once Apple Music is allowed, an album plays through MusicKit's own player on the person's subscription, with a scrubber in the playing song's row (`src/screens/RecTracks.tsx`, `modules/apple-music`); next and previous are in the bar above the tabs and on the lock screen. Before that, or where MusicKit can't play it (no subscription, the web), pressing the record opens Apple's embedded player, with a button to allow Apple Music. A bar above the tabs (`AppleMiniPlayer`) keeps it in reach on other screens. Starting an album stops an episode and the reverse, so only one thing plays. Nothing goes through our server. The Swift is unbuilt off a Mac, so check it on a phone after `npm run build:ios`.
+- **Playing an album in the app (iPhone, Apple Music listeners).** Once Apple Music is allowed, an album plays through MusicKit's own player on the person's subscription, with a scrubber in the playing song's row (`src/screens/RecTracks.tsx`, `modules/apple-music`); next and previous are in the bar above the tabs and on the lock screen. Before that, or where MusicKit can't play it (no subscription, the web), pressing the record opens Apple's embedded player, with a button to allow Apple Music. A bar above the tabs (`AppleMiniPlayer`) keeps it in reach on other screens. Starting an album stops an episode and the reverse, so only one thing plays. The record player (`src/screens/RecordPlayer.tsx`, `src/ui/turntable`) drives the same player: it follows the music, so a skip on the lock screen moves the needle too. Nothing goes through our server. The Swift is unbuilt off a Mac, so check it on a phone after `npm run build:ios`.
 - **The cover sets the color.** Today and an album's page take their colors from the album's cover: the page, the highlighter marks behind the title and artist, the stars and the buttons. The server reads a cover's main colors once, when it first sees the album (`server/src/coverColors.ts`; a timer catches up on older ones), and `shared/albumColors.ts` turns them into a light and a dark palette, keeping every text and icon color readable. Until a cover has been read, or when it can't be, the page uses the app's own colors.
 - **Club colors.** Each club has a color, shown as a rounded square with its first letter beside its name in Settings, on Send and on Today when you're in more than one. It starts as one picked from the club's id; an admin can choose another of six on the club's page.
 - **Light or dark**, or matching the device (the default), chosen in Settings and kept on that device.
@@ -106,7 +121,11 @@ other, and every morning the next one arrives. It also works for a small club of
 ```
 src/app       routes (Expo Router), each a thin wrapper around a screen
 src/screens   the screens
-src/ui        the design system: theme tokens, kit.tsx (type, buttons, fields, cards), icons, album art
+src/ui        the design system: theme tokens, kit.tsx (type, buttons, fields, cards), icons, album art;
+              the wrapping is in src/ui/wrap (shared/tear.ts works out the tear)
+              the record player in src/ui/turntable (shared/turntable.ts has its sides and geometry),
+              the tape deck in src/ui/tape and the TV in src/ui/tv (shared/tape.ts has their winding,
+              shared/tv.ts what the TV and public/tv.html say to each other)
 src/lib       the API client, the session, notifications, small platform helpers (*.web.ts for the web)
 shared/       pure TypeScript both sides use: album days (day.ts), who sends next (rotation.ts),
               music links (links.ts), the API's shapes (types.ts)

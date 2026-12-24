@@ -118,6 +118,89 @@ export function useColors(): Colors {
   return album ?? own;
 }
 
+/** What a pick comes wrapped in: paper, ribbon and cardboard, the same things in either scheme. The paper itself is its sender's color. */
+export const wrapping = {
+  /** The white side of the paper: a torn edge, the strip curling off, the tag. */
+  inside: '#F7F1E6',
+  insideLit: '#FFFFFF',
+  insideShade: '#CFC5B4',
+  insideDeep: '#A99F90',
+  onTag: '#221C2E',
+  onTagSoft: '#6B6076',
+  light: '#FFFFFF',
+  shade: '#1E0A32',
+  /** A ribbon's own color, its folds and its shine. The second is for paper the first would vanish on. */
+  ribbon: { main: '#D978EA', fold: '#B355C6', shine: '#EDA6F8' },
+  otherRibbon: { main: '#34C79D', fold: '#1E9C78', shine: '#86E8CB' },
+  kraft: '#CFA270',
+  kraftLit: '#DDB787',
+  kraftDeep: '#B98A56',
+  kraftInside: '#EED6B2',
+  kraftEdge: '#A87642',
+  mailerDark: '#6E4A2A',
+  onKraft: '#3E2712',
+  stamp: '#FFFBF1',
+};
+
+/** The record player's metal, rubber and shine, the same in either scheme. Its body, its buttons and the record take the album's colors. */
+export const turntable = {
+  platter: '#17131D',
+  platterRim: '#4B4458',
+  metal: '#EDE8F3',
+  metalShade: '#77708A',
+  dark: '#2A2433',
+  pivot: '#B9B2C4',
+  pivotCap: '#D9D2E2',
+  light: '#FFFFFF',
+  shade: '#000000',
+  /** The label that follows the needle while it's held. */
+  bubble: '#FFFBF1',
+  onBubble: '#221C2E',
+  drop: '0 14px 28px rgba(0, 0, 0, 0.32)',
+};
+
+/** The tape deck's insides, its keys and what's written on a cassette, the same in either scheme. Its body and the cassette's shell take the album's colors. */
+export const cassette = {
+  /** Behind the door, and the line under it. */
+  well: '#1B1420',
+  shell: '#FFFFFF',
+  tape: '#4B2A22',
+  tapeLit: '#7A4A3C',
+  tapeLine: '#6A3D31',
+  hub: '#FFF8EA',
+  hubMark: '#E2352B',
+  screw: '#33283C',
+  paper: '#FFFDF5',
+  rule: '#BFD0E8',
+  ink: '#23305E',
+  key: '#FBEFD3',
+  keyInk: '#2A2433',
+  shadow: 'rgba(0, 0, 0, 0.5)',
+  digit: '#F7F1E6',
+  /** A pinned comment: its flag on the line, and the bubble it comes up in. */
+  flag: '#FFD84D',
+  onFlag: '#2B1A05',
+};
+
+/** The TV's screen, its dial and the light that comes on, the same in either scheme. */
+export const television = {
+  bezel: '#17111D',
+  /** The tube with nothing on it. */
+  glass: '#232A2A',
+  glassLit: '#46504D',
+  beam: '#FFFFFF',
+  dial: '#F3E6D3',
+  dialShade: '#B99E7C',
+  dialGrip: '#D9C3A2',
+  dialDark: '#2A1A16',
+  tick: '#FFE3CF',
+  aerial: '#C9BEDA',
+  lamp: '#FFDD55',
+  lampOff: '#7A6A66',
+  /** The room with the lights down. */
+  dim: '#000000',
+};
+
 export const font = {
   display: 'BricolageGrotesque_800ExtraBold',
   heading: 'BricolageGrotesque_700Bold',

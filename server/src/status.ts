@@ -1,9 +1,10 @@
 /**
  * What another app (dundundun) reads: for each of someone's groups, today's album and whether they've
  * answered it, and whether a pick is theirs to line up. Nothing here goes past what Today shows them:
- * an album appears only once it has reached them (`deliveries`), never one still lined up.
+ * an album appears only once it has reached them (`deliveries`), never one still lined up, and it isn't
+ * named until they've opened it.
  */
-import type { StatusView } from '../../shared/types.ts';
+import { aNoun, type StatusView } from '../../shared/types.ts';
 import { albumDayKey } from '../../shared/day.ts';
 import { openUrlFor } from '../../shared/links.ts';
 import type { UserRow } from './auth.ts';
@@ -11,6 +12,8 @@ import { recNotBlockedSql } from './blocks.ts';
 import type { DB } from './db.ts';
 import { pickDuties } from './nudges.ts';
 import { deliveryRow, deliveryView, groupsFor, meView } from './views.ts';
+
+const sentence = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export function statusView(db: DB, user: UserRow, now: Date): StatusView {
   const dayKey = albumDayKey(now, user.time_zone, user.drop_hour);
@@ -26,10 +29,12 @@ export function statusView(db: DB, user: UserRow, now: Date): StatusView {
       today: d
         ? {
             kind: d.album.kind,
-            title: d.album.title,
-            artist: d.album.artist,
+            // Read as "<title> by <artist>", so one they haven't opened says "An album wrapped by Ana", and
+            // with no address it opens this app, where they unwrap it.
+            title: d.wrapped ? `${sentence(aNoun(d.album.kind))} wrapped` : d.album.title,
+            artist: d.wrapped ? d.from.name : d.album.artist,
             from: d.from.name,
-            url: openUrlFor(d.album, me),
+            url: d.wrapped ? '' : openUrlFor(d.album, me),
             // Done once it's submitted, not while it's still a draft.
             done: d.mine.reviewedAt !== null,
           }

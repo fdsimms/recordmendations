@@ -21,7 +21,8 @@ interface PickRow {
 
 /**
  * The recs the reader may see, newest first: sent, not withdrawn, in a group the reader is in, and
- * either theirs (once it has reached someone) or delivered to them. Same rule as `canSeeRec`.
+ * either theirs (once it has reached someone) or delivered to them. Same rule as `canSeeRec`, less any
+ * they haven't opened yet.
  */
 function visiblePicks(db: DB, viewer: string, filter: { senderId?: string; groupId?: string }): PickRow[] {
   const params: Record<string, string> = { $viewer: viewer };
@@ -33,7 +34,7 @@ function visiblePicks(db: DB, viewer: string, filter: { senderId?: string; group
       `SELECT r.id, r.group_id, r.sender_id, r.album_id, g.name AS group_name FROM recs r JOIN groups g ON g.id = r.group_id
        WHERE r.withdrawn_at IS NULL
          AND EXISTS (SELECT 1 FROM members m WHERE m.group_id = r.group_id AND m.user_id = $viewer)
-         AND EXISTS (SELECT 1 FROM deliveries d WHERE d.rec_id = r.id AND (r.sender_id = $viewer OR d.user_id = $viewer))
+         AND EXISTS (SELECT 1 FROM deliveries d WHERE d.rec_id = r.id AND (r.sender_id = $viewer OR (d.user_id = $viewer AND d.opened_at IS NOT NULL)))
          ${filter.senderId ? 'AND r.sender_id = $sender' : ''} ${filter.groupId ? 'AND r.group_id = $group' : ''}
        ORDER BY (SELECT MIN(day_key) FROM deliveries WHERE rec_id = r.id) DESC, r.created_at DESC LIMIT 500`,
     )

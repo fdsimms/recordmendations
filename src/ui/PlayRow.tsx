@@ -1,12 +1,13 @@
-/** Playing a pick: a record with the play button on its label, and beside it the link to the person's own service. */
+/** Playing a pick: a record with the play button on its label (a cassette or a TV for what goes on those), and beside it the link to the person's own service. */
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, Pressable, View } from 'react-native';
 import { openLink } from '../lib/open';
-import type { PickPlay } from '../lib/pickPlay';
+import { DECK_NAMES, type PickPlay } from '../lib/pickPlay';
 import { useReduceMotion } from '../lib/useReduceMotion';
 import type { Album, Me } from '../../shared/types';
 import { ownPlace } from './Album';
 import { Record } from './AlbumArt';
+import { DeckPicture } from './DeckPicture';
 import { Icon } from './Icon';
 import { Button, T, tap } from './kit';
 import { space, useColors } from './theme';
@@ -16,11 +17,12 @@ const LABEL = 44;
 /** One turn, at the speed an LP plays. */
 const TURN_MS = 1800;
 
-/** The record, turning while it plays. All of it is the button. */
+/** The record, turning while it plays. All of it is the button. While it's on the record player it opens that rather than pausing, so it has no pause on it. */
 function PlayRecord({ play }: { play: PickPlay }) {
   const c = useColors();
   const still = useReduceMotion();
   const turn = useRef(new Animated.Value(0)).current;
+  const open = !!play.deck && play.playing;
   useEffect(() => {
     if (!play.playing || still !== false) return;
     turn.setValue(0);
@@ -39,11 +41,13 @@ function PlayRecord({ play }: { play: PickPlay }) {
       style={({ pressed }) => ({ width: DISC, height: DISC, borderRadius: DISC / 2, opacity: pressed ? 0.8 : 1 })}
     >
       <Animated.View style={{ transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
-        <Record size={DISC} hole={false} />
+        <Record size={DISC} hole={open} />
       </Animated.View>
-      <View style={{ position: 'absolute', left: (DISC - LABEL) / 2, top: (DISC - LABEL) / 2, width: LABEL, height: LABEL, borderRadius: LABEL / 2, backgroundColor: c.recordLabel, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={play.playing ? 'pause' : 'play'} size={22} color={c.onRecordLabel} fill={c.onRecordLabel} />
-      </View>
+      {open ? null : (
+        <View style={{ position: 'absolute', left: (DISC - LABEL) / 2, top: (DISC - LABEL) / 2, width: LABEL, height: LABEL, borderRadius: LABEL / 2, backgroundColor: c.recordLabel, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={play.playing ? 'pause' : 'play'} size={22} color={c.onRecordLabel} fill={c.onRecordLabel} />
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -53,11 +57,12 @@ export function PlayRow({ album, me, play }: { album: Pick<Album, 'kind' | 'titl
   if (!play) return <OwnPlace album={album} me={me} button />;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
-      <PlayRecord play={play} />
+      {play.deck === 'tape' || play.deck === 'tv' ? <DeckPicture play={play} deck={play.deck} /> : <PlayRecord play={play} />}
       <View style={{ flex: 1, alignItems: 'flex-start' }}>
         <T v="section">
           {play.playing ? 'Playing' : album.kind === 'video' ? 'Watch it here' : 'Play it here'}
         </T>
+        {play.deck && play.playing ? <TextLink label={`Open the ${DECK_NAMES[play.deck]}`} onPress={play.press} /> : null}
         <OwnPlace album={album} me={me} />
       </View>
     </View>

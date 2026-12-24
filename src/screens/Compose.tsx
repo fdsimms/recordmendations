@@ -11,6 +11,7 @@ import { upcomingDayLabel } from '../../shared/day';
 import { linedUpIn } from './Send';
 import { messageOf, post } from '../lib/api';
 import { useMe } from '../lib/session';
+import { useLastWrap } from '../lib/lastWrap';
 import { invalidate, useApi } from '../lib/useApi';
 import { AlbumFacts, AlbumTitle } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
@@ -20,6 +21,7 @@ import { showToast } from '../ui/Toast';
 import { ReplacePick } from '../ui/ReplacePick';
 import { TrackPicker } from '../ui/TrackPicker';
 import { READABLE, space } from '../ui/theme';
+import { WrapChoice } from '../ui/wrap/WrapChoice';
 
 export function ComposeScreen() {
   const me = useMe();
@@ -35,6 +37,7 @@ export function ComposeScreen() {
   const [meaning, setMeaning] = useState('');
   const [favorites, setFavorites] = useState<string[]>([]);
   const [lines, setLines] = useState<Record<string, string>>({});
+  const [wrap, setWrap] = useLastWrap();
   const [replacing, setReplacing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +97,7 @@ export function ComposeScreen() {
     setBusy(true);
     setError(null);
     try {
-      const r = await post<{ id: string; deliveredNow: boolean; replaced: boolean }>('/recs', { groupId: group.id, albumId: a.id, toUserId: to, note, meaning, favoriteTracks: favorites, favoriteLines: lines, replaces: old?.id });
+      const r = await post<{ id: string; deliveredNow: boolean; replaced: boolean }>('/recs', { groupId: group.id, albumId: a.id, toUserId: to, note, meaning, favoriteTracks: favorites, favoriteLines: lines, wrap, replaces: old?.id });
       invalidate();
       const who = to ? others.find((o) => o.id === to)?.name : 'everyone';
       const noun = kindNoun(a.kind);
@@ -175,6 +178,7 @@ export function ComposeScreen() {
           <TrackPicker tracks={a.tracks} value={favorites} onChange={setFavorites} lines={lines} onLinesChange={setLines} />
         </View>
       ) : null}
+      <WrapChoice value={wrap} onChange={setWrap} />
       {error ? <ErrorNote message={error} /> : null}
       <Button label={`${full ? 'Replace and add' : 'Add'} to ${club ? 'my picks' : 'queue'}`} icon="send" onPress={() => void send()} busy={busy} disabled={!a || !group || (full && !old)} />
     </Screen>

@@ -1,10 +1,11 @@
 /** Every change. Each checks that the person may make it: the app hides buttons, the server decides. */
 import { randomInt } from 'node:crypto';
-import { COMMENT_MAX, FAVORITE_LINE_MAX, GROUP_MEMBERS_MAX, GROUP_MODES, GROUP_NAME_MAX, groupTakes, kindNoun, NAME_MAX, NOTE_MAX, QUEUE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, SHARE_KINDS, trackKey, type AlbumKind, type GroupMode, type GroupShares, type ShareKind } from '../../shared/types.ts';
+import { aNoun, COMMENT_MAX, FAVORITE_LINE_MAX, GROUP_MEMBERS_MAX, GROUP_MODES, GROUP_NAME_MAX, groupTakes, kindNoun, NAME_MAX, NOTE_MAX, QUEUE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, SHARE_KINDS, trackKey, type AlbumKind, type GroupMode, type GroupShares, type ShareKind } from '../../shared/types.ts';
 import { AVATAR_COLORS, AVATAR_EMOJI } from '../../shared/avatar.ts';
 import { CLUB_COLORS } from '../../shared/clubColor.ts';
 import { CADENCES, isValidTimeZone, shortDate, type Cadence } from '../../shared/day.ts';
 import { PODCAST_SERVICES, SERVICES, type PodcastService } from '../../shared/links.ts';
+import { DEFAULT_WRAP, isWrap, type Wrap } from '../../shared/wrap.ts';
 import { recPath } from '../../shared/recPath.ts';
 import { endOtherSessions, type UserRow } from './auth.ts';
 import type { Ctx } from './context.ts';
@@ -18,7 +19,7 @@ import { clubHadAlbum } from './drops.ts';
 import { clearListening } from './listening.ts';
 import { pinnedMoment } from './transcripts.ts';
 import { blockedWordMessage, hasBlockedWord } from './wordFilter.ts';
-import { canSeeRec, deliveryRow, displayName, groupShares, isAdmin, isMember, linedUp, linedUpRecs, recRow, submittedDraft, draftOf, usesRatings } from './views.ts';
+import { canSeeRec, deliveryRow, displayName, groupShares, isAdmin, isMember, linedUp, linedUpRecs, recRow, stillWrapped, submittedDraft, draftOf, usesRatings } from './views.ts';
 
 /** Someone who left or was removed keeps what they got, to read, but no longer writes to the club. */
 const requirePoster = (db: DB, groupId: string, userId: string) => {
@@ -82,7 +83,7 @@ function keepAnAdmin(db: DB, groupId: string) {
 
 // ==== You ====
 
-export function updateMe(db: DB, user: UserRow, body: Record<string, unknown>) {
+export function updateMe(db: DB, user: UserRow, body: Record<string, unknown>, now: Date) {
   const sets: string[] = [];
   const vals: (string | number | null)[] = [];
   if ('name' in body) {
@@ -126,6 +127,8 @@ export function updateMe(db: DB, user: UserRow, body: Record<string, unknown>) {
     ['nudges', 'nudges'],
     ['shareListening', 'share_listening'],
     ['showTranscripts', 'show_transcripts'],
+    ['wrapPicks', 'wrap_picks'],
+    ['recordPlayer', 'record_player'],
   ] as const) {
     if (key in body) {
       sets.push(`${col} = ?`);
@@ -135,6 +138,8 @@ export function updateMe(db: DB, user: UserRow, body: Record<string, unknown>) {
   if (sets.length) db.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).run(...vals, user.id);
   // Turning sharing off takes back what was already sent, not only what's sent from now on.
   if ('shareListening' in body && !body.shareListening) clearListening(db, user.id);
+  // Turning wrapping off opens whatever is still wrapped.
+  if ('wrapPicks' in body && !body.wrapPicks) db.prepare('UPDATE deliveries SET opened_at = ? WHERE user_id = ? AND opened_at IS NULL').run(iso(now), user.id);
   return db.prepare('SELECT * FROM users WHERE id = ?').get(user.id) as unknown as UserRow;
 }
 
@@ -341,7 +346,7 @@ export function sharesPhrase(shares: GroupShares): string {
   return words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
 }
 
-type NewRec = { groupId?: unknown; albumId?: unknown; toUserId?: unknown; note?: unknown; meaning?: unknown; favoriteTracks?: unknown; favoriteLines?: unknown };
+type NewRec = { groupId?: unknown; albumId?: unknown; toUserId?: unknown; note?: unknown; meaning?: unknown; favoriteTracks?: unknown; favoriteLines?: unknown; wrap?: unknown };
 
 /**
  * Lines a pick up. `replaces` is one of the sender's own picks still lined up in that group: this one
@@ -387,6 +392,7 @@ function lineUp(db: DB, user: UserRow, body: NewRec, now: Date, place?: number):
   const meaning = text(body.meaning, REC_MEANING_MAX, 'What it means to you');
   const favorites = trackKeys(body.favoriteTracks ?? [], getAlbum(db, albumId).tracks.map(trackKey));
   const lines = trackLines(body.favoriteLines, favorites);
+  const wrap = wrapOf(body.wrap ?? DEFAULT_WRAP);
   if (club) {
     const had = clubHadAlbum(db, groupId, albumId, user.id, now);
     if (had?.known) throw new HttpError(409, `The club already had this ${kindNoun(kind)} on ${shortDate(had.dayKey)}.`);
@@ -413,7 +419,7 @@ function lineUp(db: DB, user: UserRow, body: NewRec, now: Date, place?: number):
   }
   const { max } = db.prepare('SELECT MAX(position) AS max FROM recs WHERE group_id = ? AND sender_id = ?').get(groupId, user.id) as { max: number | null };
   const id = newId();
-  db.prepare('INSERT INTO recs (id, group_id, sender_id, to_user_id, album_id, note, meaning, favorite_tracks, favorite_lines, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+  db.prepare('INSERT INTO recs (id, group_id, sender_id, to_user_id, album_id, note, meaning, favorite_tracks, favorite_lines, wrap, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
     id,
     groupId,
     user.id,
@@ -423,6 +429,7 @@ function lineUp(db: DB, user: UserRow, body: NewRec, now: Date, place?: number):
     meaning,
     JSON.stringify(favorites),
     JSON.stringify(lines),
+    wrap,
     place ?? (max ?? 0) + 1,
     iso(now),
   );
@@ -435,12 +442,18 @@ function ownRec(db: DB, user: UserRow, recId: string) {
   return rec;
 }
 
-/** Changes the note, what it means or the favorite tracks (any time: they're the sender's words) or who it's for (only before it reached anyone). */
-export function editRec(db: DB, user: UserRow, recId: string, body: { note?: unknown; meaning?: unknown; favoriteTracks?: unknown; favoriteLines?: unknown; toUserId?: unknown }) {
+function wrapOf(v: unknown): Wrap {
+  if (!isWrap(v)) throw new HttpError(400, 'Pick wrapping paper or a record mailer.');
+  return v;
+}
+
+/** Changes the note, what it means, the favorite tracks or the wrapping (any time: they're the sender's) or who it's for (only before it reached anyone). */
+export function editRec(db: DB, user: UserRow, recId: string, body: { note?: unknown; meaning?: unknown; favoriteTracks?: unknown; favoriteLines?: unknown; wrap?: unknown; toUserId?: unknown }) {
   const rec = ownRec(db, user, recId);
   requirePoster(db, rec.group_id, user.id);
   if ('note' in body) db.prepare('UPDATE recs SET note = ? WHERE id = ?').run(text(body.note, REC_NOTE_MAX, 'A note'), recId);
   if ('meaning' in body) db.prepare('UPDATE recs SET meaning = ? WHERE id = ?').run(text(body.meaning, REC_MEANING_MAX, 'What it means to you'), recId);
+  if ('wrap' in body) db.prepare('UPDATE recs SET wrap = ? WHERE id = ?').run(wrapOf(body.wrap), recId);
   if ('favoriteTracks' in body || 'favoriteLines' in body) {
     const tracks = getAlbum(db, rec.album_id).tracks.map(trackKey);
     const favorites = 'favoriteTracks' in body ? trackKeys(body.favoriteTracks, tracks) : (JSON.parse(rec.favorite_tracks) as string[]);
@@ -532,6 +545,11 @@ export async function reviewDelivery(ctx: Ctx, user: UserRow, deliveryId: string
     vals.push(same ? null : JSON.stringify(draft));
   }
   if (!sets.length) return;
+  // Listening or writing about it opens it too (an app from before wrapping has no other way to say so).
+  if (!d.opened_at) {
+    sets.push('opened_at = ?');
+    vals.push(iso(now));
+  }
   db.prepare(`UPDATE deliveries SET ${sets.join(', ')} WHERE id = ?`).run(...vals, deliveryId);
 
   // The sender hears about the first submitted review only, not every update after it.
@@ -570,7 +588,9 @@ export async function addComment(ctx: Ctx, user: UserRow, recId: string, body: u
     const u = db.prepare('SELECT push_activity FROM users WHERE id = ?').get(uid) as { push_activity: number } | undefined;
     // Nor to someone who blocked its sender (they can't open it) or who left the club.
     if (!u?.push_activity || hasBlocked(db, uid, user.id) || !canSeeRec(db, rec, uid) || !isMember(db, rec.group_id, uid)) continue;
-    await pushTo(db, ctx.pusher, uid, { title: `${displayName(user)} on ${album.title}`, body: b || pinned?.text || '', data: { path: recPath(recId, 'talk') } });
+    // Someone who hasn't opened it yet hears that there's a comment, not what it's about.
+    const said = stillWrapped(db, recId, uid) ? { title: `${displayName(user)} commented on ${aNoun(album.kind)} you haven't opened`, body: 'Open it to see what they said.' } : { title: `${displayName(user)} on ${album.title}`, body: b || pinned?.text || '' };
+    await pushTo(db, ctx.pusher, uid, { ...said, data: { path: recPath(recId, 'talk') } });
   }
   return id;
 }
@@ -581,9 +601,16 @@ export function deleteComment(db: DB, user: UserRow, commentId: string) {
   db.prepare('DELETE FROM comments WHERE id = ?').run(commentId);
 }
 
-/** The recipient's read marker for a rec's comments (the sender follows them in their activity instead). */
+/** The recipient's read marker for a rec's comments (the sender follows them in their activity instead). Reading an album's page means it's open: the app doesn't send this while it's wrapped. */
 export function markRead(db: DB, user: UserRow, recId: string, now: Date) {
-  db.prepare('UPDATE deliveries SET comments_read_at = ? WHERE rec_id = ? AND user_id = ?').run(iso(now), recId, user.id);
+  db.prepare('UPDATE deliveries SET comments_read_at = $now, opened_at = COALESCE(opened_at, $now) WHERE rec_id = $rec AND user_id = $me').run({ $now: iso(now), $rec: recId, $me: user.id });
+}
+
+/** They unwrapped it: from here on it's an album like any other to them, on every device. */
+export function openDelivery(db: DB, user: UserRow, deliveryId: string, now: Date) {
+  const d = deliveryRow(db, deliveryId);
+  if (!d || d.user_id !== user.id) throw notFound('That album');
+  if (!d.opened_at) db.prepare('UPDATE deliveries SET opened_at = ? WHERE id = ?').run(iso(now), deliveryId);
 }
 
 export function markActivitySeen(db: DB, user: UserRow, now: Date) {

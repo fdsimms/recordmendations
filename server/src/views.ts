@@ -4,6 +4,8 @@
  *   never which ones, until it arrives.
  * - A rec, its reviews and its comments are seen by its sender and by whoever it has reached.
  *   Another member it hasn't reached yet gets "isn't there" (404), so nothing is spoiled.
+ * - One that has arrived stays a surprise until they open it: `wrapped` tells the screen, and the lists that
+ *   would name it leave it out.
  * - Someone out of the club keeps what they had, and none of what the others write after (departures.ts).
  */
 import { NO_AVATAR, type AvatarLook } from '../../shared/avatar.ts';
@@ -12,6 +14,7 @@ import { SHARE_KINDS, trackKey, type ShareKind } from '../../shared/types.ts';
 import type { Activity, Comment, Delivery, Group, GroupMode, GroupShares, HistoryItem, Me, Person, QueuedRec, RecDetail, Review, ShelfReview, TodayView, Track } from '../../shared/types.ts';
 import { albumDayKey, isDropDay, listeningStreak, nextDropDay, type Cadence } from '../../shared/day.ts';
 import { defaultPodcastService, type PodcastService, type Service } from '../../shared/links.ts';
+import type { Wrap } from '../../shared/wrap.ts';
 import type { UserRow } from './auth.ts';
 import type { DB } from './db.ts';
 import { notFound } from './errors.ts';
@@ -41,6 +44,8 @@ export function meView(u: UserRow): Me {
     statusKey: !!u.status_key_hash,
     shareListening: !!u.share_listening,
     showTranscripts: !!u.show_transcripts,
+    wrapPicks: !!u.wrap_picks,
+    recordPlayer: !!u.record_player,
     needsSetup: !u.name,
   };
 }
@@ -112,6 +117,16 @@ interface DeliveryRow {
   reviewed_at: string | null;
   draft: string | null;
   comments_read_at: string | null;
+  /** Null while it's still wrapped. */
+  opened_at: string | null;
+}
+
+/**
+ * Whether someone has a pick they haven't opened yet. Whatever could name the album to them (the Shelf, a
+ * profile, the New list, a notification) leaves it out until they have.
+ */
+export function stillWrapped(db: DB, recId: string, userId: string): boolean {
+  return !!db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ? AND user_id = ? AND opened_at IS NULL').get(recId, userId);
 }
 
 /**
@@ -172,6 +187,7 @@ export function deliveryView(db: DB, d: DeliveryRow): Delivery {
     favorite_tracks: string;
     to_user_id: string | null;
     group_name: string;
+    wrap: Wrap;
   };
   const counts = db
     .prepare(
@@ -197,6 +213,7 @@ export function deliveryView(db: DB, d: DeliveryRow): Delivery {
     unsent: !!d.draft,
     commentCount: counts.n,
     unreadComments: counts.unread ?? 0,
+    wrapped: d.opened_at === null ? rec.wrap : null,
   };
 }
 
@@ -255,7 +272,8 @@ function myClubPick(db: DB, groupId: string, userId: string, dayKey: string, mem
 /** Reviews and comments from other people on recs this person can see, since they last looked (or the last two weeks). */
 export function activityFor(db: DB, user: UserRow, now: Date): Activity[] {
   const since = user.activity_seen_at ?? new Date(now.getTime() - 14 * 86_400_000).toISOString();
-  const visible = `(r.sender_id = $me OR EXISTS (SELECT 1 FROM deliveries v WHERE v.rec_id = r.id AND v.user_id = $me))`;
+  // One they haven't opened stays out: its title and cover would give it away.
+  const visible = `(r.sender_id = $me OR EXISTS (SELECT 1 FROM deliveries v WHERE v.rec_id = r.id AND v.user_id = $me AND v.opened_at IS NOT NULL))`;
   const reviews = db
     .prepare(
       `SELECT d.rec_id, d.user_id, CASE WHEN g.ratings THEN d.rating END AS rating, d.review, d.reviewed_at, a.title, a.artist, a.artwork_url
@@ -319,6 +337,7 @@ interface RecRow {
   favorite_tracks: string;
   favorite_lines: string;
   position: number;
+  wrap: Wrap;
   withdrawn_at: string | null;
   created_at: string;
 }
@@ -477,6 +496,7 @@ export function recDetail(db: DB, recId: string, viewer: string, now: Date): Rec
     favoriteTracks: JSON.parse(rec.favorite_tracks) as string[],
     favoriteLines: JSON.parse(rec.favorite_lines) as Record<string, string>,
     album: getAlbum(db, rec.album_id),
+    wrap: rec.wrap,
     createdAt: rec.created_at,
     withdrawn: !!rec.withdrawn_at,
     club: picked || (group.mode === 'club' && deliveries.length === 0),
@@ -507,7 +527,7 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
     .prepare(
       `SELECT d.*, r.sender_id, r.to_user_id, r.album_id, g.name AS group_name FROM deliveries d
        JOIN recs r ON r.id = d.rec_id JOIN groups g ON g.id = d.group_id
-       WHERE d.user_id = $me ${groupFilter} ORDER BY d.day_key DESC, d.delivered_at DESC LIMIT 500`,
+       WHERE d.user_id = $me AND d.opened_at IS NOT NULL ${groupFilter} ORDER BY d.day_key DESC, d.delivered_at DESC LIMIT 500`,
     )
     .all(params) as unknown as (DeliveryRow & { sender_id: string; to_user_id: string | null; album_id: string; group_name: string })[];
   for (const d of received) {

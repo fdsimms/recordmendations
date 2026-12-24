@@ -5,21 +5,21 @@
  * it (no subscription, not on the iPhone app, a denied permission) it stays the embedded player, so
  * there's always something to press. `embed` is the embedded player, drawn by MediaPlayer.
  */
-import React, { useState } from 'react';
+import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import { appleAlbumId, applePlayback } from '../../shared/appleMusic';
-import type { Album, Me } from '../../shared/types';
+import type { Me } from '../../shared/types';
 import { askAppleMusic, useAppleAccess } from '../lib/appleMusic';
-import { usePickPlay } from '../lib/pickPlay';
+import { setAppleRefused, useAppleRefused } from '../lib/appleRefused';
+import { type Playable, usePickPlay } from '../lib/pickPlay';
 import { FoldedPlayer } from './FoldedPlayer';
 import { Button, T } from './kit';
 import { PlayRow } from './PlayRow';
 import { space } from './theme';
 
-type PlayingAlbum = Pick<Album, 'kind' | 'links' | 'title' | 'artist' | 'artworkUrl'>;
-type Services = Pick<Me, 'service' | 'podcastService'>;
+type Services = Pick<Me, 'service' | 'podcastService' | 'recordPlayer'>;
 
-export function AppleMusicAlbumPlayer({ recId, album, me, open, embed }: { recId: string; album: PlayingAlbum; me: Services; /** Shows the embedded player from the start. */ open: boolean; embed: React.ReactNode }) {
+export function AppleMusicAlbumPlayer({ recId, album, me, open, embed }: { recId: string; album: Playable; me: Services; /** Shows the embedded player from the start. */ open: boolean; embed: React.ReactNode }) {
   const albumId = appleAlbumId(album.links.appleMusic);
   const access = useAppleAccess();
   const mode = applePlayback(albumId, access);
@@ -42,9 +42,12 @@ export function AppleMusicAlbumPlayer({ recId, album, me, open, embed }: { recId
 }
 
 /** The record plays and pauses it. Once it has started, the track list below holds the rest of the controls (AlbumTrackControls). */
-function NativeAlbum({ recId, album, me, embed }: { recId: string; album: PlayingAlbum; me: Services; embed: React.ReactNode }) {
-  const [failed, setFailed] = useState(false);
-  const play = usePickPlay(recId, album, me, () => setFailed(true));
+function NativeAlbum({ recId, album, me, embed }: { recId: string; album: Playable; me: Services; embed: React.ReactNode }) {
+  const albumId = appleAlbumId(album.links.appleMusic);
+  const failed = useAppleRefused(albumId);
+  const play = usePickPlay(recId, album, me, () => setAppleRefused(albumId));
+  // Tried afresh the next time the page is opened.
+  useEffect(() => () => setAppleRefused(null), []);
   if (failed) {
     return (
       <View style={{ gap: space.md }}>

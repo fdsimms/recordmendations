@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Video player</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- YouTube refuses to play for a page that doesn't say where it is. -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<style>
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+iframe { display: block; width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<div id="player"></div>
+<script>
+/*
+ * YouTube's own player, for the TV in the app (src/ui/tv). The iPhone app opens this in a web view and
+ * the web app in a frame. It tells whichever it is what the video is doing (shared/tv.ts reads it),
+ * and they steer it through window.tv, which only a page on this same site can reach. Nothing is ever
+ * drawn over the player. An installed iPhone app keeps using this page after it changes, so what it
+ * says and what window.tv can do may be added to, never taken away.
+ */
+const asked = new URLSearchParams(location.search);
+const video = asked.get('v') || '';
+const from = Math.max(0, Math.floor(Number(asked.get('t')) || 0));
+
+const say = (message) => {
+  if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(message));
+  else if (window.parent !== window) window.parent.postMessage(message, location.origin);
+};
+
+let player;
+let ready;
+const loaded = new Promise((done) => (ready = done));
+window.tv = {
+  play: () => void loaded.then(() => player.playVideo()),
+  pause: () => void loaded.then(() => player.pauseVideo()),
+  /** `done` is false while a hand is still turning the dial, when only what's already loaded is shown. */
+  seek: (t, done) => void loaded.then(() => player.seekTo(t, done)),
+};
+
+const tell = () => {
+  const state = player.getPlayerState();
+  say({ tv: 'now', playing: state === YT.PlayerState.PLAYING || state === YT.PlayerState.BUFFERING, t: player.getCurrentTime() || 0, length: player.getDuration() || 0, ended: state === YT.PlayerState.ENDED });
+};
+const failed = (code) => say({ tv: 'failed', code });
+
+window.onYouTubeIframeAPIReady = () => {
+  player = new YT.Player('player', {
+    videoId: video,
+    host: 'https://www.youtube-nocookie.com',
+    width: '100%',
+    height: '100%',
+    playerVars: { autoplay: 1, playsinline: 1, rel: 0, start: from, origin: location.origin },
+    events: {
+      onReady: () => {
+        ready();
+        tell();
+        setInterval(tell, 500);
+      },
+      onStateChange: tell,
+      onError: (e) => failed(e.data),
+    },
+  });
+};
+
+if (/^[\w-]{6,20}$/.test(video)) {
+  const api = document.createElement('script');
+  api.src = 'https://www.youtube.com/iframe_api';
+  api.onerror = () => failed(0);
+  document.head.append(api);
+} else failed(2);
+</script>
+</body>
+</html>

@@ -68,10 +68,17 @@ function playerForAlbum(links: AlbumLinks, service: Service): Player | null {
   return list ? { type: 'embed', src: `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(list)}&playsinline=1`, source: 'YouTube Music', ratio: 16 / 9 } : null;
 }
 
+/** The YouTube video a pick is, or null when it's anything else. */
+export function youtubeId({ kind, links }: Playable): string | null {
+  const p = (kind === 'video' || kind === 'mix') && links.other ? parseMusicLink(links.other) : null;
+  return p?.service === 'youtube' ? p.id : null;
+}
+
 function playerForWeb(kind: 'video' | 'mix', links: AlbumLinks): Player | null {
   const p = links.other ? parseMusicLink(links.other) : null;
   if (!p) return null;
-  if (p.service === 'youtube' && p.id) return { type: 'embed', src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(p.id)}?playsinline=1&rel=0`, source: 'YouTube', ratio: 16 / 9 };
+  const video = youtubeId({ kind, links });
+  if (video) return { type: 'embed', src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video)}?playsinline=1&rel=0`, source: 'YouTube', ratio: 16 / 9 };
   if (kind !== 'mix') return null;
   if (p.service === 'soundcloud') return { type: 'embed', src: `https://w.soundcloud.com/player/?url=${encodeURIComponent(p.url)}&visual=false&show_comments=false`, source: 'SoundCloud', height: 166 };
   if (p.service === 'mixcloud') {

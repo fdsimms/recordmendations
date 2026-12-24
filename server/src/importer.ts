@@ -155,9 +155,9 @@ export function importAirtable(db: DB, groupId: string, csv: string, people: Rec
       const at = `${r.dayKey}T12:00:00.000Z`;
       db.prepare('INSERT INTO recs (id, group_id, sender_id, to_user_id, album_id, note, position, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)').run(recId, groupId, from, to, albumId, '', at);
       db.prepare(
-        `INSERT INTO deliveries (id, rec_id, group_id, user_id, day_key, delivered_at, notified_at, listened_at, review, reviewed_at, imported)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-      ).run(newId(), recId, groupId, to, r.dayKey, at, at, r.listened ? at : null, r.review, r.review ? at : null);
+        `INSERT INTO deliveries (id, rec_id, group_id, user_id, day_key, delivered_at, notified_at, opened_at, listened_at, review, reviewed_at, imported)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      ).run(newId(), recId, groupId, to, r.dayKey, at, at, at, r.listened ? at : null, r.review, r.review ? at : null);
       added++;
     }
   });

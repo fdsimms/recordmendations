@@ -13,6 +13,7 @@ import { del, messageOf, patch, post } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
+import { wrapOn } from '../lib/wrapped';
 import { AlbumFacts, OtherPlaces } from '../ui/Album';
 import { AlbumTheme, rememberedColors, statusBarOver, useAlbumColors, usePageLook } from '../ui/AlbumTheme';
 import { CoverHero, useCoverSize } from '../ui/CoverHero';
@@ -25,12 +26,14 @@ import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Column, Columns, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { Spot, useLanding } from '../ui/Landing';
 import { ReportButton, ReportSheet } from '../ui/Moderation';
-import { Byline, Note } from '../ui/Note';
+import { Said } from '../ui/Note';
 import { BarButton, PageBar, usePageBarHeight } from '../ui/PageBar';
 import { useTitleOnScroll } from '../ui/ScrolledTitle';
 import { Stars, ratingWord } from '../ui/Stars';
 import { TrackPicker } from '../ui/TrackPicker';
 import { font, radius, space, useColors, useIsWide } from '../ui/theme';
+import { WrapChoice } from '../ui/wrap/WrapChoice';
+import { WrappedPick } from '../ui/wrap/WrappedPick';
 import { Tracklist } from './RecTracks';
 
 export function RecScreen() {
@@ -45,16 +48,19 @@ export function RecScreen() {
   const [artOpen, setArtOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
   // Until it has loaded, the page is the color Today showed it in.
-  const cover = data ? data.album.coverColors : rememberedColors(id);
+  const wrap = data?.myDelivery ? wrapOn(data.myDelivery) : null;
+  const cover = wrap ? null : data ? data.album.coverColors : rememberedColors(id);
   const colors = useAlbumColors(cover);
   const { height: coverHeight } = useCoverSize(data?.album.kind ?? 'album');
   // Once the cover and the title over its edge are under the bar, the bar names the album.
   const { shown: scrolled, onScroll } = useTitleOnScroll(coverHeight + (wide ? 60 : 30 - bar));
-  usePageLook(colors, data && !wide ? statusBarOver(cover, colors, scrolled) : colors && statusBarOver(null, colors, true));
+  usePageLook(colors, data && !wrap && !wide ? statusBarOver(cover, colors, scrolled) : colors && statusBarOver(null, colors, true));
 
+  // Read once it has loaded and is open: the server takes reading it as opening it.
+  const reading = !!data && !wrap;
   useEffect(() => {
-    void post(`/recs/${id}/read`).catch(() => undefined);
-  }, [id, data?.comments.length]);
+    if (reading) void post(`/recs/${id}/read`).catch(() => undefined);
+  }, [id, reading, data?.comments.length]);
 
   if (!data) {
     return (
@@ -62,6 +68,20 @@ export function RecScreen() {
         <Screen contentStyle={{ paddingTop: bar + space.lg }}>{error ? <ErrorNote message={error} onRetry={reload} /> : <Loading />}</Screen>
         <PageBar shown={false} />
       </AlbumTheme>
+    );
+  }
+  if (wrap && data.myDelivery) {
+    const d = data.myDelivery;
+    return (
+      <>
+        <Stack.Screen options={{ title: '' }} />
+        <Screen contentStyle={{ paddingTop: bar + space.lg }}>
+          <Section big title={`From ${d.from.name}`}>
+            <WrappedPick d={d} wrap={wrap} onOpened={() => setData({ ...data, myDelivery: { ...d, wrapped: null } })} />
+          </Section>
+        </Screen>
+        <PageBar shown={false} />
+      </>
     );
   }
   const todayKey = albumDayKey(new Date(), me.timeZone, me.dropHour);
@@ -73,16 +93,15 @@ export function RecScreen() {
   const ratings = data.reviews.map((r) => r.rating).filter((n): n is number => !!n);
 
   const said = (
-    <>
-      <Note note={data.note} meaning={data.meaning} />
-      <Byline
-        who={data.from}
-        name={isSender ? 'You' : data.from.name}
-        lines={[pickedFor(data, me.id), ...(mine ? [arrivedLabel(mine.dayKey, todayKey)] : [])]}
-        onPress={() => router.push(`/person/${data.from.id}`)}
-        label={`${isSender ? 'You' : data.from.name}. ${pickedFor(data, me.id)}. Open profile.`}
-      />
-    </>
+    <Said
+      note={data.note}
+      meaning={data.meaning}
+      who={data.from}
+      name={isSender ? 'You' : data.from.name}
+      lines={[pickedFor(data, me.id), ...(mine ? [arrivedLabel(mine.dayKey, todayKey)] : [])]}
+      onPress={() => router.push(`/person/${data.from.id}`)}
+      label={`${isSender ? 'You' : data.from.name}. ${pickedFor(data, me.id)}. Open profile.`}
+    />
   );
 
   // On a wide window the album and its tracks sit beside your review and the conversation.
@@ -369,6 +388,7 @@ function SenderTools({ rec, said: shownNote, onChanged }: { rec: RecDetail; said
   const [meaning, setMeaning] = useState(rec.meaning);
   const [favorites, setFavorites] = useState(rec.favoriteTracks);
   const [lines, setLines] = useState(rec.favoriteLines);
+  const [wrap, setWrap] = useState(rec.wrap);
   const [busy, setBusy] = useState(false);
   const delivered = rec.reviews.length > 0;
   const stillGoing = !rec.withdrawn && rec.waitingFor.length > 0;
@@ -384,6 +404,7 @@ function SenderTools({ rec, said: shownNote, onChanged }: { rec: RecDetail; said
             <TrackPicker tracks={rec.album.tracks} value={favorites} onChange={setFavorites} lines={lines} onLinesChange={setLines} />
           </View>
         ) : null}
+        {stillGoing ? <WrapChoice value={wrap} onChange={setWrap} /> : null}
         <Row>
           <Button
             label="Save"
@@ -392,7 +413,7 @@ function SenderTools({ rec, said: shownNote, onChanged }: { rec: RecDetail; said
             onPress={async () => {
               setBusy(true);
               try {
-                await patch(`/recs/${rec.id}`, { note, meaning, favoriteTracks: favorites, favoriteLines: lines });
+                await patch(`/recs/${rec.id}`, { note, meaning, favoriteTracks: favorites, favoriteLines: lines, wrap });
                 setEditing(false);
                 onChanged();
               } catch (e) {

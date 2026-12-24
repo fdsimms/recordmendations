@@ -1,7 +1,7 @@
 /**
  * The bar above the tabs while an album plays through Apple Music (AppleMusicAlbumPlayer): tap it to
  * open the pick, the button to pause or play, previous and next song, and it can be closed while paused. Hidden on the pick's own
- * page, which has the full controls. It goes away by itself when Apple Music has nothing queued.
+ * page, which has the full controls, and on the record player. It goes away by itself when Apple Music has nothing queued.
  */
 import { router, usePathname } from 'expo-router';
 import React, { useEffect } from 'react';
@@ -18,7 +18,7 @@ export function AppleMiniPlayer() {
   useEffect(() => {
     if (gone) stopAppleMusic();
   }, [gone]);
-  if (!now || !p?.mine || path === `/rec/${now.recId}`) return null;
+  if (!now || !p?.mine || path.startsWith('/play/') || path === `/rec/${now.recId}`) return null;
   const fraction = p.duration > 0 ? p.position / p.duration : 0;
   return (
     <MiniBar

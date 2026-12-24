@@ -8,22 +8,25 @@ import { Platform, Pressable, ScrollView, useWindowDimensions, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dayLabel, hourLabel, upcomingDayLabel } from '../../shared/day';
 import { recPath } from '../../shared/recPath';
-import { type Activity, type Delivery, type Person, type TodayGroup, type TodayView } from '../../shared/types';
+import { aNoun, type Activity, type Delivery, type Person, type TodayGroup, type TodayView } from '../../shared/types';
 import { messageOf, post } from '../lib/api';
 import { notify } from '../lib/confirm';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
+import { wrapOn } from '../lib/wrapped';
 import { AlbumArt } from '../ui/AlbumArt';
 import { AlbumTheme, rememberColors, statusBarOver, useAlbumColors, usePageLook } from '../ui/AlbumTheme';
 import { useCoverSize } from '../ui/CoverHero';
 import { Icon } from '../ui/Icon';
-import { Button, Card, Column, Columns, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { Button, Card, Column, Columns, EdgeToEdge, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { ClubTile } from '../ui/ClubTile';
 import { accountCorner } from '../ui/AccountMenu';
 import { Stars } from '../ui/Stars';
 import { font, radius, space, useColors, useIsWide } from '../ui/theme';
 import { reach, Touch } from '../ui/Touch';
 import { Wordmark } from '../ui/Wordmark';
+import { WrappedPick } from '../ui/wrap/WrappedPick';
+import { PaperFace, paperOf } from '../ui/wrap/paper';
 import { JoinWithCode } from './Join';
 import { MyPick, TodayPick } from './TodayPick';
 
@@ -51,10 +54,13 @@ export function TodayScreen() {
   const many = groups.length > 1;
   // One album and nothing else to pick from: your own pick gets the room too.
   const solo = groups.filter((g) => g.today || g.myPick).length === 1;
-  const lead = groups[0]?.today?.album ?? (solo ? groups[0]?.myPick?.album : undefined);
+  // One still wrapped stays out of the page's colors, and out of the ones an album's page starts in: they'd give it away.
+  const open = (d: Delivery | null | undefined) => (d && !wrapOn(d) ? d : undefined);
+  const wrapped = !!groups[0]?.today && !open(groups[0].today);
+  const lead = open(groups[0]?.today)?.album ?? (solo && !wrapped ? groups[0]?.myPick?.album : undefined);
   const colors = useAlbumColors(lead?.coverColors);
-  for (const g of groups) for (const pick of [g.today, g.myPick]) if (pick) rememberColors(pick.recId, pick.album.coverColors);
-  for (const d of data?.backlog ?? []) rememberColors(d.recId, d.album.coverColors);
+  for (const g of groups) for (const pick of [open(g.today), g.myPick]) if (pick) rememberColors(pick.recId, pick.album.coverColors);
+  for (const d of data?.backlog ?? []) if (open(d)) rememberColors(d.recId, d.album.coverColors);
 
   const bleed = !!lead && !wide;
   const { height: coverHeight } = useCoverSize(lead?.kind ?? 'album', true);
@@ -152,13 +158,29 @@ function GroupToday({ g, meId, first, many, solo, dropHour, todayKey, onChange, 
   ) : null;
   // An album fills its part of the page, in its own colors. The club's name goes on the cover when there's more than one.
   const label = many ? <ClubLabel name={g.group.name} color={g.group.color} /> : null;
+  const wrap = g.today ? wrapOn(g.today) : null;
+  if (g.today && wrap) {
+    const d = g.today;
+    return (
+      <Column style={first ? undefined : { paddingTop: space.sm }}>
+        <Section big title={heading} leading={many ? <ClubTile name={g.group.name} color={g.group.color} size={28} /> : undefined}>
+          <WrappedPick key={d.id} d={d} wrap={wrap} onOpened={() => onChange({ ...d, wrapped: null })} />
+          {g.myPick ? <MyPick pick={g.myPick} groupName={g.group.name} /> : null}
+          {more}
+        </Section>
+      </Column>
+    );
+  }
   if (g.today) {
     return (
-      <TodayPick d={g.today} first={first} label={label} onChange={onChange}>
-        {g.myPick ? <MyPick pick={g.myPick} groupName={g.group.name} /> : null}
-        {more}
-        {streak}
-      </TodayPick>
+      // With one still wrapped above it, the page itself keeps its sides.
+      <EdgeToEdge>
+        <TodayPick d={g.today} first={first} label={label} onChange={onChange}>
+          {g.myPick ? <MyPick pick={g.myPick} groupName={g.group.name} /> : null}
+          {more}
+          {streak}
+        </TodayPick>
+      </EdgeToEdge>
     );
   }
   if (g.myPick && solo) {
@@ -267,6 +289,7 @@ function Backlog({ items, todayKey }: { items: Delivery[]; todayKey: string }) {
   const window = useWindowDimensions();
   // Beside the album on a desktop window, the column decides; on a phone it's the window's whole width.
   const [column, setColumn] = useState(380);
+  const c = useColors();
   const room = wide ? column : window.width;
   const tile = Math.floor(room / (items.length > 2 ? 2.2 : 2));
   return (
@@ -282,10 +305,10 @@ function Backlog({ items, todayKey }: { items: Delivery[]; todayKey: string }) {
             key={d.id}
             onPress={() => router.push(`/rec/${d.recId}`)}
             accessibilityRole="button"
-            accessibilityLabel={`${d.album.title} by ${d.album.artist}, from ${d.from.name}, ${dayLabel(d.dayKey, todayKey)}`}
+            accessibilityLabel={`${wrapOn(d) ? `Wrapped: ${aNoun(d.album.kind)}` : `${d.album.title} by ${d.album.artist}`}, from ${d.from.name}, ${dayLabel(d.dayKey, todayKey)}`}
             style={({ pressed }) => ({ width: tile, opacity: pressed ? 0.7 : 1 })}
           >
-            <AlbumArt uri={d.album.artworkUrl} size={tile} radius={0} />
+            {wrapOn(d) ? <PaperFace paper={paperOf(d.from, c)} size={tile} radius={0} /> : <AlbumArt uri={d.album.artworkUrl} size={tile} radius={0} />}
           </Pressable>
         ))}
       </ScrollView>

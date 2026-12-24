@@ -3,14 +3,13 @@
  * router, so an episode keeps playing as you move between screens (the mini player, MiniPlayer.tsx)
  * and, with the screen locked, from the lock screen's own controls. An embedded service player
  * (EmbedPlayer.tsx) is a web page and is not part of this. Where an episode was left is kept per
- * recording (`resumeAt`, shared/embed.ts, decides whether to pick up there).
+ * recording (position.ts).
  */
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
-import { resumeAt } from '../../shared/embed';
 import { stopAppleMusic } from './appleMusic';
 import { useAppleNowPlaying } from './appleNowPlaying';
-import { storage } from './storage';
+import { forgetPosition, SAVE_EVERY, savedPosition, savePosition } from './position';
 
 export interface PlayerTrack {
   /** The recording it belongs to, so its screen knows whether this is the one playing. */
@@ -34,6 +33,7 @@ interface PlayerState {
    */
   load(track: PlayerTrack, startAt?: number): void;
   toggle(): void;
+  pause(): void;
   skip(seconds: number): void;
   seek(seconds: number): void;
   setRate(rate: number): void;
@@ -43,9 +43,6 @@ interface PlayerState {
 
 const Ctx = createContext<PlayerState | null>(null);
 
-const positionKey = (recId: string) => `rec.pos.${recId}`;
-/** How often the position is written down, in seconds of playback. */
-const SAVE_EVERY = 5;
 export const RATES = [1, 1.25, 1.5, 2, 0.75];
 
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
@@ -65,16 +62,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (pendingSeek.current !== null && status.isLoaded) {
+    // Asked of the player itself: the web's status says loaded before there's any file, and a second episode's never changes.
+    if (pendingSeek.current !== null && player.isLoaded) {
       const to = pendingSeek.current;
       pendingSeek.current = null;
       if (to > 0) void player.seekTo(to).catch(() => undefined);
     }
-  }, [status.isLoaded, player]);
+  }, [status, player]);
 
   const stop = useCallback(() => {
     const t = trackRef.current;
-    if (t && player.currentTime > 0) void storage.set(positionKey(t.recId), String(player.currentTime)).catch(() => undefined);
+    if (t && player.currentTime > 0) savePosition(t.recId, player.currentTime);
     try {
       player.pause();
       player.clearLockScreenControls();
@@ -90,13 +88,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     const t = trackRef.current;
     if (!t) return;
     if (status.didJustFinish) {
-      void storage.remove(positionKey(t.recId)).catch(() => undefined);
+      forgetPosition(t.recId);
       stop();
       return;
     }
     if (status.playing && Math.abs(status.currentTime - savedAt.current) >= SAVE_EVERY) {
       savedAt.current = status.currentTime;
-      void storage.set(positionKey(t.recId), String(status.currentTime)).catch(() => undefined);
+      savePosition(t.recId, status.currentTime);
     }
   }, [status.currentTime, status.playing, status.didJustFinish, stop]);
 
@@ -113,11 +111,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setTrack(next);
       savedAt.current = 0;
       void (async () => {
-        const saved = Number((await storage.get(positionKey(next.recId)).catch(() => null)) ?? 0);
+        const saved = await savedPosition(next.recId);
         // The person may have picked another episode while that was read.
         if (trackRef.current?.recId !== next.recId) return;
-        // Duration isn't known before the file loads, so only the very start is ruled out here.
-        pendingSeek.current = startAt ?? resumeAt(saved, 0);
+        pendingSeek.current = startAt ?? saved;
         player.replace(next.url);
         player.playbackRate = rate;
         player.play();
@@ -135,6 +132,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (player.playing) player.pause();
     else player.play();
   }, [player]);
+
+  const pause = useCallback(() => player.pause(), [player]);
 
   const seek = useCallback(
     (seconds: number) => {
@@ -155,8 +154,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo<PlayerState>(
-    () => ({ track, playing: status.playing, position: status.currentTime, duration: status.duration, rate, load, toggle, skip, seek, setRate, stop }),
-    [track, status.playing, status.currentTime, status.duration, rate, load, toggle, skip, seek, setRate, stop],
+    () => ({ track, playing: status.playing, position: status.currentTime, duration: status.duration, rate, load, toggle, pause, skip, seek, setRate, stop }),
+    [track, status.playing, status.currentTime, status.duration, rate, load, toggle, pause, skip, seek, setRate, stop],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -5,7 +5,7 @@ import { setup } from './helpers.ts';
 /** Ana and Ben send each other albums; Cy is in the group too. Ana blocks Ben unless a test says otherwise. */
 async function trio() {
   const t = setup();
-  const [a, b, c] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];
+  const [a, b, c] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy', { wrapPicks: false })];
   const g = await t.group('Friends', [a, b, c]);
   return { t, a, b, c, g };
 }
@@ -56,7 +56,7 @@ describe('blocking', () => {
 
   it('stops notifying about, and showing another app, an album a blocked person sent', async () => {
     const t = setup();
-    const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];
+    const [ana, ben, cy] = [await t.person('Ana', { wrapPicks: false }), await t.person('Ben'), await t.person('Cy')];
     const g = await t.group('Trio', [ana, ben, cy]);
     const rec = (await t.call('POST', '/recs', ben.session, { groupId: g, albumId: await t.album('1000') })).body.id;
     const key = (await t.call('POST', '/me/status-key', ana.session)).body.key;
