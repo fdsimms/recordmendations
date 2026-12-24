@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { CatalogMusic, guessFromMeta, pageMeta, SpotifyApi } from '../src/music.ts';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { CatalogMusic, guessFromMeta, pageMeta, plainText, SpotifyApi } from '../src/music.ts';
+import { ONE_PASS_MS, took } from './took.ts';
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
 const lookup = fixture('itunes-lookup-in-rainbows.json');
@@ -9,14 +12,21 @@ const search = fixture('itunes-search.json');
 /** A fetch that answers from a table of URL prefixes, and records what was asked. */
 function fakeFetch(routes: [string | RegExp, () => Response][]) {
   const asked: string[] = [];
-  const f = (async (input: string | URL | Request) => {
+  const f = (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = String(input);
     asked.push(url);
-    for (const [match, respond] of routes) if (typeof match === 'string' ? url.startsWith(match) : match.test(url)) return respond();
+    for (const [match, respond] of routes) {
+      if (!(typeof match === 'string' ? url.startsWith(match) : match.test(url))) continue;
+      const res = respond();
+      const next = res.headers.get('Location');
+      // As a real fetch does, unless it's told not to.
+      return next && init?.redirect !== 'manual' ? f(new URL(next, url), init) : res;
+    }
     return new Response('not found', { status: 404 });
   }) as typeof fetch;
   return { f, asked };
 }
+const redirect = (to: string) => () => new Response(null, { status: 302, headers: { Location: to } });
 const json = (body: string | object) => () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 const html = (body: string) => () => new Response(body, { status: 200, headers: { 'Content-Type': 'text/html' } });
 
@@ -99,6 +109,69 @@ describe('pasted links from other services', () => {
     expect(a.links).toEqual({ other: 'https://someband.bandcamp.com/album/basement-tapes' });
   });
 
+  it('follows a short link to the album it leads to', async () => {
+    const { f, asked } = fakeFetch([
+      ['https://spotify.link/abc', redirect('https://spotify.app.link/abc?_p=1#top')],
+      ['https://spotify.app.link/abc', redirect('https://open.spotify.com/album/5vkqYmiPBYLaalcmjujWxK?si=x')],
+      ['https://open.spotify.com/album/', html('<html><head><title>In Rainbows - Album by Radiohead | Spotify</title><meta property="og:title" content="In Rainbows"></head></html>')],
+      ['https://itunes.apple.com/search', json(search)],
+      ['https://itunes.apple.com/lookup', json(lookup)],
+    ]);
+    const a = await new CatalogMusic({ fetch: f }).resolve({ url: 'https://spotify.link/abc' });
+    expect(a.links.spotify).toBe('https://open.spotify.com/album/5vkqYmiPBYLaalcmjujWxK');
+    expect(asked.slice(0, 3)).toEqual(['https://spotify.link/abc', 'https://spotify.app.link/abc?_p=1', 'https://open.spotify.com/album/5vkqYmiPBYLaalcmjujWxK?si=x']);
+  });
+
+  it('reads no page on a private address, given as the link or reached from it', async () => {
+    let hits = 0;
+    const server = createServer((_, res) => {
+      hits++;
+      res.setHeader('Content-Type', 'text/html');
+      res.end('<title>In Rainbows - Album by Radiohead | Spotify</title>');
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    onTestFinished(() => void server.close());
+    const { port } = server.address() as AddressInfo;
+    await expect(new CatalogMusic().resolve({ url: `http://127.0.0.1:${port}/album` })).rejects.toThrow(/Search for it by name/);
+    expect(hits).toBe(0);
+
+    const { f, asked } = fakeFetch([['https://shop.example/', redirect('http://10.0.0.5/album')]]);
+    await expect(new CatalogMusic({ fetch: f }).resolve({ url: 'https://shop.example/album' })).rejects.toThrow(/Search for it by name/);
+    expect(asked).toEqual(['https://shop.example/album']);
+  });
+
+  it('asks only the services themselves with the plain fetch', async () => {
+    // A page, a feed and a cover can be anywhere, so they go through guardedFetch. Names ending .invalid lead nowhere.
+    const { f, asked } = fakeFetch([['https://itunes.apple.com/lookup', json({ results: [{ wrapperType: 'track', kind: 'podcast', collectionId: 7, collectionName: 'Radiolab', artistName: 'WNYC', feedUrl: 'https://feeds.invalid/radiolab' }] })]]);
+    vi.stubGlobal('fetch', f);
+    onTestFinished(() => void vi.unstubAllGlobals());
+    const music = new CatalogMusic();
+    await expect(music.resolve({ url: 'https://shop.invalid/album' })).rejects.toThrow(/Search for it by name/);
+    expect(await music.episodeTranscript({ showId: '7', title: 'Colors', audioUrl: null })).toEqual([]);
+    expect(await music.coverColors('https://img.invalid/a.jpg')).toBeNull();
+    expect(asked.map((u) => new URL(u).host)).toEqual(['itunes.apple.com']);
+  });
+
+  it('reads only the start of a page that goes on and on', async () => {
+    let sent = 0;
+    const start = new TextEncoder().encode('<meta property="og:title" content="Basement Tapes, by Some Band">'.padEnd(64_000));
+    const more = new Uint8Array(64_000).fill(32);
+    const endless = () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull(c) {
+            c.enqueue(sent ? more : start);
+            sent += more.length;
+            if (sent > 30_000_000) c.close();
+          },
+        }),
+      );
+    const { f } = fakeFetch([['https://someband.bandcamp.com/', endless], ['https://itunes.apple.com/search', json({ results: [] })]]);
+    const a = await new CatalogMusic({ fetch: f }).resolve({ url: 'https://someband.bandcamp.com/album/basement-tapes' });
+    expect(a).toMatchObject({ title: 'Basement Tapes', artist: 'Some Band' });
+    expect(sent).toBeLessThan(2_000_000);
+  });
+
   it('says plainly when a link has no album on it', async () => {
     const { f } = fakeFetch([]);
     await expect(new CatalogMusic({ fetch: f }).resolve({ url: 'https://example.com/nothing' })).rejects.toThrow(/Search for it by name/);
@@ -117,6 +190,18 @@ describe('reading page titles', () => {
   });
   it('decodes entities in tags', () => {
     expect(pageMeta('<meta content="Simon &amp; Garfunkel" property="og:title">').ogTitle).toBe('Simon & Garfunkel');
+    expect(pageMeta('<title>&#66;lue &#99999999;</title>').title).toBe('Blue &#99999999;');
+  });
+  it('reads a title with an apostrophe or a > in it whole, and the first of two', () => {
+    expect(pageMeta(`<meta property="og:title" content="Don't Assume">`).ogTitle).toBe("Don't Assume");
+    expect(pageMeta('<META data-x="1" name="og:title" content=\'A > B, "live"\' /><meta property="og:title" content="Second">').ogTitle).toBe('A > B, "live"');
+    expect(pageMeta('<meta property="og:title"><p content="Not this one">').ogTitle).toBeNull();
+  });
+  it('reads a long or unfinished page once through', () => {
+    for (const piece of ['<meta ', '<meta property="og:title" ', '<meta content="', '<title', '<title>']) {
+      expect(took(() => pageMeta(piece.repeat(64_000 / piece.length))), piece).toBeLessThan(ONE_PASS_MS);
+    }
+    expect(took(() => plainText('<'.repeat(60_000)))).toBeLessThan(ONE_PASS_MS);
   });
 });
 

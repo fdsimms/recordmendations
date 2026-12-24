@@ -31,6 +31,17 @@ describe('after someone is out of a club', () => {
     expect(t.pusher.sent.slice(before).map((p) => p.to)).toEqual(['ExponentPushToken[Ana]']);
   });
 
+  it('sends them nothing about their own album either', async () => {
+    const { t, g, ana, ben, cy, rec } = await delivered();
+    await t.call('PUT', `/groups/${g}/admins/${ben.id}`, ana.session, { admin: true });
+    await t.call('DELETE', `/groups/${g}/members/${ana.id}`, ben.session);
+    const before = t.pusher.sent.length;
+    await t.call('POST', `/recs/${rec}/comments`, ben.session, { body: 'Lovely' });
+    const d = (await t.call('GET', `/recs/${rec}`, cy.session)).body.myDelivery.id;
+    expect((await t.call('PATCH', `/deliveries/${d}`, cy.session, { rating: 4, note: 'Same', submit: true })).status).toBe(200);
+    expect(t.pusher.sent.slice(before).map((p) => p.to)).not.toContain('ExponentPushToken[Ana]');
+  });
+
   it('refuses a sender who left changing what they said', async () => {
     const { t, g, ana, rec } = await delivered();
     await t.call('DELETE', `/groups/${g}/members/${ana.id}`, ana.session);

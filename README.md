@@ -29,7 +29,7 @@ other, and every morning the next one arrives. It also works for a small club of
   way to look an episode up, so it opens the show with a hint for finding the episode, unless someone
   pasted that episode's link from Overcast's own share button.
 - **Plays in the app.** A pick plays on its own screen, above your rating and note (press the record to start it or to open its player), so you can listen and write without leaving. Videos play in YouTube's player, mixes in SoundCloud's or Mixcloud's (NTS still opens on its site), and an album in your own service's player when its exact album is known (Spotify, Apple Music, or YouTube Music's playlist). Those players are web pages: an album plays in full only once you sign in to that service inside the player, and they stop when the app is in the background. A podcast episode with an audio file plays in the app's own player instead: it keeps playing with the screen off, has lock screen controls, speed, back 15 and forward 30, remembers where you were, and shows a mini player above the tabs on other screens. Anything without a player keeps "Open in...".
-- **Transcripts and pinned moments.** An episode from a show that publishes a transcript in its feed (the Podcast 2.0 `<podcast:transcript>` tag, as WebVTT, SubRip or JSON with times) shows it under the player, with the line being spoken highlighted. Tap a line to play from there or pin it: the pinned moment goes with your next comment as the time and the words said there, and anyone it reaches can listen from that spot. The server finds the feed through the Apple catalog and fetches the transcript the first time anyone opens the episode (`server/src/transcripts.ts`, `transcriptFetch.ts`, which only fetches public addresses), then keeps it; a show with none is looked at again after a week. Settings, Transcripts turns it off. Following along and "Play from here" need the app's own player (an audio file); an episode that only plays in a service's player shows the transcript to read and pin from. A plain text or HTML transcript is skipped since it has no times.
+- **Transcripts and pinned moments.** An episode from a show that publishes a transcript in its feed (the Podcast 2.0 `<podcast:transcript>` tag, as WebVTT, SubRip or JSON with times) shows it under the player, with the line being spoken highlighted. Tap a line to play from there or pin it: the pinned moment goes with your next comment as the time and the words said there, and anyone it reaches can listen from that spot. The server finds the feed through the Apple catalog and fetches the transcript the first time anyone opens the episode (`server/src/transcripts.ts`, `transcriptFetch.ts`), then keeps it; a show with none is looked at again after a week. Settings, Transcripts turns it off. Following along and "Play from here" need the app's own player (an audio file); an episode that only plays in a service's player shows the transcript to read and pin from. A plain text or HTML transcript is skipped since it has no times.
 - **Say more than a note.** Along with why they'll like it, a pick can carry what it means to you and the
   tracks you love most, checked off from the album's own list. They show to the people it reaches, and
   you can change them any time. Each loved track can carry a line you love from it, in your own words. Every track has a Lyrics link that opens a Genius search: the app never shows lyrics itself, since there's no source of them that's both free and licensed.
@@ -59,7 +59,11 @@ other, and every morning the next one arrives. It also works for a small club of
 - **The shelf**: everything you've sent and been sent, by month, with what everyone thought.
 - **Admins.** Whoever starts a club is its admin, and can make others admins too. Admins can pause a club where everyone gets the same pick (nothing goes out and the queue waits), change how
   the club works, rename it, make new invite links and remove people; everyone can share the link and
-  leave. A club always has one: when the last admin leaves, whoever joined next takes over.
+  leave. A club always has one: when the last admin leaves, whoever joined next takes over. Removing
+  someone also gives the club a new invite link, since they have the old one (leaving on your own doesn't).
+- **After you leave a club** (or are removed), the albums you sent and got there stay on your shelf, with
+  the comments and reviews the others had written by then. What they write after that isn't shown to you,
+  unless you come back (`server/src/departures.ts`).
 - **Invite-only.** On the live server, a new email can only sign up after opening a club's invite
   link (or being on the `SIGNUP_EMAILS` list). Anyone with an account signs in as usual. The link says what
   the app is and names the club before sign-in (`GET /invites/:code/club`, the name and nothing else);
@@ -86,7 +90,8 @@ other, and every morning the next one arrives. It also works for a small club of
   to the terms. The contact address in them is hello@recordmendations.com. If what the
   app keeps or who it sends data to changes, change the policy in the same PR.
 - **Printed invites.** "Print an invite" on a club's page makes a page to give someone: their name,
-  a note, and a QR code that opens the invite, with the link and code written out.
+  a note, and a QR code that opens the invite, with the link and code written out. It stops working when
+  the club gets a new invite link.
 
 ## How it's built
 
@@ -107,6 +112,11 @@ tests/        tests for shared/; server/test/ for the API (an in-memory database
 Albums come from Apple's catalog (the free iTunes Search API: search, artwork, track lists, the Apple
 Music link). With Spotify credentials the server also finds the exact Spotify album; without them,
 "Open in Spotify" opens a Spotify search for it. YouTube Music has no API, so it's always a search.
+
+A pasted link, a show's feed or a cover can be anywhere, so the server fetches those with `safeGet`
+(`server/src/safeFetch.ts`): public addresses only, checked as it connects and again on every redirect, and
+only so much of each. Anything new that fetches an address someone gave goes through it too. A request
+to the API can be up to 2 MB (`server/src/readBody.ts`).
 
 ## Working on it
 
@@ -212,8 +222,9 @@ fly ssh console -C 'node server/scripts/moderate.ts remove-account <report id or
 
 `remove` deletes a reported comment, or clears a reported note (on an album someone sent, what they
 wrote on it; on a review, the note), and marks the report handled. `remove-account` removes the account
-the report is about exactly as Delete my account does, and marks every report about them handled.
-Coming back would take a new invite link, and an admin who makes a new one shuts the old one.
+the report is about exactly as Delete my account does, marks every report about them handled, and
+gives each club they were in, or had left, a new invite link. The old links stop working, so coming
+back takes someone in the club sending them the new one.
 
 ## Bringing over the old app
 

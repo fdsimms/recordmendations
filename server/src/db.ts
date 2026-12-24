@@ -275,6 +275,16 @@ export const MIGRATIONS = [
   ALTER TABLE albums ADD COLUMN cover_colors_from TEXT;
   ALTER TABLE albums ADD COLUMN cover_colors_at TEXT;
   `,
+  `
+  -- When someone last left a club or was removed from it: they can still read what the others had written
+  -- by then (departures.ts). Anyone who left before this table has no row.
+  CREATE TABLE departures (
+    group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    left_at TEXT NOT NULL,
+    PRIMARY KEY (group_id, user_id)
+  );
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {

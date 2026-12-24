@@ -78,11 +78,11 @@ export function colorsOf({ width, height, data }: { width: number; height: numbe
 
 /** A cover's colors, or null when it can't be fetched or isn't a JPEG. */
 export async function readCoverColors(artworkUrl: string, deps: FetchDeps): Promise<CoverColors | null> {
-  const got = await safeGetBytes(artworkAt(artworkUrl, 100) ?? artworkUrl, deps, MAX_BYTES, 'image/jpeg');
+  const got = await safeGetBytes(artworkAt(artworkUrl, 100) ?? artworkUrl, deps, { max: MAX_BYTES, accept: 'image/jpeg' });
   // Every JPEG starts with these two bytes, whatever the server calls it.
-  if (!got || got.bytes[0] !== 0xff || got.bytes[1] !== 0xd8) return null;
+  if (!got || got.body[0] !== 0xff || got.body[1] !== 0xd8) return null;
   try {
-    return colorsOf(decode(got.bytes, { useTArray: true, maxResolutionInMP: 4, maxMemoryUsageInMB: 64 }));
+    return colorsOf(decode(got.body, { useTArray: true, maxResolutionInMP: 4, maxMemoryUsageInMB: 64 }));
   } catch {
     return null;
   }

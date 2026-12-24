@@ -67,7 +67,7 @@ export function InviteSheetScreen() {
       {printError ? <ErrorNote message={`Couldn't print the invite. ${printError}`} /> : null}
       <Button label="Print" icon="print" onPress={() => void print()} busy={busy} />
       <T v="small" soft>
-        The printed code works until someone makes a new invite link for {g.name}.
+        The printed code works until {g.name} gets a new invite link.
       </T>
       <InviteSheetPreview html={html} />
     </Screen>

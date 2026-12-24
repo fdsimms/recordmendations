@@ -58,13 +58,22 @@ export interface ParsedLink {
   showId?: string | null;
 }
 
+/** Far longer than any link a music service makes. Past it, what was pasted isn't treated as a link. */
+const LINK_MAX = 4000;
+/** Titles are compared by this much of them, which is all of any real one. */
+const TITLE_MAX = 1000;
+
 /** Pulls the first http(s) link out of whatever was pasted (a share sheet often adds words around it). */
 export function extractUrl(text: string): string | null {
   const t = text.trim();
   const spotifyUri = /spotify:(album|track|episode|show):([A-Za-z0-9]{22})/.exec(t);
   if (spotifyUri) return `https://open.spotify.com/${spotifyUri[1]}/${spotifyUri[2]}`;
   const m = /https?:\/\/[^\s<>"']+/i.exec(t);
-  return m ? m[0].replace(/[).,!?]+$/, '') : null;
+  if (!m) return null;
+  // The sentence's own punctuation, not the link's. A loop, since /[).,!?]+$/ rereads every run of it in a long text.
+  let end = m[0].length;
+  while (').,!?'.includes(m[0][end - 1])) end--;
+  return end <= LINK_MAX ? m[0].slice(0, end) : null;
 }
 
 export function parseMusicLink(text: string): ParsedLink | null {
@@ -289,6 +298,7 @@ export function artworkAt(url: string | null | undefined, size: number): string 
 export function normalizeTitle(s: string): string {
   return s
     .normalize('NFKD')
+    .slice(0, TITLE_MAX)
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/\s*[([][^)\]]*(edition|remaster|deluxe|version|expanded|anniversary|bonus|mono|stereo)[^)\]]*[)\]]/g, '')

@@ -11,6 +11,7 @@ import { groupProfile, personProfile } from './profiles.ts';
 import * as views from './views.ts';
 import { statusView } from './status.ts';
 import { recTranscript } from './transcripts.ts';
+import { readBody } from './readBody.ts';
 import { addAlbumLink, albumRow, cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
 import { colorAlbum } from './albumColoring.ts';
 import { announce, deliverDue, deliverForRec } from './drops.ts';
@@ -60,9 +61,9 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     return c.json({ error: 'Something went wrong on our side. Try again in a minute.' }, 500);
   });
 
+  // Every route that takes a body reads it with this, which keeps to a size limit (readBody.ts).
   const body = async (c: Context) => {
-    const text = await c.req.text();
-    if (text.length > 2_000_000) throw new HttpError(413, 'That is too big to send.');
+    const text = await readBody(c.req.raw);
     const parsed: unknown = text ? JSON.parse(text) : {};
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new HttpError(400, UNREADABLE);
     return parsed as Record<string, unknown>;
@@ -203,7 +204,7 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     return c.json(groupReports(db, c.get('user'), c.req.param('id')));
   });
   app.delete('/groups/:id/members/:userId', (c) => {
-    act.removeMember(db, c.get('user'), c.req.param('id'), c.req.param('userId'));
+    act.removeMember(db, c.get('user'), c.req.param('id'), c.req.param('userId'), ctx.now());
     return c.json({ ok: true });
   });
   app.put('/groups/:id/admins/:userId', async (c) => {

@@ -13,11 +13,12 @@
 import type { AlbumCandidate, EpisodeCandidate, ShowCandidate, Track } from '../../shared/types.ts';
 import type { CoverColors } from '../../shared/albumColors.ts';
 import type { TranscriptLine } from '../../shared/transcript.ts';
+import { tags, withoutTags } from '../../shared/tags.ts';
 import { type AlbumLinks, artworkAt, matchScore, parseMusicLink, type ParsedLink, WEB_SOURCE_NAMES, webItemKey } from '../../shared/links.ts';
 import { HttpError } from './errors.ts';
 import { PocketCasts } from './pocketcasts.ts';
 import { readCoverColors } from './coverColors.ts';
-import type { Resolve } from './safeFetch.ts';
+import { type FetchDeps, guardedFetch, safeGet } from './safeFetch.ts';
 import { fetchTranscript } from './transcriptFetch.ts';
 
 type Fetch = typeof fetch;
@@ -25,6 +26,14 @@ type Fetch = typeof fetch;
 // iTunes refuses requests without a browser-like User-Agent (403 with an empty body).
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 const TIMEOUT = 8_000;
+/** How much of a page is read for its title tags, which are in its <head>. */
+const PAGE_CHARS = 512_000;
+/** UTF-8 takes at most this many bytes for each of those. */
+const PAGE_MAX_BYTES = PAGE_CHARS * 3;
+/** As many redirects as a browser follows (20), plus the first request. Short links and stores can take several. */
+const PAGE_HOPS = 21;
+/** Longer than any album, song or episode is called. */
+const PAGE_TITLE_MAX = 1000;
 
 export interface ResolvedAlbum {
   kind: 'album' | 'episode' | 'video' | 'mix';
@@ -120,9 +129,7 @@ const isEpisode = (r: ItunesResult): r is ItunesEpisode => r.wrapperType === 'po
 /** Show notes as plain text: tags out, the common entities decoded, kept to a few paragraphs. */
 export function plainText(html: string | undefined | null, max = 4000): string | null {
   if (!html) return null;
-  const text = html
-    .replace(/<br\s*\/?>|<\/p>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
+  const text = withoutTags(html.replace(/<br\s*\/?>|<\/p>/gi, '\n'))
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
@@ -189,9 +196,35 @@ function candidateFrom(c: ItunesCollection): AlbumCandidate {
   };
 }
 
-/** The title tags of a web page, read from its HTML (the first 512 KB is plenty for <head>). */
+/**
+ * What each <meta> says, by its property or name. Each tag is read on its own and once through, however
+ * long or unfinished it is, and a ">" inside its quotes doesn't end it.
+ */
+function metaTags(head: string): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const tag of head.split(/<meta(?=[\s/>])/i).slice(1)) {
+    const attribute = /\b(property|name|content)=(["'])/gi;
+    const names: string[] = [];
+    let content: string | null = null;
+    let at = 0;
+    for (let m = attribute.exec(tag); m && !tag.slice(at, m.index).includes('>'); m = attribute.exec(tag)) {
+      const end = tag.indexOf(m[2], attribute.lastIndex);
+      if (end < 0) break;
+      const value = tag.slice(attribute.lastIndex, end);
+      if (m[1].toLowerCase() === 'content') content ??= value;
+      else names.push(value.toLowerCase());
+      at = end + 1;
+      attribute.lastIndex = at;
+    }
+    if (content === null) continue;
+    for (const name of names) if (!found.has(name)) found.set(name, content);
+  }
+  return found;
+}
+
+/** The title tags of a web page, read from the start of its HTML. */
 export function pageMeta(html: string): { title: string | null; ogTitle: string | null; ogDescription: string | null; ogImage: string | null } {
-  const head = html.slice(0, 512_000);
+  const head = html.slice(0, PAGE_CHARS);
   const decode = (s: string) =>
     s
       .replace(/&amp;/g, '&')
@@ -199,16 +232,21 @@ export function pageMeta(html: string): { title: string | null; ogTitle: string 
       .replace(/&#x27;|&#39;/g, "'")
       .replace(/&lt;/g, '<')
       .replace(/&gt;/g, '>')
-      .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+      // A number that isn't a character's stays as it was written.
+      .replace(/&#(\d+);/g, (m, n) => (Number(n) <= 0x10ffff ? String.fromCodePoint(Number(n)) : m))
       .trim();
+  const metas = metaTags(head);
   const meta = (prop: string) => {
-    const a = new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*content=["']([^"']*)["']`, 'i').exec(head);
-    const b = new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${prop}["']`, 'i').exec(head);
-    const v = a?.[1] ?? b?.[1];
+    const v = metas.get(prop);
     return v ? decode(v) : null;
   };
-  const t = /<title[^>]*>([^<]*)<\/title>/i.exec(head);
-  return { title: t ? decode(t[1]) : null, ogTitle: meta('og:title'), ogDescription: meta('og:description'), ogImage: meta('og:image') };
+  let title: string | null = null;
+  for (const { body } of tags(head, 'title', true)) {
+    if (body.includes('<')) continue;
+    title = decode(body).slice(0, PAGE_TITLE_MAX);
+    break;
+  }
+  return { title, ogTitle: meta('og:title')?.slice(0, PAGE_TITLE_MAX) ?? null, ogDescription: meta('og:description'), ogImage: meta('og:image') };
 }
 
 /**
@@ -340,13 +378,15 @@ export class SpotifyApi {
 const MATCH = 0.7;
 
 export class CatalogMusic implements Music {
+  /** For the services themselves, whose addresses are written in this file and pocketcasts.ts. */
   fetch: Fetch;
+  /** For any other address: a pasted link, a show's feed, a cover (safeFetch.ts). */
+  private anywhere: FetchDeps;
   spotify: SpotifyApi | null;
   private pocketCasts: PocketCasts;
-  private hostLookup?: Resolve;
-  constructor(opts: { fetch?: Fetch; spotify?: SpotifyApi | null; resolve?: Resolve } = {}) {
+  constructor(opts: { fetch?: Fetch; spotify?: SpotifyApi | null } = {}) {
     this.fetch = opts.fetch ?? fetch;
-    this.hostLookup = opts.resolve;
+    this.anywhere = { fetch: opts.fetch ?? guardedFetch };
     this.spotify = opts.spotify ?? null;
     this.pocketCasts = new PocketCasts(this.fetch);
   }
@@ -359,11 +399,11 @@ export class CatalogMusic implements Music {
   async episodeTranscript(ep: { showId: string | null; title: string; audioUrl: string | null }) {
     if (!ep.showId || !/^\d+$/.test(ep.showId)) return [];
     const show = (await this.itunes('lookup', { id: ep.showId, entity: 'podcast' })).find(isShow);
-    return show?.feedUrl ? fetchTranscript(show.feedUrl, ep, { fetch: this.fetch, resolve: this.hostLookup }) : [];
+    return show?.feedUrl ? fetchTranscript(show.feedUrl, ep, this.anywhere) : [];
   }
 
   coverColors(artworkUrl: string) {
-    return readCoverColors(artworkUrl, { fetch: this.fetch, resolve: this.hostLookup });
+    return readCoverColors(artworkUrl, this.anywhere);
   }
 
   // Apple allows about 20 catalog calls a minute from one address, and answers 403 past that. Typing a
@@ -501,14 +541,8 @@ export class CatalogMusic implements Music {
   }
 
   private async page(url: string): Promise<{ meta: ReturnType<typeof pageMeta>; finalUrl: string } | null> {
-    try {
-      const res = await this.fetch(url, { headers: { 'User-Agent': UA, Accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(TIMEOUT) });
-      if (!res.ok) return null;
-      const html = (await res.text()).slice(0, 512_000);
-      return { meta: pageMeta(html), finalUrl: res.url || url };
-    } catch {
-      return null;
-    }
+    const got = await safeGet(url, this.anywhere, { max: PAGE_MAX_BYTES, accept: 'text/html', userAgent: UA, hops: PAGE_HOPS, signal: AbortSignal.timeout(TIMEOUT) });
+    return got && { meta: pageMeta(got.body), finalUrl: got.url };
   }
 
   async resolve(input: { appleId?: string; url?: string; episodeId?: string; showId?: string }): Promise<ResolvedAlbum> {

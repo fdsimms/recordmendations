@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { ONE_PASS_MS, took } from './took.ts';
+import { normalizeEmail } from '../src/auth.ts';
 import { setup } from './helpers.ts';
 
 describe('signing in', () => {
@@ -14,6 +16,13 @@ describe('signing in', () => {
     expect(ok.body.me).toMatchObject({ email: 'new@example.com', timeZone: 'Europe/Warsaw', needsSetup: true });
     expect((await t.call('GET', '/me', ok.body.session)).status).toBe(200);
     expect((await t.call('POST', '/auth/verify', undefined, { email: 'new@example.com', code })).status).toBe(400);
+  });
+
+  it('takes an email address of up to 200 characters, and answers a longer one quickly', () => {
+    const address = (length: number) => '@example.com'.padStart(length, 'a');
+    expect(normalizeEmail(address(200))).toHaveLength(200);
+    expect(() => normalizeEmail(address(201))).toThrow("That email address doesn't look right.");
+    expect(took(() => expect(() => normalizeEmail(`a@${'.a'.repeat(40_000)}@`)).toThrow())).toBeLessThan(ONE_PASS_MS);
   });
 
   it('signs in from the link in the email', async () => {

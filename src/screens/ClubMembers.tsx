@@ -28,7 +28,7 @@ export function ClubMembers({ g, admin, adminNames }: { g: Group; admin: boolean
     }
   };
   const remove = async (m: Person) => {
-    if (!(await confirm(`Remove ${m.name}?`, `They stop getting albums from ${g.name}. What they already got stays on their shelf.`, 'Remove'))) return;
+    if (!(await confirm(`Remove ${m.name}?`, `They stop getting albums from ${g.name}. What they already got stays on their shelf. The club's current invite link stops working, and there will be a new one to share.`, 'Remove'))) return;
     try {
       await del(`/groups/${g.id}/members/${m.id}`);
       invalidate();

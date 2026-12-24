@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type AlbumLinks, artworkAt, lyricsSearchUrl, defaultPodcastService, episodeLinkFor, extractUrl, findInAppLinks, linkFor, matchScore, openUrlFor, normalizeTitle, parseMusicLink, webItemAction, webItemKey } from '../../shared/links.ts';
+import { ONE_PASS_MS, took } from '../../server/test/took.ts';
 
 describe('parseMusicLink', () => {
   it('reads Spotify album and track links, with or without a locale or tracking', () => {
@@ -30,6 +31,15 @@ describe('parseMusicLink', () => {
   it('gives nothing for text with no link', () => {
     expect(parseMusicLink('in rainbows')).toBeNull();
   });
+
+  it('gives nothing for a link far longer than any real one, and answers a long text quickly', () => {
+    const link = (length: number) => 'https://artist.bandcamp.com/album/'.padEnd(length, 'x');
+    expect(parseMusicLink(link(4000))?.service).toBe('bandcamp');
+    expect(parseMusicLink(link(4001))).toBeNull();
+    // Show notes shared along with a link can be long: the link in them is still found.
+    expect(extractUrl(`${'Words about the show. '.repeat(1000)}https://pca.st/abc123.`)).toBe('https://pca.st/abc123');
+    expect(took(() => extractUrl(`https://pca.st/${'.'.repeat(60_000)}x`))).toBeLessThan(ONE_PASS_MS);
+  });
 });
 
 describe('linkFor', () => {
@@ -49,6 +59,10 @@ describe('matching', () => {
     expect(normalizeTitle('Simon & Garfunkel')).toBe('simon and garfunkel');
     expect(matchScore({ title: 'In Rainbows', artist: 'Radiohead' }, { title: 'In Rainbows (Deluxe Edition)', artist: 'Radiohead' })).toBe(1);
     expect(matchScore({ title: 'In Rainbows', artist: 'Radiohead' }, { title: 'OK Computer', artist: 'Radiohead' })).toBe(0.4);
+  });
+
+  it('compares long titles quickly', () => {
+    expect(took(() => normalizeTitle('mono('.repeat(1000)))).toBeLessThan(ONE_PASS_MS);
   });
 
   it('resizes Apple artwork', () => {

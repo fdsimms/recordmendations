@@ -12,13 +12,13 @@ const FILE_MAX_BYTES = 6_000_000;
 
 /** The transcript a show's feed lists for an episode, as lines. Empty when it lists none that can be read. */
 export async function fetchTranscript(feedUrl: string, ep: { audioUrl: string | null; title: string }, deps: FetchDeps): Promise<TranscriptLine[]> {
-  const feed = await safeGet(feedUrl, deps, FEED_MAX_BYTES, 'application/rss+xml, application/xml, text/xml');
+  const feed = await safeGet(feedUrl, deps, { max: FEED_MAX_BYTES, accept: 'application/rss+xml, application/xml, text/xml' });
   if (!feed) return [];
   // The first two listed are tried; a third copy of the same transcript adds nothing.
-  for (const t of feedTranscripts(feed.text, ep).slice(0, 2)) {
-    const file = await safeGet(t.url, deps, FILE_MAX_BYTES, `${t.type}, text/plain`);
+  for (const t of feedTranscripts(feed.body, ep).slice(0, 2)) {
+    const file = await safeGet(t.url, deps, { max: FILE_MAX_BYTES, accept: `${t.type}, text/plain` });
     if (!file) continue;
-    const lines = parseTranscript(file.text, t.type);
+    const lines = parseTranscript(file.body, t.type);
     if (lines.length > 0) return lines;
   }
   return [];
