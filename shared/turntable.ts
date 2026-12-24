@@ -70,9 +70,6 @@ export function sidesOf(tracks: Pick<Track, 'disc' | 'ms'>[]): Side[] {
   });
 }
 
-/** Something with no songs in it (an episode): one side, one long groove. */
-export const oneSide = (seconds: number): Side[] => [sideOf(1, [{ index: 0, length: seconds > 0 ? seconds : USUAL_LENGTH }])];
-
 /** "A", "B", and on through a box set. */
 export const sideName = (side: number) => (side < 26 ? String.fromCharCode(65 + side) : String(side + 1));
 
@@ -142,8 +139,6 @@ export interface Aim {
 
 /** How near the start of a song the needle catches on it. */
 const CATCH = 4;
-/** One long groove only catches at its very start: there, 4 would be minutes. */
-const CATCH_LONG = 1;
 
 /** Where the arm sets down for a hand holding it at that angle. It catches on the start of a song when it's near one. */
 export function aimAt(side: Side, hand: number): Aim {
@@ -151,12 +146,11 @@ export function aimAt(side: Side, hand: number): Aim {
   const angle = clamp(hand, FIRST, LAST);
   const at = radiusAt(angle);
   const perSecond = (OUTER - INNER) / side.length;
-  const reach = side.songs.length > 1 ? CATCH : CATCH_LONG;
   for (const [i, song] of side.songs.entries()) {
     const past = grooveOf(side, song.at) - at;
     // Never more than a third of a song to either side, so a short one still has a middle to land in.
     const room = past >= 0 ? song.length : (side.songs[i - 1]?.length ?? Infinity);
-    if (Math.abs(past) <= Math.min(reach, (room * perSecond) / 3)) return { angle: angleOf(side, song.at), t: song.at, caught: i };
+    if (Math.abs(past) <= Math.min(CATCH, (room * perSecond) / 3)) return { angle: angleOf(side, song.at), t: song.at, caught: i };
   }
   // Not the very last second, where there'd be nothing to hear.
   return { angle, t: clamp((OUTER - at) / perSecond, 0, Math.max(0, side.length - 5)), caught: null };

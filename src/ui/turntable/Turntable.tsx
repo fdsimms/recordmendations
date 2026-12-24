@@ -4,15 +4,15 @@
  * to pause and play. Every size here is in the deck's own units (shared/turntable.ts), times `k`.
  */
 import React, { useRef } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 import { angleToward, ARM, CENTER, grooveOf, needleAt, PIVOT, type Side } from '../../../shared/turntable';
+import { Casing } from '../Casing';
 import { Icon } from '../Icon';
 import { tap } from '../kit';
 import { font, size as text, turntable, useColors } from '../theme';
-import { useSvgId } from '../wrap/paper';
 import { Disc, DISC } from './Disc';
 import type { Deck } from './useDeck';
 
@@ -105,7 +105,7 @@ export function Turntable({ deck, side, back, art, k, aimText, needleText, onSte
   return (
     <GestureHandlerRootView style={{ width: DECK.width * k, height: DECK.height * k }}>
       <View ref={box} collapsable={false} style={{ width: DECK.width * k, height: DECK.height * k, borderRadius: 22 * k, backgroundColor: c.artistMark, boxShadow: turntable.drop }}>
-        <Body k={k} />
+        <Casing {...DECK} k={k} />
         <View style={{ ...round(CENTER.x, CENTER.y, PLATTER), backgroundColor: turntable.platter, borderWidth: 3 * k, borderColor: turntable.platterRim }} />
         {/* A tap anywhere on the record, which the button does for a screen reader. */}
         <Pressable accessible={false} tabIndex={-1} aria-hidden onPress={press(deck.toggle)} style={round(CENTER.x, CENTER.y, DISC)}>
@@ -182,27 +182,6 @@ const press = (then: () => void) => () => {
   tap();
   then();
 };
-
-/** Light from the top left over the deck's color, and its front edge. */
-function Body({ k }: { k: number }) {
-  const id = useSvgId('deck');
-  const { width, height } = DECK;
-  return (
-    <Svg pointerEvents="none" width={width * k} height={height * k} viewBox={`0 0 ${width} ${height}`} style={StyleSheet.absoluteFill}>
-      <Defs>
-        <LinearGradient id={id} x1="0" y1="0" x2="0.75" y2="1">
-          <Stop offset="0" stopColor={turntable.light} stopOpacity={0.24} />
-          <Stop offset="0.45" stopColor={turntable.light} stopOpacity={0} />
-          <Stop offset="0.46" stopColor={turntable.shade} stopOpacity={0} />
-          <Stop offset="1" stopColor={turntable.shade} stopOpacity={0.18} />
-        </LinearGradient>
-      </Defs>
-      <Rect width={width} height={height} rx={22} fill={`url(#${id})`} />
-      <Path d={`M1 ${height - 24}V${height - 22}A21 21 0 0 0 22 ${height - 1}H${width - 22}A21 21 0 0 0 ${width - 1} ${height - 22}V${height - 27}A21 21 0 0 1 ${width - 22} ${height - 6}H22A21 21 0 0 1 1 ${height - 27}Z`} fill={turntable.shade} fillOpacity={0.16} />
-      <Rect x={0.5} y={0.5} width={width - 1} height={height - 1} rx={21.5} fill="none" stroke={turntable.light} strokeOpacity={0.35} />
-    </Svg>
-  );
-}
 
 /** The arm hanging straight down from its pivot, which is `HAND.above` below the top. */
 function ArmArt({ k, shadow }: { k: number; shadow?: boolean }) {

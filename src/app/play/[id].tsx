@@ -1,3 +1,3 @@
-import { RecordPlayerScreen } from '../../screens/RecordPlayer';
+import { PlayScreen } from '../../screens/Play';
 
-export default RecordPlayerScreen;
+export default PlayScreen;

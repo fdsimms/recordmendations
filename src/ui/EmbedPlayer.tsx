@@ -3,6 +3,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { Player } from '../../shared/embed';
+import { WEB_URL } from '../lib/links';
 import { radius, useColors } from './theme';
 
 export function EmbedPlayer({ player }: { player: Extract<Player, { type: 'embed' }> }) {
@@ -10,7 +11,8 @@ export function EmbedPlayer({ player }: { player: Extract<Player, { type: 'embed
   return (
     <View style={{ width: '100%', height: player.height, aspectRatio: player.ratio, borderRadius: radius.md, overflow: 'hidden', backgroundColor: c.fill }}>
       <WebView
-        source={{ uri: player.src }}
+        // YouTube won't play for a page that doesn't say where it is (its error 153), and a web view opened straight on the player says nothing.
+        source={{ uri: player.src, headers: { Referer: WEB_URL } }}
         style={{ flex: 1, backgroundColor: 'transparent' }}
         allowsInlineMediaPlayback
         allowsFullscreenVideo

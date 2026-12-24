@@ -1,12 +1,13 @@
 /**
  * The player on a pick's own screen, above the rating and note so you can listen and write without
  * leaving it. What plays comes from `playerFor` (shared/embed.ts): an episode with an audio file in
- * our own player (src/lib/player.tsx, which keeps going across screens), everything else in the
+ * our own player (src/lib/player.tsx, which keeps going across screens), a YouTube video on the TV
+ * (src/screens/Tv.tsx) unless that's off in Settings, everything else in the
  * service's embedded player. A pick with neither shows only the button that opens it in their own service.
  */
 import React from 'react';
 import { Pressable, View } from 'react-native';
-import { playerFor, type Player } from '../../shared/embed';
+import { playerFor, type Player, youtubeId } from '../../shared/embed';
 import type { Me } from '../../shared/types';
 import { type Playable, usePickPlay } from '../lib/pickPlay';
 import { usePlayer } from '../lib/player';
@@ -35,6 +36,7 @@ export interface PinProps {
 export function MediaPlayer({ recId, album, me, pin, open }: { recId: string; album: Playable; me: Services & Pick<Me, 'showTranscripts'>; pin?: PinProps; /** The page was opened to play it. */ open: boolean }) {
   const player = playerFor(album, me);
   if (player?.type === 'audio') return <EpisodePlayer recId={recId} url={player.url} album={album} me={me} transcripts={me.showTranscripts} pin={pin} />;
+  if (me.recordPlayer && youtubeId(album)) return <Watch recId={recId} album={album} me={me} />;
   // An episode that only plays in a service's own player can't be followed or jumped in, but its transcript can still be read and pinned from.
   const reading = album.kind === 'episode' && me.showTranscripts ? <Transcript recId={recId} track={null} mine={false} pin={pin} /> : null;
   if (!player) {
@@ -63,6 +65,11 @@ export function MediaPlayer({ recId, album, me, pin, open }: { recId: string; al
       {reading}
     </View>
   );
+}
+
+/** The way to the TV. */
+function Watch({ recId, album, me }: { recId: string; album: Playable; me: Services }) {
+  return <PlayRow album={album} me={me} play={usePickPlay(recId, album, me)} />;
 }
 
 function EmbedBlock({ player }: { player: Extract<Player, { type: 'embed' }> }) {
@@ -99,7 +106,7 @@ function EpisodePlayer({ recId, url, album, me, transcripts, pin }: { recId: str
   }
   return (
     <View style={{ gap: space.lg }}>
-      {/* The record turns beside its controls, and is the way back to the record player. */}
+      {/* The way back to the tape deck. */}
       {play?.deck ? <PlayRow album={album} me={me} play={play} /> : null}
       <Card>
         <Scrubber position={p.position} duration={p.duration} onSeek={p.seek} />

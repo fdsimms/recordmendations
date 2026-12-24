@@ -159,6 +159,48 @@ export const turntable = {
   drop: '0 14px 28px rgba(0, 0, 0, 0.32)',
 };
 
+/** The tape deck's insides, its keys and what's written on a cassette, the same in either scheme. Its body and the cassette's shell take the album's colors. */
+export const cassette = {
+  /** Behind the door, and the line under it. */
+  well: '#1B1420',
+  shell: '#FFFFFF',
+  tape: '#4B2A22',
+  tapeLit: '#7A4A3C',
+  tapeLine: '#6A3D31',
+  hub: '#FFF8EA',
+  hubMark: '#E2352B',
+  screw: '#33283C',
+  paper: '#FFFDF5',
+  rule: '#BFD0E8',
+  ink: '#23305E',
+  key: '#FBEFD3',
+  keyInk: '#2A2433',
+  shadow: 'rgba(0, 0, 0, 0.5)',
+  digit: '#F7F1E6',
+  /** A pinned comment: its flag on the line, and the bubble it comes up in. */
+  flag: '#FFD84D',
+  onFlag: '#2B1A05',
+};
+
+/** The TV's screen, its dial and the light that comes on, the same in either scheme. */
+export const television = {
+  bezel: '#17111D',
+  /** The tube with nothing on it. */
+  glass: '#232A2A',
+  glassLit: '#46504D',
+  beam: '#FFFFFF',
+  dial: '#F3E6D3',
+  dialShade: '#B99E7C',
+  dialGrip: '#D9C3A2',
+  dialDark: '#2A1A16',
+  tick: '#FFE3CF',
+  aerial: '#C9BEDA',
+  lamp: '#FFDD55',
+  lampOff: '#7A6A66',
+  /** The room with the lights down. */
+  dim: '#000000',
+};
+
 export const font = {
   display: 'BricolageGrotesque_800ExtraBold',
   heading: 'BricolageGrotesque_700Bold',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aimAt, angleOf, angleToward, CENTER, FIRST, grooveOf, INNER, LAST, needleAt, nextSide, nextStep, oneSide, OUTER, sideName, sidesOf, songAt, spotOf, type Side } from '../../shared/turntable.ts';
+import { aimAt, angleOf, angleToward, CENTER, FIRST, grooveOf, INNER, LAST, needleAt, nextSide, nextStep, OUTER, sideName, sidesOf, songAt, spotOf, type Side } from '../../shared/turntable.ts';
 
 const tracks = (...minutes: (number | null)[]) => minutes.map((m) => ({ disc: 1, ms: m === null ? null : m * 60_000 }));
 const album = sidesOf(tracks(3, 4, 5, 3, 4, 5));
@@ -92,11 +92,6 @@ describe('aimAt', () => {
     const end = aimAt(side, 3);
     expect(end.angle).toBe(LAST);
     expect(end.t).toBe(715);
-  });
-  it('lets an episode start a few minutes in', () => {
-    const [talk] = oneSide(3600);
-    expect(aimAt(talk, angleOf(talk, 150)).t).toBeCloseTo(150, 3);
-    expect(aimAt(talk, angleOf(talk, 20)).t).toBe(0);
   });
 });
 

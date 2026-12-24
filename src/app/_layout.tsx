@@ -69,7 +69,7 @@ function RootStack() {
       <Stack.Protected guard={ready}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
         <Stack.Screen name="rec/[id]" options={{ headerShown: false, title: '' }} />
-        <Stack.Screen name="play/[id]" options={{ presentation: 'fullScreenModal', headerShown: false, title: 'Record player' }} />
+        <Stack.Screen name="play/[id]" options={{ presentation: 'fullScreenModal', headerShown: false, title: 'Player' }} />
         <Stack.Screen name="compose" options={{ presentation: 'modal', title: 'New recordmendation', headerLeft: CloseButton }} />
         <Stack.Screen name="group/[id]" options={pushedPage({ title: 'Club' })} />
         <Stack.Screen name="person/[id]" options={pushedPage({ title: '' })} />

@@ -3,14 +3,13 @@
  * router, so an episode keeps playing as you move between screens (the mini player, MiniPlayer.tsx)
  * and, with the screen locked, from the lock screen's own controls. An embedded service player
  * (EmbedPlayer.tsx) is a web page and is not part of this. Where an episode was left is kept per
- * recording (`resumeAt`, shared/embed.ts, decides whether to pick up there).
+ * recording (position.ts).
  */
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
-import { resumeAt } from '../../shared/embed';
 import { stopAppleMusic } from './appleMusic';
 import { useAppleNowPlaying } from './appleNowPlaying';
-import { storage } from './storage';
+import { forgetPosition, SAVE_EVERY, savedPosition, savePosition } from './position';
 
 export interface PlayerTrack {
   /** The recording it belongs to, so its screen knows whether this is the one playing. */
@@ -44,13 +43,6 @@ interface PlayerState {
 
 const Ctx = createContext<PlayerState | null>(null);
 
-const positionKey = (recId: string) => `rec.pos.${recId}`;
-/** The second an episode was left at, or 0. Its length isn't known before the file loads, so only the very start is ruled out. */
-export async function savedPosition(recId: string): Promise<number> {
-  return resumeAt(Number((await storage.get(positionKey(recId)).catch(() => null)) ?? 0), 0);
-}
-/** How often the position is written down, in seconds of playback. */
-const SAVE_EVERY = 5;
 export const RATES = [1, 1.25, 1.5, 2, 0.75];
 
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
@@ -80,7 +72,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const stop = useCallback(() => {
     const t = trackRef.current;
-    if (t && player.currentTime > 0) void storage.set(positionKey(t.recId), String(player.currentTime)).catch(() => undefined);
+    if (t && player.currentTime > 0) savePosition(t.recId, player.currentTime);
     try {
       player.pause();
       player.clearLockScreenControls();
@@ -96,13 +88,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     const t = trackRef.current;
     if (!t) return;
     if (status.didJustFinish) {
-      void storage.remove(positionKey(t.recId)).catch(() => undefined);
+      forgetPosition(t.recId);
       stop();
       return;
     }
     if (status.playing && Math.abs(status.currentTime - savedAt.current) >= SAVE_EVERY) {
       savedAt.current = status.currentTime;
-      void storage.set(positionKey(t.recId), String(status.currentTime)).catch(() => undefined);
+      savePosition(t.recId, status.currentTime);
     }
   }, [status.currentTime, status.playing, status.didJustFinish, stop]);
 

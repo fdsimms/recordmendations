@@ -12,14 +12,15 @@ import { useScheme } from './appearance';
 import { AlbumColorsContext, type Colors, schemes } from './theme';
 
 /** An album's colors in the scheme that's on, or null when its cover hasn't been read: the page then keeps the app's own. */
-export function useAlbumColors(cover: CoverColors | null | undefined): Colors | null {
-  const scheme = useScheme();
+export function useAlbumColors(cover: CoverColors | null | undefined, /** For a page that is dark whatever the scheme: a TV's room. */ always?: 'dark'): Colors | null {
+  const own = useScheme();
+  const scheme = always ?? own;
   return useMemo(() => {
-    if (!cover) return null;
+    if (!cover) return always ? schemes[always] : null;
     const palette = albumPalette(cover, scheme);
     // What the palette doesn't name (shadows, edges) comes from the scheme the page looks like: a dark cover makes a dark page in the light scheme too.
     return { ...schemes[isDark(palette.bg) ? 'dark' : 'light'], ...palette };
-  }, [cover, scheme]);
+  }, [cover, scheme, always]);
 }
 
 export function AlbumTheme({ colors, children }: { colors: Colors | null; children: React.ReactNode }) {

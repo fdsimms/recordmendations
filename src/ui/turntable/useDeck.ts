@@ -5,7 +5,6 @@
  * what follows what, and this carries it out.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
 import { cancelAnimation, Easing, type SharedValue, useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated';
 import { type Aim, aimAt, angleOf, nextSide, nextStep, REST, type Spot } from '../../../shared/turntable';
 import type { DeckSource } from '../../lib/deckSource';
@@ -177,14 +176,10 @@ export function useDeck(source: DeckSource, startOnOpen: boolean): Deck {
     cancel();
     show({ ...spot, on: true, held: null, ended: false });
     raise();
-    // A browser only plays what a click just asked for, so there it can't wait for the needle.
-    const soon = Platform.OS === 'web';
-    if (soon) begin(spot);
-    else landing.current = spot;
+    landing.current = spot;
     carry(angleOf(sideNow(), spot.t), () => {
       lower();
-      if (!soon) begin(spot);
-      else sync();
+      begin(spot);
     });
   };
 
@@ -257,25 +252,19 @@ export function useDeck(source: DeckSource, startOnOpen: boolean): Deck {
   }
 
   // The music's place, as it's read.
-  const { now, left, sides } = source;
+  const { now, sides } = source;
   useEffect(sync, [now?.playing, now?.spot?.side, now?.spot?.t, now === null, sides]);
-
-  // An episode starts where it was left, once that's known.
-  useEffect(() => {
-    if (left && left.t > 0 && !placed.current && !src.current.now) show(left);
-  }, [left]);
 
   // Opened by pressing play: the needle goes down once the page is here.
   const started = useRef(false);
-  const ready = left !== null;
   useEffect(() => {
-    if (!startOnOpen || !ready || started.current) return;
+    if (!startOnOpen || started.current) return;
     const t = setTimeout(() => {
       started.current = true;
       if (!live.current.on && !live.current.held && !live.current.turning) play({ side: live.current.side, t: live.current.t });
     }, OPENED_MS);
     return () => clearTimeout(t);
-  }, [startOnOpen, ready]);
+  }, [startOnOpen]);
 
   // Closing it leaves the music on, and starts what the needle was about to.
   useEffect(

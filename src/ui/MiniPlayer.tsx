@@ -1,7 +1,7 @@
 /**
  * The bar above the tab bar while an episode is playing or paused in our own player: tap it to open
  * the episode, the button to pause or play, and jumps back 15 and forward 30 seconds. It goes away when the episode ends. Hidden on the
- * episode's own screen, which has the full player, and on the record player. Embedded players are web pages and have no bar.
+ * episode's own screen, which has the full player, and on the tape deck. Embedded players are web pages and have no bar.
  * `MiniBar` is the bar itself, which an album playing through Apple Music uses too (AppleMiniPlayer.tsx).
  */
 import { router, usePathname, useSegments } from 'expo-router';

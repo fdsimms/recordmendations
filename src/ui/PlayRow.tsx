@@ -1,12 +1,13 @@
-/** Playing a pick: a record with the play button on its label, and beside it the link to the person's own service. */
+/** Playing a pick: a record with the play button on its label (a cassette or a TV for what goes on those), and beside it the link to the person's own service. */
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, Pressable, View } from 'react-native';
 import { openLink } from '../lib/open';
-import type { PickPlay } from '../lib/pickPlay';
+import { DECK_NAMES, type PickPlay } from '../lib/pickPlay';
 import { useReduceMotion } from '../lib/useReduceMotion';
 import type { Album, Me } from '../../shared/types';
 import { ownPlace } from './Album';
 import { Record } from './AlbumArt';
+import { DeckPicture } from './DeckPicture';
 import { Icon } from './Icon';
 import { Button, T, tap } from './kit';
 import { space, useColors } from './theme';
@@ -56,12 +57,12 @@ export function PlayRow({ album, me, play }: { album: Pick<Album, 'kind' | 'titl
   if (!play) return <OwnPlace album={album} me={me} button />;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
-      <PlayRecord play={play} />
+      {play.deck === 'tape' || play.deck === 'tv' ? <DeckPicture play={play} deck={play.deck} /> : <PlayRecord play={play} />}
       <View style={{ flex: 1, alignItems: 'flex-start' }}>
         <T v="section">
           {play.playing ? 'Playing' : album.kind === 'video' ? 'Watch it here' : 'Play it here'}
         </T>
-        {play.deck && play.playing ? <TextLink label="Open the record player" onPress={play.press} /> : null}
+        {play.deck && play.playing ? <TextLink label={`Open the ${DECK_NAMES[play.deck]}`} onPress={play.press} /> : null}
         <OwnPlace album={album} me={me} />
       </View>
     </View>
