@@ -7,7 +7,7 @@ const mod = requireOptionalNativeModule<{
   status(): AppleMusicStatus;
   authorize(): Promise<AppleMusicStatus>;
   fetch(path: string): Promise<string>;
-  playAlbum(albumId: string, index: number): Promise<void>;
+  playAlbum(albumId: string, index: number, at: number): Promise<void>;
   resume(): Promise<void>;
   skip(by: 1 | -1): Promise<void>;
   pause(): void;

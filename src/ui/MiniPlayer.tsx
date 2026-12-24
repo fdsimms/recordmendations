@@ -1,7 +1,7 @@
 /**
  * The bar above the tab bar while an episode is playing or paused in our own player: tap it to open
  * the episode, the button to pause or play, and jumps back 15 and forward 30 seconds. It goes away when the episode ends. Hidden on the
- * episode's own screen, which has the full player. Embedded players are web pages and have no bar.
+ * episode's own screen, which has the full player, and on the record player. Embedded players are web pages and have no bar.
  * `MiniBar` is the bar itself, which an album playing through Apple Music uses too (AppleMiniPlayer.tsx).
  */
 import { router, usePathname, useSegments } from 'expo-router';
@@ -120,7 +120,7 @@ export function MiniPlayer() {
   const p = usePlayer();
   const path = usePathname();
   const t = p.track;
-  if (!t || path === `/rec/${t.recId}`) return null;
+  if (!t || path.startsWith('/play/') || path === `/rec/${t.recId}`) return null;
   const fraction = p.duration > 0 ? p.position / p.duration : 0;
   return <MiniBar title={t.title} artist={t.artist} artworkUrl={t.artworkUrl} playing={p.playing} fraction={fraction} onOpen={() => router.push(`/rec/${t.recId}`)} onToggle={p.toggle} back={{ label: 'Back 15 seconds', text: '-15', onPress: () => p.skip(-15) }} forward={{ label: 'Forward 30 seconds', text: '+30', onPress: () => p.skip(30) }} onClose={p.stop} />;
 }

@@ -122,6 +122,8 @@ export interface Me extends Person {
   showTranscripts: boolean;
   /** True unless they've turned wrapping off: a pick arrives wrapped, and they open it to see what it is. */
   wrapPicks: boolean;
+  /** True unless they've turned the record player off: a pick that plays in the app plays on one, and otherwise with plain controls. */
+  recordPlayer: boolean;
   /** True until they've picked a name: the app shows the welcome screen first. */
   needsSetup: boolean;
 }

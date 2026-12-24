@@ -45,6 +45,7 @@ export function meView(u: UserRow): Me {
     shareListening: !!u.share_listening,
     showTranscripts: !!u.show_transcripts,
     wrapPicks: !!u.wrap_picks,
+    recordPlayer: !!u.record_player,
     needsSetup: !u.name,
   };
 }

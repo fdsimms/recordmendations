@@ -10,10 +10,11 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-g
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { ClipPath, Defs, G, Image as SvgImage, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { newSheet, shape, TORN_ENOUGH, type Pt, type Scrap } from '../../../shared/tear';
+import { rustle, thump } from '../../lib/haptics';
 import { useColors, wrapping } from '../theme';
 import { throwBits, type Bit, type Box, type Place } from './Flight';
 import { Bow, PaperFace, PaperScrap, Ribbon, useSvgId } from './paper';
-import { between, clamp, DRAWN_AT, overTime, placeOf, rustle, thump, useFrames, type WrapProps } from './shared';
+import { between, clamp, DRAWN_AT, overTime, placeOf, useFrames, type WrapProps } from './shared';
 import { Tag } from './Tag';
 
 /** The strip under the finger reaches out of the sheet by up to this much. */

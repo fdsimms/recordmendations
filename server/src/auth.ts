@@ -35,6 +35,7 @@ export interface UserRow {
   share_listening: number;
   show_transcripts: number;
   wrap_picks: number;
+  record_player: number;
   avatar_color: string | null;
   avatar_emoji: string | null;
   activity_seen_at: string | null;

@@ -6,10 +6,11 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-g
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import type { Pt } from '../../../shared/tear';
+import { rustle, thump } from '../../lib/haptics';
 import { font, size as text, useColors, wrapping } from '../theme';
 import { throwBits, type Box } from './Flight';
 import { useSvgId } from './paper';
-import { clamp, DRAWN_AT, overTime, placeOf, rustle, thump, useFrames, type WrapProps } from './shared';
+import { clamp, DRAWN_AT, overTime, placeOf, useFrames, type WrapProps } from './shared';
 
 const REACH = 130;
 /** The strip starts this far down, and is this tall. */

@@ -79,10 +79,12 @@ export function useSuggestFromMusic(): [boolean | null, (on: boolean) => Promise
 
 // ==== Playing an album in the app ====
 
-/** Plays the album (an Apple Music catalog id) from its track `index`, replacing what was queued. Throws if Apple Music won't play it, as it won't without a subscription. */
-export async function playAppleAlbum(albumId: string, index = 0): Promise<void> {
+/** Plays the album (an Apple Music catalog id) from its track `index`, `at` seconds into it, replacing what was queued. Throws if Apple Music won't play it, as it won't without a subscription. */
+export async function playAppleAlbum(albumId: string, index = 0, at = 0): Promise<void> {
   if (appleMusicAccess() !== 'authorized') throw new Error(DENIED_COPY);
-  await appleMusicNative!.playAlbum(albumId, index);
+  await appleMusicNative!.playAlbum(albumId, index, at);
+  // A player that wasn't ready to be moved starts the song from the top: move it now that it's playing.
+  if (at > 2 && appleMusicNative!.playerState().position < at - 2) appleMusicNative!.seek(at);
 }
 
 export const resumeAppleMusic = () => appleMusicNative!.resume();

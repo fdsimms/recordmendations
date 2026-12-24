@@ -121,6 +121,8 @@ export function SettingsScreen() {
           </View>
           <Divider />
           <Toggle label="Wrap new picks" hint="You open each one to see what it is. Turn this off to see it right away." value={me.wrapPicks} onChange={(wrapPicks) => void save({ wrapPicks })} />
+          <Divider />
+          <Toggle label="Record player" hint="Press play and a pick goes on a record player, where you drag the arm to any part of it. It's for Apple Music albums on the iPhone, and for podcast episodes. Turn this off for plain buttons." value={me.recordPlayer} onChange={(recordPlayer) => void save({ recordPlayer })} />
         </Card>
       </Section>
 

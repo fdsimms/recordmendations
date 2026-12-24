@@ -308,6 +308,10 @@ export const MIGRATIONS = [
   UPDATE deliveries SET opened_at = delivered_at;
   ALTER TABLE users ADD COLUMN wrap_picks INTEGER NOT NULL DEFAULT 1;
   `,
+  `
+  -- Whether pressing play on a pick puts it on the record player (src/ui/turntable), for the picks that play in the app.
+  ALTER TABLE users ADD COLUMN record_player INTEGER NOT NULL DEFAULT 1;
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {

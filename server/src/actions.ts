@@ -128,6 +128,7 @@ export function updateMe(db: DB, user: UserRow, body: Record<string, unknown>, n
     ['shareListening', 'share_listening'],
     ['showTranscripts', 'show_transcripts'],
     ['wrapPicks', 'wrap_picks'],
+    ['recordPlayer', 'record_player'],
   ] as const) {
     if (key in body) {
       sets.push(`${col} = ?`);

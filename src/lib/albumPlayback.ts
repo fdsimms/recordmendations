@@ -4,12 +4,13 @@
  * not allowed yet, the web), so the list stays a plain list. The player card is gone once it is
  * playing: the current track's row carries the controls (src/ui/AlbumTrackControls.tsx).
  */
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { appleAlbumId, applePlayback, currentTrackIndex } from '../../shared/appleMusic';
 import { playerFor } from '../../shared/embed';
 import type { Album, Me } from '../../shared/types';
-import { pauseAppleMusic, playAppleAlbum, resumeAppleMusic, skipAppleMusic, useAppleAccess, useApplePlayer } from './appleMusic';
+import { pauseAppleMusic, playAppleAlbum, resumeAppleMusic, seekAppleMusic, skipAppleMusic, useAppleAccess, useApplePlayer } from './appleMusic';
 import { setAppleNowPlaying } from './appleNowPlaying';
+import { setAppleRefused } from './appleRefused';
 import { notify } from './confirm';
 import { usePlayer } from './player';
 
@@ -22,6 +23,8 @@ export interface AlbumPlayback {
   index: number;
   busy: boolean;
   playTrack: (index: number) => void;
+  /** Plays that track from that second. False when it couldn't, once the person has been told. */
+  playFrom: (index: number, seconds: number) => Promise<boolean>;
   toggle: () => void;
   skip: (by: 1 | -1) => void;
 }
@@ -30,7 +33,8 @@ export function useAlbumPlayback(recId: string, album: Pick<Album, 'kind' | 'tit
   const episode = usePlayer();
   const access = useAppleAccess();
   const [busy, setBusy] = useState(false);
-  const tapped = useRef(-1);
+  /** The track last tapped or heard, which says which one it is when two share a title. */
+  const heard = useRef(-1);
   const player = playerFor(album, me);
   const albumId = album.kind === 'album' && player?.type === 'embed' && player.source === 'Apple Music' ? appleAlbumId(album.links.appleMusic) : null;
   const native = applePlayback(albumId, access) === 'native';
@@ -41,27 +45,44 @@ export function useAlbumPlayback(recId: string, album: Pick<Album, 'kind' | 'tit
     setBusy(true);
     try {
       await action();
+      return true;
     } catch {
       notify("Couldn't play this album here", 'Playing it here needs an active Apple Music subscription. You can still use Open in Apple Music.');
+      return false;
     } finally {
       setBusy(false);
     }
   }, []);
 
-  if (!native || !albumId) return null;
   const current = p?.mine ? p : null;
+  const index = current ? currentTrackIndex(album.tracks.map((t) => t.title), current.title, heard.current) : -1;
+  useEffect(() => {
+    if (index >= 0) heard.current = index;
+  }, [index]);
+  if (!native || !albumId) return null;
+  const start = async (track: number, seconds: number) => {
+    const ok = await run(async () => {
+      // One thing plays at a time: an episode in our own player stops for the album.
+      episode.stop();
+      heard.current = track;
+      await playAppleAlbum(albumId, track, seconds);
+      setAppleNowPlaying({ recId, albumId, title, artist, artworkUrl });
+    });
+    if (!ok) setAppleRefused(albumId);
+    return ok;
+  };
   return {
     current,
-    index: current ? currentTrackIndex(album.tracks.map((t) => t.title), current.title, tapped.current) : -1,
+    index,
     busy,
-    playTrack: (index) =>
-      void run(async () => {
-        // One thing plays at a time: an episode in our own player stops for the album.
-        episode.stop();
-        tapped.current = index;
-        await playAppleAlbum(albumId, index);
-        setAppleNowPlaying({ recId, albumId, title, artist, artworkUrl });
-      }),
+    playTrack: (track) => void start(track, 0),
+    playFrom: (track, seconds) => {
+      if (!current || index !== track) return start(track, seconds);
+      return run(async () => {
+        seekAppleMusic(seconds);
+        await resumeAppleMusic();
+      });
+    },
     toggle: () => {
       if (current?.playing) pauseAppleMusic();
       else void run(resumeAppleMusic);

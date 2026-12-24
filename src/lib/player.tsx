@@ -34,6 +34,7 @@ interface PlayerState {
    */
   load(track: PlayerTrack, startAt?: number): void;
   toggle(): void;
+  pause(): void;
   skip(seconds: number): void;
   seek(seconds: number): void;
   setRate(rate: number): void;
@@ -44,6 +45,10 @@ interface PlayerState {
 const Ctx = createContext<PlayerState | null>(null);
 
 const positionKey = (recId: string) => `rec.pos.${recId}`;
+/** The second an episode was left at, or 0. Its length isn't known before the file loads, so only the very start is ruled out. */
+export async function savedPosition(recId: string): Promise<number> {
+  return resumeAt(Number((await storage.get(positionKey(recId)).catch(() => null)) ?? 0), 0);
+}
 /** How often the position is written down, in seconds of playback. */
 const SAVE_EVERY = 5;
 export const RATES = [1, 1.25, 1.5, 2, 0.75];
@@ -65,12 +70,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (pendingSeek.current !== null && status.isLoaded) {
+    // Asked of the player itself: the web's status says loaded before there's any file, and a second episode's never changes.
+    if (pendingSeek.current !== null && player.isLoaded) {
       const to = pendingSeek.current;
       pendingSeek.current = null;
       if (to > 0) void player.seekTo(to).catch(() => undefined);
     }
-  }, [status.isLoaded, player]);
+  }, [status, player]);
 
   const stop = useCallback(() => {
     const t = trackRef.current;
@@ -113,11 +119,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setTrack(next);
       savedAt.current = 0;
       void (async () => {
-        const saved = Number((await storage.get(positionKey(next.recId)).catch(() => null)) ?? 0);
+        const saved = await savedPosition(next.recId);
         // The person may have picked another episode while that was read.
         if (trackRef.current?.recId !== next.recId) return;
-        // Duration isn't known before the file loads, so only the very start is ruled out here.
-        pendingSeek.current = startAt ?? resumeAt(saved, 0);
+        pendingSeek.current = startAt ?? saved;
         player.replace(next.url);
         player.playbackRate = rate;
         player.play();
@@ -135,6 +140,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (player.playing) player.pause();
     else player.play();
   }, [player]);
+
+  const pause = useCallback(() => player.pause(), [player]);
 
   const seek = useCallback(
     (seconds: number) => {
@@ -155,8 +162,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo<PlayerState>(
-    () => ({ track, playing: status.playing, position: status.currentTime, duration: status.duration, rate, load, toggle, skip, seek, setRate, stop }),
-    [track, status.playing, status.currentTime, status.duration, rate, load, toggle, skip, seek, setRate, stop],
+    () => ({ track, playing: status.playing, position: status.currentTime, duration: status.duration, rate, load, toggle, pause, skip, seek, setRate, stop }),
+    [track, status.playing, status.currentTime, status.duration, rate, load, toggle, pause, skip, seek, setRate, stop],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

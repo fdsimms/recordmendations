@@ -50,8 +50,8 @@ public class AppleMusicModule: Module {
     // album replaces the first. A person with no subscription ends up in playAlbum's catch.
 
     /// Replaces the queue with the album (an Apple Music catalog id) starting at its track `index`
-    /// (0 is the first) and plays it.
-    AsyncFunction("playAlbum") { (albumId: String, index: Int, promise: Promise) in
+    /// (0 is the first), `at` seconds into it, and plays it.
+    AsyncFunction("playAlbum") { (albumId: String, index: Int, at: Double, promise: Promise) in
       guard MusicAuthorization.currentStatus == .authorized else {
         promise.reject("E_NOT_AUTHORIZED", "Apple Music hasn't been allowed.")
         return
@@ -72,6 +72,11 @@ public class AppleMusicModule: Module {
           let player = ApplicationMusicPlayer.shared
           player.queue = ApplicationMusicPlayer.Queue(album: loaded, startingAt: tracks[index])
           PlaybackInfo.albumId = albumId
+          if at > 0 {
+            // Before it plays, so the song's start isn't heard first. playAppleAlbum checks that it took.
+            try await player.prepareToPlay()
+            player.playbackTime = at
+          }
           try await player.play()
           promise.resolve(nil)
         } catch {

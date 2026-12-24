@@ -16,11 +16,12 @@ const LABEL = 44;
 /** One turn, at the speed an LP plays. */
 const TURN_MS = 1800;
 
-/** The record, turning while it plays. All of it is the button. */
+/** The record, turning while it plays. All of it is the button. While it's on the record player it opens that rather than pausing, so it has no pause on it. */
 function PlayRecord({ play }: { play: PickPlay }) {
   const c = useColors();
   const still = useReduceMotion();
   const turn = useRef(new Animated.Value(0)).current;
+  const open = !!play.deck && play.playing;
   useEffect(() => {
     if (!play.playing || still !== false) return;
     turn.setValue(0);
@@ -39,11 +40,13 @@ function PlayRecord({ play }: { play: PickPlay }) {
       style={({ pressed }) => ({ width: DISC, height: DISC, borderRadius: DISC / 2, opacity: pressed ? 0.8 : 1 })}
     >
       <Animated.View style={{ transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
-        <Record size={DISC} hole={false} />
+        <Record size={DISC} hole={open} />
       </Animated.View>
-      <View style={{ position: 'absolute', left: (DISC - LABEL) / 2, top: (DISC - LABEL) / 2, width: LABEL, height: LABEL, borderRadius: LABEL / 2, backgroundColor: c.recordLabel, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={play.playing ? 'pause' : 'play'} size={22} color={c.onRecordLabel} fill={c.onRecordLabel} />
-      </View>
+      {open ? null : (
+        <View style={{ position: 'absolute', left: (DISC - LABEL) / 2, top: (DISC - LABEL) / 2, width: LABEL, height: LABEL, borderRadius: LABEL / 2, backgroundColor: c.recordLabel, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={play.playing ? 'pause' : 'play'} size={22} color={c.onRecordLabel} fill={c.onRecordLabel} />
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -58,6 +61,7 @@ export function PlayRow({ album, me, play }: { album: Pick<Album, 'kind' | 'titl
         <T v="section">
           {play.playing ? 'Playing' : album.kind === 'video' ? 'Watch it here' : 'Play it here'}
         </T>
+        {play.deck && play.playing ? <TextLink label="Open the record player" onPress={play.press} /> : null}
         <OwnPlace album={album} me={me} />
       </View>
     </View>

@@ -70,4 +70,14 @@ describe('profiles', () => {
     expect((await t.call('GET', `/groups/${g}/profile`, cy.session)).status).toBe(404);
     expect((await t.call('GET', `/groups/${g}/profile`, ana.session)).body.albums).toBe(0);
   });
+
+  it('keeps the record player on until someone turns it off, for them alone', async () => {
+    const t = setup();
+    const [ana, ben] = [await t.person('Ana'), await t.person('Ben')];
+    expect((await t.call('GET', '/me', ana.session)).body.recordPlayer).toBe(true);
+    await t.call('PATCH', '/me', ana.session, { recordPlayer: false });
+    await t.call('PATCH', '/me', ana.session, { name: 'Ana B' });
+    expect((await t.call('GET', '/me', ana.session)).body.recordPlayer).toBe(false);
+    expect((await t.call('GET', '/me', ben.session)).body.recordPlayer).toBe(true);
+  });
 });

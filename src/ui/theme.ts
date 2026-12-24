@@ -142,6 +142,23 @@ export const wrapping = {
   stamp: '#FFFBF1',
 };
 
+/** The record player's metal, rubber and shine, the same in either scheme. Its body, its buttons and the record take the album's colors. */
+export const turntable = {
+  platter: '#17131D',
+  platterRim: '#4B4458',
+  metal: '#EDE8F3',
+  metalShade: '#77708A',
+  dark: '#2A2433',
+  pivot: '#B9B2C4',
+  pivotCap: '#D9D2E2',
+  light: '#FFFFFF',
+  shade: '#000000',
+  /** The label that follows the needle while it's held. */
+  bubble: '#FFFBF1',
+  onBubble: '#221C2E',
+  drop: '0 14px 28px rgba(0, 0, 0, 0.32)',
+};
+
 export const font = {
   display: 'BricolageGrotesque_800ExtraBold',
   heading: 'BricolageGrotesque_700Bold',

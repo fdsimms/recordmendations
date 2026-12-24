@@ -1,7 +1,5 @@
 /** What the wrapping paper and the mailer have in common. */
-import * as Haptics from 'expo-haptics';
 import { type RefObject, useRef } from 'react';
-import { Platform } from 'react-native';
 import type { Box, Place } from './Flight';
 import type { Paper } from './paper';
 
@@ -25,18 +23,6 @@ export const DRAWN_AT = 326;
 
 export const between = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-
-let lastRustle = 0;
-/** A tick in the hand as it tears, no faster than can be felt. */
-export function rustle() {
-  if (Platform.OS !== 'ios' || Date.now() - lastRustle < 45) return;
-  lastRustle = Date.now();
-  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-}
-
-export function thump() {
-  if (Platform.OS === 'ios') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-}
 
 /** Calls `draw` at most once a frame, however often the finger moves. */
 export function useFrames(draw: () => void): () => void {
