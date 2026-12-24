@@ -31,7 +31,6 @@ import { reach } from '../ui/Touch';
 
 type Mode = 'albums' | 'podcasts' | 'videos';
 const MODE_SHARE: Record<Mode, ShareKind> = { albums: 'albums', podcasts: 'episodes', videos: 'videos' };
-const MODE_TITLE: Record<Mode, string> = { albums: 'Send an album', podcasts: 'Send an episode', videos: 'Send a video or mix' };
 const MODE_WORDS: Record<Mode, string> = { albums: 'albums', podcasts: 'podcast episodes', videos: 'videos and mixes' };
 const MODE_PLACEHOLDER: Record<Mode, string> = {
   albums: 'Search, or paste an album link',
@@ -259,7 +258,7 @@ export function SendScreen() {
   );
   return (
     <Screen wide topInset corner={accountCorner} keyboard>
-      <T v="display">{MODE_TITLE[mode]}</T>
+      <T v="poster">Send</T>
       {wide ? (
         <Columns main={find} side={<Queue />} />
       ) : (
