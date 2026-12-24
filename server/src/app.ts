@@ -139,6 +139,7 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     endSession(db, c.get('session'));
     return c.json({ ok: true });
   });
+  app.post('/auth/signout-others', async (c) => c.json(act.signOutOthers(db, c.get('user'), c.get('session'), (await body(c)).pushToken, ctx.now())));
 
   // ==== You ====
 

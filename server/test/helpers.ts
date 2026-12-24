@@ -141,6 +141,13 @@ export function setup(opts: { signups?: Ctx['signups']; review?: Ctx['review']; 
     return { session, id: me.body.id as string, name };
   }
 
+  /** Signs in on another device with an account that's already there, and returns that session. */
+  async function signInAgain(email: string) {
+    await call('POST', '/auth/code', undefined, { email });
+    const code = /code is (\d{6})/.exec(mailer.sent.at(-1)!.text)![1];
+    return (await call('POST', '/auth/verify', undefined, { email, code })).body.session as string;
+  }
+
   async function album(appleId: string) {
     return (await call('POST', '/albums/resolve', (await anySession()), { appleId })).body.id as string;
   }
@@ -161,5 +168,5 @@ export function setup(opts: { signups?: Ctx['signups']; review?: Ctx['review']; 
     return g.id as string;
   }
 
-  return { db, clock, mailer, pusher, music, ctx, app, call, person, album, episode, group };
+  return { db, clock, mailer, pusher, music, ctx, app, call, person, signInAgain, album, episode, group };
 }
