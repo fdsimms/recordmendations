@@ -1,7 +1,7 @@
 /** Albums as stored: one row per album, shared by every rec of it, whoever sent it. */
 import type { Album, AlbumKind, Track } from '../../shared/types.ts';
 import type { CoverColors } from '../../shared/albumColors.ts';
-import type { AlbumLinks } from '../../shared/links.ts';
+import { type AlbumLinks, parseMusicLink } from '../../shared/links.ts';
 import { type DB, iso, newId } from './db.ts';
 import type { ResolvedAlbum } from './music.ts';
 
@@ -27,6 +27,21 @@ export interface AlbumRow {
   cover_colors: string | null;
 }
 
+/**
+ * The links an album or episode keeps. One found in Apple's catalog is a single row that every club
+ * shares, so it has only the links the services themselves give it: the page one person pasted
+ * (`other`) isn't kept for everybody else. One that isn't in the catalog, and a video or mix, is that
+ * page, so it keeps it. An Overcast or Pocket Casts episode link saved in `other`, from before they
+ * had fields of their own, moves to its field.
+ */
+export function linksFor(links: AlbumLinks, catalogId: string | null | undefined): AlbumLinks {
+  if (!catalogId || !links.other) return links;
+  const { other, ...rest } = links;
+  const p = parseMusicLink(other);
+  const own = p?.kind === 'episode' && (p.service === 'overcast' || p.service === 'pocketCasts') ? p.service : null;
+  return own && !rest[own] ? { ...rest, [own]: other } : rest;
+}
+
 export function albumFromRow(r: AlbumRow): Album {
   return {
     id: r.id,
@@ -41,7 +56,7 @@ export function albumFromRow(r: AlbumRow): Album {
     genre: r.genre,
     artworkUrl: r.artwork_url,
     trackCount: r.track_count,
-    links: JSON.parse(r.links) as AlbumLinks,
+    links: linksFor(JSON.parse(r.links), r.apple_id ?? r.apple_episode_id),
     tracks: JSON.parse(r.tracks) as Track[],
     coverColors: r.cover_colors ? (JSON.parse(r.cover_colors) as CoverColors) : null,
   };
@@ -88,10 +103,10 @@ export function saveAlbum(db: DB, a: ResolvedAlbum, now: Date): string {
     const id = newId();
     db.prepare(
       'INSERT INTO albums (id, title, artist, year, genre, artwork_url, track_count, apple_id, spotify_id, links, tracks, enriched_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    ).run(id, a.title, a.artist, a.year, a.genre, a.artworkUrl, a.trackCount, a.appleId, a.spotifyId, JSON.stringify(dropEmpty(a.links)), JSON.stringify(a.tracks), iso(now), iso(now));
+    ).run(id, a.title, a.artist, a.year, a.genre, a.artworkUrl, a.trackCount, a.appleId, a.spotifyId, JSON.stringify(linksFor(dropEmpty(a.links), a.appleId)), JSON.stringify(a.tracks), iso(now), iso(now));
     return id;
   }
-  const links = { ...dropEmpty(JSON.parse(row.links)), ...dropEmpty(a.links) };
+  const links = linksFor({ ...dropEmpty(JSON.parse(row.links)), ...dropEmpty(a.links) }, row.apple_id ?? a.appleId);
   const spotifyFree = a.spotifyId && !row.spotify_id && !db.prepare('SELECT 1 FROM albums WHERE spotify_id = ?').get(a.spotifyId);
   const appleFree = a.appleId && !row.apple_id && !db.prepare('SELECT 1 FROM albums WHERE apple_id = ?').get(a.appleId);
   db.prepare(
@@ -132,7 +147,7 @@ function saveEpisode(db: DB, a: ResolvedAlbum, now: Date): string {
   const row = ((a.appleEpisodeId ? db.prepare('SELECT * FROM albums WHERE apple_episode_id = ?').get(a.appleEpisodeId) : undefined) ??
     (a.spotifyId ? db.prepare('SELECT * FROM albums WHERE spotify_id = ?').get(a.spotifyId) : undefined)) as AlbumRow | undefined;
   if (row) {
-    const links = { ...dropEmpty(JSON.parse(row.links)), ...dropEmpty(a.links) };
+    const links = linksFor({ ...dropEmpty(JSON.parse(row.links)), ...dropEmpty(a.links) }, row.apple_episode_id);
     const spotifyFree = a.spotifyId && !row.spotify_id && !db.prepare('SELECT 1 FROM albums WHERE spotify_id = ?').get(a.spotifyId);
     db.prepare('UPDATE albums SET links = ?, spotify_id = COALESCE(spotify_id, ?), artwork_url = COALESCE(artwork_url, ?) WHERE id = ?').run(
       JSON.stringify(links),
@@ -159,7 +174,7 @@ function saveEpisode(db: DB, a: ResolvedAlbum, now: Date): string {
     a.released ?? null,
     a.durationMs ?? null,
     a.description ?? null,
-    JSON.stringify(dropEmpty(a.links)),
+    JSON.stringify(linksFor(dropEmpty(a.links), a.appleEpisodeId)),
     iso(now),
     iso(now),
   );

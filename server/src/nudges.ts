@@ -74,9 +74,9 @@ function tomorrowFor(r: UserRow, now: Date): string {
  * turn in a club). The evening reminder and the status route (dundundun's task) both read it, so
  * they can't disagree. `forName` is the other person, for two people sending to each other.
  */
-function pickFor(db: DB, r: PickRow, tomorrow: string): (Nudge & { forName: string | null }) | null {
+function pickFor(db: DB, r: PickRow, tomorrow: string, now: Date): (Nudge & { forName: string | null }) | null {
   if (r.paused || !isDropDay(tomorrow, r.cadence, r.weekly_day)) return null;
-  if (linedUp(db, r.id, r.g_id) > 0) return null;
+  if (linedUp(db, r.id, r.g_id, now) > 0) return null;
   if (r.mode === 'club') {
     if (r.member_count < 2 || nextClubTurn(db, r.g_id) !== r.id) return null;
     if (db.prepare('SELECT 1 FROM club_days WHERE group_id = ? AND day_key = ?').get(r.g_id, tomorrow)) return null;
@@ -109,7 +109,7 @@ function pickFor(db: DB, r: PickRow, tomorrow: string): (Nudge & { forName: stri
 export function pickDuties(db: DB, userId: string, now: Date): (Nudge & { forName: string | null; groupName: string })[] {
   const rows = db.prepare(`${PICK_ROWS} WHERE u.id = ?`).all(userId) as unknown as PickRow[];
   return rows.flatMap((r) => {
-    const pick = pickFor(db, r, tomorrowFor(r, now));
+    const pick = pickFor(db, r, tomorrowFor(r, now), now);
     return pick ? [{ ...pick, groupName: r.g_name }] : [];
   });
 }
@@ -121,7 +121,7 @@ export function dueNudges(db: DB, now: Date): Nudge[] {
     if (wallClock(now, r.time_zone).hour < NUDGE_HOUR) continue;
     const tomorrow = tomorrowFor(r, now);
     if (db.prepare('SELECT 1 FROM nudges_sent WHERE user_id = ? AND group_id = ? AND day_key = ?').get(r.id, r.g_id, tomorrow)) continue;
-    const pick = pickFor(db, r, tomorrow);
+    const pick = pickFor(db, r, tomorrow, now);
     if (pick) out.push({ userId: pick.userId, groupId: pick.groupId, dayKey: pick.dayKey, title: pick.title, body: pick.body });
   }
   return out;

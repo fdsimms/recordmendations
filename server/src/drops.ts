@@ -69,8 +69,25 @@ export function groupSettings(db: DB, groupId: string): GroupSettings | undefine
 }
 
 /** Whether a club has already had a rec's album as a day's pick, for use in a WHERE. `rec` is the recs row's alias. */
-export const clubHadAlbumSql = (rec: string) =>
+const clubHadAlbumSql = (rec: string) =>
   `EXISTS (SELECT 1 FROM club_days had JOIN recs hr ON hr.id = had.rec_id WHERE had.group_id = ${rec}.group_id AND hr.album_id = ${rec}.album_id)`;
+
+/**
+ * The day a club had an album as its pick, and whether `viewer` may be told. While that pick is still on its
+ * way to them (it goes out in each time zone's own morning) it's a surprise, so nothing they see or are
+ * told can depend on it: they may line the same album up, and it leaves their queue once theirs arrives.
+ */
+export function clubHadAlbum(db: DB, groupId: string, albumId: string, viewer: string, now: Date): { dayKey: string; known: boolean } | null {
+  const days = db
+    .prepare('SELECT c.day_key, c.rec_id, r.sender_id FROM club_days c JOIN recs r ON r.id = c.rec_id WHERE c.group_id = ? AND r.album_id = ? ORDER BY c.day_key')
+    .all(groupId, albumId) as { day_key: string; rec_id: string; sender_id: string }[];
+  if (!days.length) return null;
+  const me = db.prepare('SELECT time_zone, drop_hour FROM users WHERE id = ?').get(viewer) as { time_zone: string; drop_hour: number };
+  const known = days.find(
+    (d) => d.sender_id === viewer || !!db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ? AND user_id = ?').get(d.rec_id, viewer) || clubDayOver(now, me, d.day_key),
+  );
+  return { dayKey: (known ?? days[0]).day_key, known: !!known };
+}
 
 /**
  * Whether a day's club pick can still reach everyone it's for. Once the day is over for anyone but

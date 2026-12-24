@@ -106,21 +106,26 @@ export class Clock {
   }
 }
 
-export function setup(opts: { signups?: Ctx['signups']; review?: Ctx['review'] } = {}) {
+export function setup(opts: { signups?: Ctx['signups']; review?: Ctx['review']; onFly?: boolean } = {}) {
   const db = openDb();
   const clock = new Clock();
   const mailer = new LogMailer(true);
   const pusher = new LogPusher(true);
   const music = new FakeMusic();
-  const ctx: Ctx = { db, mailer, pusher, vapidPublicKey: null, music, webUrl: 'https://app.example/', signups: opts.signups ?? { inviteOnly: false, allowed: [] }, review: opts.review ?? null, reportsTo: 'reports@example.com', now: clock.now };
+  const ctx: Ctx = { db, mailer, pusher, vapidPublicKey: null, music, webUrl: 'https://app.example/', signups: opts.signups ?? { inviteOnly: false, allowed: [] }, review: opts.review ?? null, reportsTo: 'reports@example.com', onFly: opts.onFly ?? false, now: clock.now };
   const app = createApp(ctx);
 
-  async function call<T = any>(method: string, path: string, session?: string, body?: unknown): Promise<{ status: number; body: T }> {
-    const res = await app.request(path, {
-      method,
-      headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: `Bearer ${session}` } : {}) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+  /** `from` is where the request comes from: the address Fly's proxy names, or the connection's own. */
+  async function call<T = any>(method: string, path: string, session?: string, body?: unknown, from: { fly?: string; socket?: string } = {}): Promise<{ status: number; body: T }> {
+    const res = await app.request(
+      path,
+      {
+        method,
+        headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: `Bearer ${session}` } : {}), ...(from.fly ? { 'Fly-Client-IP': from.fly } : {}) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      },
+      { incoming: { socket: { remoteAddress: from.socket } } },
+    );
     return { status: res.status, body: (await res.json()) as T };
   }
 

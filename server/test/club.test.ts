@@ -130,9 +130,46 @@ describe('album club', () => {
     await todayFor(t, ana);
     const direct = await t.call('POST', '/recs', dee.session, { groupId: g, albumId: await t.album('1003'), toUserId: ana.id });
     expect((await t.call('GET', `/recs/${direct.body.id}`, dee.session)).body.to).toBeNull();
+    await todayFor(t, dee);
     const again = await t.call('POST', '/recs', dee.session, { groupId: g, albumId: (await t.call('GET', `/recs/${ben1.id}`, ana.session)).body.album.id });
     expect(again.status).toBe(409);
     expect(again.body.error).toBe('The club already had this album on Dec 1, 2026.');
+  });
+
+  it('lets someone line up the album that is on its way to them, and says nothing until it arrives', async () => {
+    const t = setup();
+    const ana = await t.person('Ana', { timeZone: 'America/New_York' });
+    const piotr = await t.person('Piotr', { timeZone: 'Europe/Warsaw' });
+    const ben = await t.person('Ben');
+    const g = await t.group('Work', [ana, piotr, ben]);
+    await t.call('PATCH', `/groups/${g}/settings`, ana.session, { mode: 'club' });
+    t.clock.set('2026-12-01T03:00:00Z');
+    const blue = await t.album('1001');
+    await t.call('POST', '/recs', ana.session, { groupId: g, albumId: blue });
+    t.clock.set('2026-12-01T06:30:00Z'); // 7:30 AM in Warsaw, 1:30 AM in New York
+    expect((await todayFor(t, piotr)).today.album.title).toBe('Blue');
+    // Piotr has it, so Piotr is told. Ben gets it in a few hours: the answer is the same as for any other album.
+    expect((await t.call('POST', '/recs', piotr.session, { groupId: g, albumId: blue })).body.error).toBe('The club already had this album on Dec 1, 2026.');
+    const bens = await t.call('POST', '/recs', ben.session, { groupId: g, albumId: blue });
+    expect(bens).toMatchObject({ status: 200, body: { deliveredNow: false } });
+    const queue = async () => (await t.call('GET', '/queue', ben.session)).body.map((q: { album: { title: string } }) => q.album.title);
+    expect(await queue()).toEqual(['Blue']);
+    t.clock.set('2026-12-01T12:30:00Z'); // 7:30 AM in New York
+    expect((await todayFor(t, ben)).today).toMatchObject({ album: { title: 'Blue' }, from: { name: 'Ana' } });
+    expect(await queue()).toEqual([]);
+    expect((await t.call('POST', '/recs', ben.session, { groupId: g, albumId: blue })).status).toBe(409);
+    // The one Ben lined up never goes out.
+    t.clock.set('2026-12-02T13:00:00Z');
+    expect((await todayFor(t, piotr)).today).toBeNull();
+  });
+
+  it('tells someone about an album the club had on a day they missed', async () => {
+    const { t, g, ana, dee, ben1 } = await club();
+    t.clock.set('2026-12-01T13:00:00Z');
+    await todayFor(t, ana);
+    const albumId = (await t.call('GET', `/recs/${ben1.id}`, ana.session)).body.album.id;
+    t.clock.set('2026-12-02T01:00:00Z'); // 8 PM in New York: Dee never opened the app, and the day's window is over
+    expect((await t.call('POST', '/recs', dee.session, { groupId: g, albumId })).body.error).toBe('The club already had this album on Dec 1, 2026.');
   });
 
   it('takes a pick out of the queue once its turn comes', async () => {

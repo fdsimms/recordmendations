@@ -361,14 +361,23 @@ export type ReportReason = (typeof REPORT_REASONS)[number]['value'];
 export const REPORT_KINDS = ['comment', 'review', 'rec', 'person'] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
+/** The most reports one person can send in a day. Each is an email for someone to read. */
+export const REPORTS_PER_DAY = 20;
+
 /** A report an admin sees for their group. Who reported it is left out on purpose. */
 export interface GroupReport {
   id: string;
   kind: ReportKind;
   reason: ReportReason;
+  /** What the person reporting it told us; empty while `waitsFor` holds back what it's about. */
   details: string;
-  /** What was written, copied when it was reported. */
+  /** What was written, copied when it was reported; empty while `waitsFor` holds it back. */
   excerpt: string;
+  /**
+   * What this admin can't see in the club yet, so can't read here either: an album that hasn't reached
+   * them, or others' notes until they've rated it (or listened, in a club without ratings).
+   */
+  waitsFor: 'album' | 'rating' | 'listening' | null;
   /** The person it's about; null when they've since left the app. */
   about: Person | null;
   createdAt: string;

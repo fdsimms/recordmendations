@@ -14,6 +14,7 @@ import { isWebToken, parseWebToken, pushTo } from './push.ts';
 import { getAlbum } from './albums.ts';
 import { hasBlocked } from './blocks.ts';
 import { recordDeparture } from './departures.ts';
+import { clubHadAlbum } from './drops.ts';
 import { clearListening } from './listening.ts';
 import { pinnedMoment } from './transcripts.ts';
 import { blockedWordMessage, hasBlockedWord } from './wordFilter.ts';
@@ -338,7 +339,7 @@ type NewRec = { groupId?: unknown; albumId?: unknown; toUserId?: unknown; note?:
  */
 export function addRec(db: DB, user: UserRow, body: NewRec & { replaces?: unknown }, now: Date): { id: string; replaced: boolean } {
   return tx(db, () => {
-    const old = body.replaces ? linedUpRecs(db, user.id, String(body.groupId ?? '')).find((r) => r.id === body.replaces) : undefined;
+    const old = body.replaces ? linedUpRecs(db, user.id, String(body.groupId ?? ''), now).find((r) => r.id === body.replaces) : undefined;
     if (old) removeRec(db, user, old.id, now);
     return { id: lineUp(db, user, body, now, old?.position), replaced: !!old };
   });
@@ -357,7 +358,7 @@ function lineUp(db: DB, user: UserRow, body: NewRec, now: Date, place?: number):
     throw new HttpError(409, `${g.name} only shares ${sharesPhrase(shares)}. Whoever started it can change that on the club's page.`);
   }
   const club = g.mode === 'club';
-  const lined = linedUp(db, user.id, groupId);
+  const lined = linedUp(db, user.id, groupId, now);
   if (place === undefined && lined >= QUEUE_MAX) {
     const others = db.prepare('SELECT u.name, u.email FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.user_id != ?').all(groupId, user.id) as {
       name: string | null;
@@ -375,10 +376,8 @@ function lineUp(db: DB, user: UserRow, body: NewRec, now: Date, place?: number):
   const favorites = trackKeys(body.favoriteTracks ?? [], getAlbum(db, albumId).tracks.map(trackKey));
   const lines = trackLines(body.favoriteLines, favorites);
   if (club) {
-    const had = db
-      .prepare('SELECT c.day_key FROM club_days c JOIN recs r ON r.id = c.rec_id WHERE c.group_id = ? AND r.album_id = ? ORDER BY c.day_key LIMIT 1')
-      .get(groupId, albumId) as { day_key: string } | undefined;
-    if (had) throw new HttpError(409, `The club already had this ${kindNoun(kind)} on ${shortDate(had.day_key)}.`);
+    const had = clubHadAlbum(db, groupId, albumId, user.id, now);
+    if (had?.known) throw new HttpError(409, `The club already had this ${kindNoun(kind)} on ${shortDate(had.dayKey)}.`);
     const queued = db
       .prepare('SELECT 1 FROM recs r WHERE r.group_id = ? AND r.sender_id = ? AND r.album_id = ? AND r.withdrawn_at IS NULL AND NOT EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = r.id)')
       .get(groupId, user.id, albumId);
@@ -386,11 +385,12 @@ function lineUp(db: DB, user: UserRow, body: NewRec, now: Date, place?: number):
   } else if (to) {
     const had = db
       .prepare(
-        `SELECT d.day_key, s.name, s.email FROM deliveries d JOIN recs r ON r.id = d.rec_id JOIN users s ON s.id = r.sender_id
+        `SELECT d.rec_id, d.day_key, s.name, s.email FROM deliveries d JOIN recs r ON r.id = d.rec_id JOIN users s ON s.id = r.sender_id
          WHERE d.user_id = ? AND d.group_id = ? AND r.album_id = ?`,
       )
-      .get(to, groupId, albumId) as { day_key: string; name: string | null; email: string } | undefined;
-    if (had) throw new HttpError(409, `They already got this ${kindNoun(kind)} from ${displayName(had)} on ${shortDate(had.day_key)}.`);
+      .get(to, groupId, albumId) as { rec_id: string; day_key: string; name: string | null; email: string } | undefined;
+    // Who sent it, and when, only for someone it has reached too: it may be on its way to them.
+    if (had) throw new HttpError(409, `They already got this ${kindNoun(kind)}${canSeeRec(db, recRow(db, had.rec_id)!, user.id) ? ` from ${displayName(had)} on ${shortDate(had.day_key)}` : ''}.`);
     const queued = db
       .prepare('SELECT 1 FROM recs WHERE group_id = ? AND sender_id = ? AND album_id = ? AND withdrawn_at IS NULL AND (to_user_id = ? OR to_user_id IS NULL) AND NOT EXISTS (SELECT 1 FROM deliveries WHERE rec_id = recs.id AND user_id = ?)')
       .get(groupId, user.id, albumId, to, to);

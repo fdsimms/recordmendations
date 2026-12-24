@@ -6,6 +6,7 @@
  * other person to the Recommendee on its Recommend Date. Importing the same file again adds nothing.
  * Artwork and tracks are filled in afterwards, a few albums a minute (`enrichAlbums`).
  */
+import { linksFor } from './albums.ts';
 import type { Ctx } from './context.ts';
 import { type DB, iso, newId, tx } from './db.ts';
 import { HttpError } from './errors.ts';
@@ -192,12 +193,12 @@ export async function enrichAlbums(ctx: Ctx, limit = 5) {
     tx(db, () => {
       db.prepare('UPDATE albums SET enriched_at = ? WHERE id = ?').run(iso(ctx.now()), a.id);
       if (!full || !appleId) return;
-      const links = { ...full.links, ...JSON.parse(a.links) };
+      const links = linksFor({ ...full.links, ...JSON.parse(a.links) }, appleId);
       const existing = db.prepare('SELECT id, links, spotify_id FROM albums WHERE apple_id = ?').get(appleId) as { id: string; links: string; spotify_id: string | null } | undefined;
       if (existing) {
         db.prepare('UPDATE recs SET album_id = ? WHERE album_id = ?').run(existing.id, a.id);
         db.prepare('DELETE FROM albums WHERE id = ?').run(a.id);
-        db.prepare('UPDATE albums SET links = ?, spotify_id = COALESCE(spotify_id, ?) WHERE id = ?').run(JSON.stringify({ ...JSON.parse(existing.links), ...JSON.parse(a.links) }), a.spotify_id, existing.id);
+        db.prepare('UPDATE albums SET links = ?, spotify_id = COALESCE(spotify_id, ?) WHERE id = ?').run(JSON.stringify(linksFor({ ...JSON.parse(existing.links), ...JSON.parse(a.links) }, appleId)), a.spotify_id, existing.id);
         return;
       }
       db.prepare(
