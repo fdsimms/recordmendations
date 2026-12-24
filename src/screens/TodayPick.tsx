@@ -21,7 +21,7 @@ import { ListenedToggle } from '../ui/CheckBox';
 import { CoverHero } from '../ui/CoverHero';
 import { Icon } from '../ui/Icon';
 import { Button, Card, Column, Divider, Row, T } from '../ui/kit';
-import { Byline, Note } from '../ui/Note';
+import { Said } from '../ui/Note';
 import { PlayRow } from '../ui/PlayRow';
 import { Stars } from '../ui/Stars';
 import { radius, space, useColors, useIsWide } from '../ui/theme';
@@ -87,8 +87,7 @@ export function TodayPick({ d, first, label, onChange, children }: { d: Delivery
       <Column style={{ paddingTop: space.lg }}>
         <Pressable onPress={open} accessible={false} style={{ gap: space.lg }}>
           <AlbumFacts album={d.album} short />
-          <Note note={d.note} meaning={d.meaning} />
-          <Byline who={d.from} lines={d.toEveryone && !d.club ? ['Picked this for everyone'] : []} />
+          <Said note={d.note} meaning={d.meaning} who={d.from} lines={d.toEveryone && !d.club ? ['Picked this for everyone'] : []} />
         </Pressable>
         <PlayRow album={d.album} me={me} play={play} />
         <Divider />

@@ -26,7 +26,7 @@ import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Column, Columns, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { Spot, useLanding } from '../ui/Landing';
 import { ReportButton, ReportSheet } from '../ui/Moderation';
-import { Byline, Note } from '../ui/Note';
+import { Said } from '../ui/Note';
 import { BarButton, PageBar, usePageBarHeight } from '../ui/PageBar';
 import { useTitleOnScroll } from '../ui/ScrolledTitle';
 import { Stars, ratingWord } from '../ui/Stars';
@@ -93,16 +93,15 @@ export function RecScreen() {
   const ratings = data.reviews.map((r) => r.rating).filter((n): n is number => !!n);
 
   const said = (
-    <>
-      <Note note={data.note} meaning={data.meaning} />
-      <Byline
-        who={data.from}
-        name={isSender ? 'You' : data.from.name}
-        lines={[pickedFor(data, me.id), ...(mine ? [arrivedLabel(mine.dayKey, todayKey)] : [])]}
-        onPress={() => router.push(`/person/${data.from.id}`)}
-        label={`${isSender ? 'You' : data.from.name}. ${pickedFor(data, me.id)}. Open profile.`}
-      />
-    </>
+    <Said
+      note={data.note}
+      meaning={data.meaning}
+      who={data.from}
+      name={isSender ? 'You' : data.from.name}
+      lines={[pickedFor(data, me.id), ...(mine ? [arrivedLabel(mine.dayKey, todayKey)] : [])]}
+      onPress={() => router.push(`/person/${data.from.id}`)}
+      label={`${isSender ? 'You' : data.from.name}. ${pickedFor(data, me.id)}. Open profile.`}
+    />
   );
 
   // On a wide window the album and its tracks sit beside your review and the conversation.
