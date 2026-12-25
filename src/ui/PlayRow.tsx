@@ -1,4 +1,4 @@
-/** Playing a pick: a record with the play button on its label (a cassette or a TV for what goes on those), and beside it the link to the person's own service. */
+/** Playing a pick: a record with the play button on its label (a cassette or a TV for what goes on those), and beside it the ways to open it, a row each, together in one panel. */
 import React, { useEffect, useRef } from 'react';
 import { ActivityIndicator, Animated, Easing, Platform, Pressable, View } from 'react-native';
 import { openLink } from '../lib/open';
@@ -11,10 +11,11 @@ import { DeckPicture } from './DeckPicture';
 import { Icon } from './Icon';
 import { AddToUpNext } from './AddToUpNext';
 import { Button, T, tap } from './kit';
-import { space, useColors } from './theme';
+import { PanelRow } from './PanelRow';
+import { radius, space, useColors } from './theme';
 
-const DISC = 92;
-const LABEL = 44;
+export const DISC = 84;
+const LABEL = 40;
 /** One turn, at the speed an LP plays. */
 const TURN_MS = 1800;
 
@@ -56,19 +57,24 @@ function PlayRecord({ play }: { play: PickPlay }) {
 
 /** `play` is null for a pick that can't play here, which leaves only the button that opens it. */
 export function PlayRow({ album, me, play }: { album: Pick<Album, 'kind' | 'title' | 'artist' | 'links'>; me: Pick<Me, 'service' | 'podcastService'>; play: PickPlay | null }) {
+  const c = useColors();
   if (!play) return <OwnPlace album={album} me={me} button />;
+  const { deck, open } = play;
+  const own = ownPlace(album, me);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
-      {play.deck === 'tape' || play.deck === 'tv' ? <DeckPicture play={play} deck={play.deck} /> : <PlayRecord play={play} />}
-      <View style={{ flex: 1, alignItems: 'flex-start' }}>
-        {play.deck && play.open ? <TextLink label={`Open the ${DECK_NAMES[play.deck]}`} onPress={play.open} /> : null}
-        <OwnPlace album={album} me={me} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingLeft: space.md, borderRadius: radius.md, backgroundColor: c.fill }}>
+      <View style={{ paddingVertical: space.sm }}>{deck === 'tape' || deck === 'tv' ? <DeckPicture play={play} deck={deck} /> : <PlayRecord play={play} />}</View>
+      <View style={{ flex: 1, alignSelf: 'stretch' }}>
+        {deck && open ? <PanelRow label={`Open the ${DECK_NAMES[deck]}`} icon="chevronRight" line={false} role="button" onPress={open} /> : null}
+        <PanelRow label={own.label} hint={own.hint} icon="external" line={!!(deck && open)} role="link" onPress={() => void openLink(own.url)} />
+        {own.original ? <PanelRow label="Original link" icon="external" line role="link" onPress={() => void openLink(own.original!)} /> : null}
+        <AddToUpNext panel />
       </View>
     </View>
   );
 }
 
-/** Opening it in the person's own service: a big button where that's the way to hear it, an underlined link beside a player. */
+/** Opening it in the person's own service: a big button where that's the way to hear it, an underlined link under a player that's showing. */
 export function OwnPlace({ album, me, button }: { album: Pick<Album, 'kind' | 'title' | 'artist' | 'links'>; me: Pick<Me, 'service' | 'podcastService'>; button?: boolean }) {
   const own = ownPlace(album, me);
   return (

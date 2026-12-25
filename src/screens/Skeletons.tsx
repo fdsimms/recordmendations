@@ -7,11 +7,15 @@
 import React from 'react';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
+import { useAppleAccess } from '../lib/appleMusic';
+import { useMe } from '../lib/session';
 import { CheckBox } from '../ui/CheckBox';
 import { INSET, OVERLAP, useCoverSize } from '../ui/CoverHero';
 import { Icon, Star } from '../ui/Icon';
 import { Card, Column, Columns, Divider, Row, Section, T } from '../ui/kit';
 import { CHISELS } from '../ui/marks';
+import { PANEL_ROW } from '../ui/PanelRow';
+import { DISC } from '../ui/PlayRow';
 import { ResultRowBones } from '../ui/ResultRow';
 import { Bone, Skeleton, TextBone } from '../ui/Skeleton';
 import { TapeDeckWaiting } from '../ui/tape/TapeDeck';
@@ -390,6 +394,40 @@ export function GroupSkeleton() {
 
 // ==== A pick ====
 
+/** Playing it (`PlayRow`): the record's panel, or the big button for YouTube Music, which seldom has a player here. */
+function PlayBones() {
+  const c = useColors();
+  const me = useMe();
+  const access = useAppleAccess();
+  if (me.service === 'youtubeMusic') {
+    return (
+      <>
+        <WideButton />
+        {/* Add to Up next */}
+        <Row gap={space.sm} style={{ minHeight: 44 }}>
+          <Bone width={20} height={20} />
+          <TextBone width={112} />
+        </Row>
+      </>
+    );
+  }
+  // The record player, their own service, and Up next. The first is there only for an album that goes on it.
+  const rows = me.recordPlayer && me.service === 'appleMusic' && access === 'authorized' ? [156, 144, 104] : [144, 104];
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingLeft: space.md, borderRadius: radius.md, backgroundColor: c.fill }}>
+      <Face size={DISC} />
+      <View style={{ flex: 1 }}>
+        {rows.map((width, i) => (
+          <Row key={i} style={{ minHeight: PANEL_ROW, paddingRight: space.lg, justifyContent: 'space-between', borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: c.border }}>
+            <TextBone width={width} style={{ flexShrink: 1 }} />
+            <Bone width={18} height={18} />
+          </Row>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 /** An album's page: the cover from edge to edge, its marks, who picked it, play and the songs, then your take. The page is `bleed` on a phone, like the real one. */
 export function RecSkeleton() {
   const c = useColors();
@@ -409,12 +447,7 @@ export function RecSkeleton() {
           <TextBone v="small" width={44} />
         </Row>
         <SaidBones />
-        <WideButton />
-        {/* Add to Up next */}
-        <Row gap={space.sm} style={{ minHeight: 44 }}>
-          <Bone width={20} height={20} />
-          <TextBone width={112} />
-        </Row>
+        <PlayBones />
       </Column>
     </View>
   );
