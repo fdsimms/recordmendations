@@ -1,11 +1,11 @@
 /**
  * Brings the old Recordmendations history (a CSV exported from its Airtable table) into a group of
- * two, once. It only ever mattered to Frankie and Brittany, so it's a script rather than a feature:
+ * two, once. It only matters to the two people who used that app, so it's a script rather than a feature:
  * README.md, "Bringing over the old app", says how to run it on the server. Importing the same file
  * again adds nothing; artwork fills in afterwards on the server's minute job.
  *
  *   node server/scripts/import-airtable.ts export.csv --db /data/recordmendations.db --group "Us" \
- *     --person "Frankie=frankie@example.com" --person "Brittany=brittany@example.com" [--dry-run]
+ *     --person "Frankie=frankie@example.com" --person "Maya=maya@example.com" [--dry-run]
  *
  * --person maps each name in the file's Recommendee column to the email of someone in the group.
  */
@@ -22,7 +22,7 @@ const args = process.argv.slice(2);
 const file = args.find((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--'));
 const flag = (name: string) => args.flatMap((a, i) => (a === `--${name}` && args[i + 1] ? [args[i + 1]] : []));
 const groupArg = flag('group')[0];
-if (!file || !groupArg) fail('Usage: node server/scripts/import-airtable.ts export.csv --db /data/recordmendations.db --group "Us" --person "Frankie=you@example.com" --person "Brittany=her@example.com" [--dry-run]');
+if (!file || !groupArg) fail('Usage: node server/scripts/import-airtable.ts export.csv --db /data/recordmendations.db --group "Us" --person "Frankie=you@example.com" --person "Maya=them@example.com" [--dry-run]');
 
 const csv = readFileSync(file, 'utf8');
 const { rows, people: names, skipped } = readAirtableCsv(csv);

@@ -1,7 +1,7 @@
 /**
  * The evening-before reminder that someone's pick is due and they have nothing lined up: at 7 PM
  * their time, for an album day tomorrow. Only where there's one person whose pick it is:
- * - two people sending each other albums: "Brittany's album tomorrow is up to you";
+ * - two people sending each other albums: "Maya's album tomorrow is up to you";
  * - an album club: the member whose turn comes next ("Your turn in Team Tunes tomorrow").
  * A bigger group where everyone gets their own album has no single "your turn", so no reminder there.
  * Each one is sent once (nudges_sent), however often the timer runs, and can be turned off in Settings.

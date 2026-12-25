@@ -5,29 +5,29 @@ describe('the daily drop', () => {
   it('gives a queued album right away to someone with nothing yet today, then one a day', async () => {
     const t = setup();
     const frankie = await t.person('Frankie');
-    const brittany = await t.person('Brittany');
-    const g = await t.group('Us', [frankie, brittany]);
+    const maya = await t.person('Maya');
+    const g = await t.group('Us', [frankie, maya]);
     const ids = [await t.album('1000'), await t.album('1001'), await t.album('1002')];
-    const first = await t.call('POST', '/recs', frankie.session, { groupId: g, albumId: ids[0], toUserId: brittany.id, note: 'For your walk' });
+    const first = await t.call('POST', '/recs', frankie.session, { groupId: g, albumId: ids[0], toUserId: maya.id, note: 'For your walk' });
     expect(first.body.deliveredNow).toBe(true);
-    await t.call('POST', '/recs', frankie.session, { groupId: g, albumId: ids[1], toUserId: brittany.id });
+    await t.call('POST', '/recs', frankie.session, { groupId: g, albumId: ids[1], toUserId: maya.id });
     await t.call('POST', '/recs', frankie.session, { groupId: g, albumId: ids[2] }); // to everyone
 
-    let today = (await t.call('GET', '/today', brittany.session)).body;
+    let today = (await t.call('GET', '/today', maya.session)).body;
     expect(today.groups[0].today.album.title).toBe('In Rainbows');
     expect(today.groups[0].today.note).toBe('For your walk');
     expect(today.groups[0].waiting).toEqual([{ from: { id: frankie.id, name: 'Frankie', avatar: { color: null, emoji: null } }, count: 2 }]);
-    expect(t.pusher.sent.filter((p) => p.to.includes('Brittany'))).toHaveLength(1);
+    expect(t.pusher.sent.filter((p) => p.to.includes('Maya'))).toHaveLength(1);
 
     // 6 AM the next morning in New York: still yesterday's album.
     t.clock.set('2026-12-02T11:00:00Z');
-    today = (await t.call('GET', '/today', brittany.session)).body;
+    today = (await t.call('GET', '/today', maya.session)).body;
     expect(today.dayKey).toBe('2026-12-01');
     expect(today.groups[0].today.album.title).toBe('In Rainbows');
 
     // 7 AM: the next one, in the order Frankie queued them.
     t.clock.set('2026-12-02T12:00:00Z');
-    today = (await t.call('GET', '/today', brittany.session)).body;
+    today = (await t.call('GET', '/today', maya.session)).body;
     expect(today.groups[0].today.album.title).toBe('Blue');
     expect(today.backlog.map((d: any) => d.album.title)).toEqual(['In Rainbows']);
   });

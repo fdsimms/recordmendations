@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Recordmendations: one album a day between Frankie and Brittany (or a small group). README.md says
+Recordmendations: one album a day between two people (or a small group). README.md says
 what it does and how it's built. Expo specifics are in AGENTS.md:
 
 @AGENTS.md

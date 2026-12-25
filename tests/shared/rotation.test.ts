@@ -5,7 +5,7 @@ const rec = (recId: string, senderId: string, position: number, createdAt = '202
 
 describe('pickNextRec', () => {
   it('takes the top of the only sender’s queue', () => {
-    expect(pickNextRec([rec('b', 'frankie', 2), rec('a', 'frankie', 1)], new Map(), ['frankie', 'brittany'])?.recId).toBe('a');
+    expect(pickNextRec([rec('b', 'frankie', 2), rec('a', 'frankie', 1)], new Map(), ['frankie', 'maya'])?.recId).toBe('a');
   });
 
   it('gives nothing when nothing is lined up', () => {
