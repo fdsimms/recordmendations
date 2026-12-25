@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatClock, playerFor, resumeAt } from '../../shared/embed.ts';
+import { formatClock, playerFor, resumeAt, secondsAt } from '../../shared/embed.ts';
 import type { AlbumLinks } from '../../shared/links.ts';
 
 const SPOTIFY_ALBUM = 'https://open.spotify.com/album/5vkqYmiPBYLaalcmjujWxK';
@@ -73,5 +73,14 @@ describe('formatClock and resumeAt', () => {
     expect(resumeAt(3, 3600)).toBe(0);
     expect(resumeAt(3595, 3600)).toBe(0);
     expect(resumeAt(500, 0)).toBe(500);
+  });
+});
+
+describe('secondsAt', () => {
+  it('reads the place under the finger, held to the ends of the bar', () => {
+    expect(secondsAt(50, 200, 154)).toBe(38.5);
+    expect(secondsAt(-20, 200, 154)).toBe(0);
+    expect(secondsAt(260, 200, 154)).toBe(154);
+    expect(secondsAt(50, 0, 154)).toBe(0);
   });
 });
