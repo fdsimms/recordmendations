@@ -1,7 +1,7 @@
 /**
  * The bar above the tab bar while an episode is playing or paused in our own player: tap it to open
- * the episode, the button to pause or play, and jumps back 15 and forward 30 seconds. It goes away when the episode ends. Hidden on the
- * episode's own screen, which has the full player, and on the tape deck. Embedded players are web pages and have no bar.
+ * the episode, the button to pause or play, and jumps back 15 and forward 30 seconds. It goes away when the episode ends. It shows on every
+ * screen, the episode's own and the tape deck included (PlayerBars.tsx). Embedded players are web pages and have no bar.
  * `MiniBar` is the bar itself, which an album playing through Apple Music uses too (AppleMiniPlayer.tsx).
  */
 import { router, usePathname, useSegments } from 'expo-router';
@@ -9,6 +9,7 @@ import { Image } from 'expo-image';
 import React from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { recPath } from '../../shared/recPath';
 import { MINI_PLAYER_HEIGHT, usePlayer } from '../lib/player';
 import { Icon, type IconName } from './Icon';
 import { T, tap } from './kit';
@@ -116,11 +117,18 @@ function SkipButton({ skip }: { skip: MiniSkip }) {
   );
 }
 
+/** What tapping a bar does: to the pick's page, unless that's where you are. From a player it closes it on the way. */
+export function openPick(recId: string, path: string) {
+  if (path === `/rec/${recId}`) return;
+  if (path.startsWith('/play/')) router.dismissTo(recPath(recId, 'player'));
+  else router.push(`/rec/${recId}`);
+}
+
 export function MiniPlayer() {
   const p = usePlayer();
   const path = usePathname();
   const t = p.track;
-  if (!t || path.startsWith('/play/') || path === `/rec/${t.recId}`) return null;
+  if (!t) return null;
   const fraction = p.duration > 0 ? p.position / p.duration : 0;
-  return <MiniBar title={t.title} artist={t.artist} artworkUrl={t.artworkUrl} playing={p.playing} fraction={fraction} onOpen={() => router.push(`/rec/${t.recId}`)} onToggle={p.toggle} back={{ label: 'Back 15 seconds', text: '-15', onPress: () => p.skip(-15) }} forward={{ label: 'Forward 30 seconds', text: '+30', onPress: () => p.skip(30) }} onClose={p.stop} />;
+  return <MiniBar title={t.title} artist={t.artist} artworkUrl={t.artworkUrl} playing={p.playing} fraction={fraction} onOpen={() => openPick(t.recId, path)} onToggle={p.toggle} back={{ label: 'Back 15 seconds', text: '-15', onPress: () => p.skip(-15) }} forward={{ label: 'Forward 30 seconds', text: '+30', onPress: () => p.skip(30) }} onClose={p.stop} />;
 }
