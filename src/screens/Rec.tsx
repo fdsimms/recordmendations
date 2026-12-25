@@ -23,6 +23,7 @@ import { MomentQuote, PinnedMoment } from '../ui/MomentQuote';
 import { ArtLightbox } from '../ui/ArtLightbox';
 import { Average } from '../ui/Average';
 import { ListenedToggle } from '../ui/CheckBox';
+import { HeldPick } from '../ui/HeldPick';
 import { Icon } from '../ui/Icon';
 import { Avatar, Button, Card, Column, Columns, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { Spot, useLanding } from '../ui/Landing';
@@ -167,7 +168,7 @@ export function RecScreen() {
           </Spot>
         </Column>
       ) : null}
-      {isSender && data.waitingFor.length > 0 ? (
+      {isSender && data.waitingFor.length > 0 && !data.held ? (
         <Column>
           <T v="small" soft>
             Still on its way to {data.waitingFor.map((p) => p.name).join(', ')}.
@@ -446,6 +447,7 @@ function SenderTools({ rec, said: shownNote, onChanged }: { rec: RecDetail; said
   return (
     <View style={{ gap: space.lg }}>
       {shownNote}
+      {rec.held ? <HeldPick rec={rec} club={rec.groupName} onSent={onChanged} /> : null}
       <Row wrap gap={space.sm}>
         {rec.canPost !== false ? <Button label={said ? 'Edit what you said' : 'Add a note'} kind="secondary" small icon="edit" onPress={edit} /> : null}
         {stillGoing ? (

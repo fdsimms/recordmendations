@@ -21,7 +21,7 @@ import { notFound } from './errors.ts';
 import { albumFromRow, getAlbum, type AlbumRow } from './albums.ts';
 import { blockedBy, hasBlocked, notBlockedSql, recNotBlockedSql } from './blocks.ts';
 import { canReadSql, reviewsReadableBy } from './departures.ts';
-import { clubDayOpen, clubDayOver, clubHadAlbum, clubPending, pendingFor } from './drops.ts';
+import { clubDayOpen, clubDayOver, clubHadAlbum, clubPending, isHeld, pendingFor } from './drops.ts';
 
 export const displayName = (u: { name: string | null; email?: string }) => u.name?.trim() || (u.email ? u.email.split('@')[0] : 'Someone');
 
@@ -251,7 +251,7 @@ export function todayView(db: DB, user: UserRow, now: Date): TodayView {
       today: today ? deliveryView(db, today) : null,
       waiting: [...bySender].map(([id, count]) => ({ from: person(db, id), count })),
       // Counted as their queue counts it, which says nothing about a pick still wrapped (`stillQueued`).
-      myLinedUp: g.mode === 'club' ? linedUp(db, user.id, g.id, now) : 0,
+      myLinedUp: g.mode === 'club' ? goingOut(db, user.id, g.id, now) : 0,
       dropToday: isDropDay(dayKey, g.cadence, g.weeklyDay),
       nextDropDay: nextDropDay(dayKey, g.cadence, g.weeklyDay),
       openToday:
@@ -417,6 +417,9 @@ export function linedUpRecs(db: DB, userId: string, groupId: string, now: Date):
 
 export const linedUp = (db: DB, userId: string, groupId: string, now: Date): number => linedUpRecs(db, userId, groupId, now).length;
 
+/** `linedUp` without the picks held back for one person (`isHeld`): how many will go out if they do nothing. */
+export const goingOut = (db: DB, userId: string, groupId: string, now: Date): number => linedUpRecs(db, userId, groupId, now).filter((r) => !isHeld(db, r.id)).length;
+
 /**
  * The sender's queue: what they've lined up that hasn't reached everyone yet, in each group's order.
  */
@@ -439,6 +442,7 @@ export function queueView(db: DB, userId: string, now: Date): QueuedRec[] {
       meaning: r.meaning,
       favoriteTracks: JSON.parse(r.favorite_tracks) as string[],
       to: onlyFor(db, r),
+      held: isHeld(db, r.id),
       position: r.position,
       createdAt: r.created_at,
       deliveredTo: delivered,
@@ -490,6 +494,7 @@ export function recDetail(db: DB, recId: string, viewer: string, now: Date): Rec
   const group = db.prepare('SELECT name, mode FROM groups WHERE id = ?').get(rec.group_id) as { name: string; mode: string };
   const picked = !!db.prepare('SELECT 1 FROM club_days WHERE rec_id = ?').get(rec.id);
   const deliveries = db.prepare('SELECT * FROM deliveries WHERE rec_id = ? ORDER BY day_key, delivered_at').all(rec.id) as unknown as DeliveryRow[];
+  const held = isHeld(db, rec.id);
   const mine = deliveries.find((d) => d.user_id === viewer);
   const hidden = reviewsHiddenFrom(db, rec, viewer);
   const blocked = blockedBy(db, viewer);
@@ -516,7 +521,8 @@ export function recDetail(db: DB, recId: string, viewer: string, now: Date): Rec
     wrap: rec.wrap,
     createdAt: rec.created_at,
     withdrawn: !!rec.withdrawn_at,
-    club: picked || (group.mode === 'club' && deliveries.length === 0),
+    club: picked || (group.mode === 'club' && deliveries.length === 0 && !held),
+    held,
     myDelivery: mine ? deliveryView(db, mine) : null,
     reviews: (hidden ? readable.filter((d) => d.user_id === viewer) : readable.filter((d) => !blocked.has(d.user_id))).map((d) => (d.user_id === viewer ? myReviewFrom(db, d) : reviewFrom(db, d))),
     hiddenReviews: hidden ? hiddenReviewCount(readable, viewer, blocked) : 0,

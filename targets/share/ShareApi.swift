@@ -61,6 +61,9 @@ struct ShareApi {
     let to: Person?
     /// Whoever has it already: a pick that has started going out can't be replaced.
     let deliveredTo: [Person]
+    /// Picked for one person before everyone in the club got the same pick: it won't go out unless its
+    /// sender sends it to everyone, in the app. Optional so an older server still decodes.
+    let held: Bool?
   }
   struct Sent: Decodable {
     let id: String

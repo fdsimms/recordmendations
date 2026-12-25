@@ -6,6 +6,7 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { kindNoun, type Album, type Group, type QueuedRec } from '../../shared/types';
+import { nextUpIn } from '../lib/queue';
 import { AlbumArt } from './AlbumArt';
 import { linedUpNote } from './GroupPicker';
 import { tap, T } from './kit';
@@ -13,7 +14,7 @@ import { picked } from './picked';
 import { font, radius, space, useColors } from './theme';
 
 export function ReplacePick({ album, group, meId, queue, options, value, onChange }: { album: Album; group: Group; meId: string; queue: QueuedRec[]; options: QueuedRec[]; value: string | null; onChange: (id: string) => void }) {
-  const nextUp = queue.find((r) => r.groupId === group.id)?.id;
+  const nextUp = nextUpIn(queue, group.id);
   // In a pair they're all for the same person, and in an album club for everyone: only say who when it differs.
   const sayWho = group.mode !== 'club' && group.members.length > 2;
   return (
@@ -24,7 +25,7 @@ export function ReplacePick({ album, group, meId, queue, options, value, onChang
       </T>
       <View accessibilityRole="radiogroup" style={{ gap: space.sm, marginVertical: space.xs }}>
         {options.map((r) => (
-          <PickRow key={r.id} r={r} who={sayWho ? (r.to ? `For ${r.to.name}` : 'For everyone') : null} next={r.id === nextUp} on={r.id === value} onPress={() => onChange(r.id)} />
+          <PickRow key={r.id} r={r} who={sayWho || r.held ? (r.to ? `For ${r.to.name}` : 'For everyone') : null} next={r.id === nextUp} on={r.id === value} onPress={() => onChange(r.id)} />
         ))}
       </View>
       <T v="small" soft>
@@ -78,7 +79,7 @@ function PickRow({ r, who, next, on, onPress }: { r: QueuedRec; who: string | nu
           </T>
         ) : null}
         <T v="small" color={on ? c.danger : next ? c.accent : c.inkSoft} style={{ fontFamily: font.semi }}>
-          {on ? 'Will be replaced' : next ? 'Next up' : 'After that'}
+          {on ? 'Will be replaced' : next ? 'Next up' : r.held ? "Won't go out yet" : 'After that'}
         </T>
       </View>
       <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? c.accent : c.inkFaint, alignItems: 'center', justifyContent: 'center' }}>

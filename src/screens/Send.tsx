@@ -13,6 +13,7 @@ import { QUEUE_MAX, type Album, type AlbumCandidate, type EpisodeCandidate, type
 import { get, messageOf, post, put } from '../lib/api';
 import { notify } from '../lib/confirm';
 import { useMe } from '../lib/session';
+import { linedUpIn, nextUpIn } from '../lib/queue';
 import { useClipboardHasText } from '../lib/useClipboardHasText';
 import { invalidate, useApi } from '../lib/useApi';
 import { lengthLabel } from '../ui/Album';
@@ -21,6 +22,7 @@ import { AppleMusicPicks } from '../ui/AppleMusicPicks';
 import { ListeningHints } from '../ui/ListeningHints';
 import { FindInApp } from '../ui/FindInApp';
 import { GroupPicker, linedUpNote } from '../ui/GroupPicker';
+import { HeldPick } from '../ui/HeldPick';
 import { Icon } from '../ui/Icon';
 import { ResultRow } from '../ui/ResultRow';
 import { Badge, Button, Card, Choice, Columns, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
@@ -272,9 +274,6 @@ export function SendScreen() {
   );
 }
 
-/** Picks lined up in a group that haven't gone out to anyone yet: what QUEUE_MAX limits, and what a new pick can replace (linedUpRecs on the server). */
-export const linedUpIn = (queue: QueuedRec[], groupId: string) => queue.filter((r) => r.groupId === groupId && r.deliveredTo.length === 0);
-
 const isPodcastLink = (p: ParsedLink) => p.kind === 'episode' || p.kind === 'show' || p.service === 'applePodcasts' || p.service === 'overcast' || p.service === 'pocketCasts';
 
 const LINK_PLACES: Record<ParsedLink['service'], string> = {
@@ -372,7 +371,10 @@ function Queue({ place }: { place?: 'top' | 'bottom' }) {
             >
               <Card style={{ gap: space.lg }}>
                 {list.map((r, i) => (
-                  <QueueRow key={r.id} r={r} club={g.mode === 'club'} first={i === 0} last={i === list.length - 1} onMove={(by) => void move(g.id, r.id, by)} />
+                  <View key={r.id} style={{ gap: space.sm }}>
+                    <QueueRow r={r} club={g.mode === 'club'} next={r.id === nextUpIn(queue, g.id)} first={i === 0} last={i === list.length - 1} onMove={(by) => void move(g.id, r.id, by)} />
+                    {r.held ? <HeldPick rec={r} club={g.name} /> : null}
+                  </View>
                 ))}
               </Card>
             </Section>
@@ -385,9 +387,9 @@ function Queue({ place }: { place?: 'top' | 'bottom' }) {
 /** The two arrows touch, so each takes taps from around it but not from the other. */
 const ARROW_REACH = reach(30);
 
-function QueueRow({ r, club, first, last, onMove }: { r: QueuedRec; club: boolean; first: boolean; last: boolean; onMove: (by: -1 | 1) => void }) {
+function QueueRow({ r, club, next, first, last, onMove }: { r: QueuedRec; club: boolean; next: boolean; first: boolean; last: boolean; onMove: (by: -1 | 1) => void }) {
   const c = useColors();
-  const to = club ? 'On your turn' : r.to ? `For ${r.to.name}` : 'For everyone';
+  const to = club && !r.held ? 'On your turn' : r.to ? `For ${r.to.name}` : 'For everyone';
   return (
     <Row gap={space.md}>
       <Pressable onPress={() => router.push(`/rec/${r.id}`)} style={({ pressed }) => ({ flex: 1, flexDirection: 'row', gap: space.md, alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>
@@ -399,8 +401,8 @@ function QueueRow({ r, club, first, last, onMove }: { r: QueuedRec; club: boolea
           <T v="small" soft numberOfLines={1}>
             {r.album.artist}
           </T>
-          <Row gap={6} wrap style={{ marginTop: first ? 4 : 0 }}>
-            {first ? <Badge label="Next up" /> : null}
+          <Row gap={6} wrap style={{ marginTop: next ? 4 : 0 }}>
+            {next ? <Badge label="Next up" /> : null}
             <T v="small" soft numberOfLines={1} style={{ flexShrink: 1 }}>
               {to}
             </T>

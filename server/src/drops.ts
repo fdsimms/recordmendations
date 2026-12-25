@@ -109,9 +109,32 @@ export function clubDayOpen(db: DB, groupId: string, dayKey: string, senderId: s
 }
 
 /**
+ * Whether an album club's rec was picked for one person and others would get it too: it was lined up before
+ * everyone got the same pick. For a WHERE; `rec` is the recs row's alias.
+ */
+const forOneSql = (rec: string) =>
+  `(${rec}.to_user_id IS NOT NULL AND EXISTS (SELECT 1 FROM members o WHERE o.group_id = ${rec}.group_id AND o.user_id NOT IN (${rec}.sender_id, ${rec}.to_user_id)))`;
+
+/**
+ * Whether a rec is held back: lined up for one person, in a club where everyone now gets the same pick. The
+ * note with it was written for that person, so it goes to nobody until its sender sends it to everyone
+ * (`editRec` with no `toUserId`) or the club goes back to everyone getting their own.
+ */
+export function isHeld(db: DB, recId: string): boolean {
+  return !!db
+    .prepare(
+      `SELECT 1 FROM recs r JOIN groups g ON g.id = r.group_id
+       WHERE r.id = ? AND g.mode = 'club' AND r.withdrawn_at IS NULL AND ${forOneSql('r')}
+         AND NOT EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = r.id)
+         AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.rec_id = r.id)`,
+    )
+    .get(recId);
+}
+
+/**
  * An album club's recs still waiting for a turn: never picked, never delivered (a rec that started
  * going out before the group became a club finishes the old way), from someone still in the group,
- * and not an album the club already had (two people can line up the same one without knowing).
+ * not held back for one person (`isHeld`), and not an album the club already had (two people can line up the same one without knowing).
  */
 export function clubPending(db: DB, groupId: string): PendingRec[] {
   return db
@@ -122,6 +145,7 @@ export function clubPending(db: DB, groupId: string): PendingRec[] {
          AND r.sender_id IN (SELECT user_id FROM members WHERE group_id = r.group_id)
          AND NOT EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = r.id)
          AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.rec_id = r.id)
+         AND NOT ${forOneSql('r')}
          AND NOT ${clubHadAlbumSql('r')}`,
     )
     .all(groupId) as unknown as PendingRec[];
@@ -172,9 +196,15 @@ export function deliverDue(db: DB, groupId: string, user: UserRow, now: Date, { 
     const pick = clubPick(db, groupId, dayKey, now);
     // The picker knows what they picked: today, the club album is theirs to hear about, not to get.
     if (!pick) return null;
-    const { sender_id: pickedBy, withdrawn_at: withdrawn } = db.prepare('SELECT sender_id, withdrawn_at FROM recs WHERE id = ?').get(pick) as { sender_id: string; withdrawn_at: string | null };
+    const { sender_id: pickedBy, to_user_id: only, withdrawn_at: withdrawn } = db.prepare('SELECT sender_id, to_user_id, withdrawn_at FROM recs WHERE id = ?').get(pick) as {
+      sender_id: string;
+      to_user_id: string | null;
+      withdrawn_at: string | null;
+    };
     // Its sender stopped it partway round: whoever has it keeps it, and nobody else gets it.
     if (withdrawn) return null;
+    // Chosen while its person was the only one to get it, and someone joined since: it's still for that person.
+    if (only && only !== user.id) return null;
     // Someone they blocked picked it: they get nothing today, and the others still get it.
     if (pickedBy === user.id || hasBlocked(db, user.id, pickedBy)) return null;
     if (db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ? AND user_id = ?').get(pick, user.id)) return null;

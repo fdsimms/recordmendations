@@ -128,8 +128,11 @@ describe('album club', () => {
     const { t, g, ana, dee, ben1 } = await club();
     t.clock.set('2026-12-01T13:00:00Z');
     await todayFor(t, ana);
-    const direct = await t.call('POST', '/recs', dee.session, { groupId: g, albumId: await t.album('1003'), toUserId: ana.id });
-    expect((await t.call('GET', `/recs/${direct.body.id}`, dee.session)).body.to).toBeNull();
+    // A screen from before the club gave everyone the same pick: what's written with it is for Ana alone.
+    const direct = await t.call('POST', '/recs', dee.session, { groupId: g, albumId: await t.album('1003'), toUserId: ana.id, note: 'Only you, Ana' });
+    expect(direct.status).toBe(409);
+    expect(direct.body.error).toBe("Everyone in Work now gets the same pick, so this would go to everyone. If that's fine, close this and add it again.");
+    expect((await t.call('GET', '/queue', dee.session)).body).toEqual([]);
     await t.call('POST', `/deliveries/${(await todayFor(t, dee)).today.id}/open`, dee.session);
     const again = await t.call('POST', '/recs', dee.session, { groupId: g, albumId: (await t.call('GET', `/recs/${ben1.id}`, ana.session)).body.album.id });
     expect(again.status).toBe(409);
@@ -300,5 +303,88 @@ describe('an empty album club', () => {
     expect(mine.myPick.album.title).toBe('In Rainbows');
     expect(mine.openToday).toBe(false);
     expect((await todayFor(t, ana)).today.album.title).toBe('In Rainbows');
+  });
+});
+
+describe('a pick lined up for one person before everyone got the same one', () => {
+  /** Ana's private pick for Ben, lined up while everyone got their own, and the club then switched. */
+  async function switched(others = ['Cy']) {
+    const t = setup();
+    const ana = await t.person('Ana'), ben = await t.person('Ben');
+    const rest = [];
+    for (const name of others) rest.push(await t.person(name));
+    const g = await t.group('Work', [ana, ben, ...rest]);
+    t.clock.set('2026-12-01T03:00:00Z');
+    const rec = (await t.call('POST', '/recs', ana.session, { groupId: g, albumId: await t.album('1000'), toUserId: ben.id, note: 'For you alone' })).body.id as string;
+    expect((await t.call('PATCH', `/groups/${g}/settings`, ana.session, { mode: 'club' })).status).toBe(200);
+    return { t, g, ana, ben, cy: rest[0], rec };
+  }
+  const queue = async (t: ReturnType<typeof setup>, who: { session: string }) => (await t.call('GET', '/queue', who.session)).body as { id: string; held: boolean; to: { name: string } | null }[];
+
+  it('goes to nobody, and waits in its sender\'s queue', async () => {
+    const { t, ana, ben, cy, rec } = await switched();
+    t.clock.set('2026-12-01T13:00:00Z');
+    for (const p of [ana, ben, cy]) {
+      const g = await todayFor(t, p);
+      expect(g).toMatchObject({ today: null, waiting: [], myPick: null, myLinedUp: 0, openToday: true });
+    }
+    expect((await t.call('GET', `/recs/${rec}`, cy.session)).status).toBe(404);
+    expect(await queue(t, ana)).toMatchObject([{ id: rec, held: true, to: { name: 'Ben' } }]);
+    expect((await t.call('GET', `/recs/${rec}`, ana.session)).body).toMatchObject({ held: true, club: false, to: { name: 'Ben' } });
+  });
+
+  it('lets a pick for everyone go out ahead of it', async () => {
+    const { t, g, ana, ben, cy, rec } = await switched();
+    await t.call('POST', '/recs', ana.session, { groupId: g, albumId: await t.album('1001') });
+    t.clock.set('2026-12-01T13:00:00Z');
+    expect((await todayFor(t, cy)).today.wrapped).not.toBeNull();
+    expect((await todayFor(t, ana)).myPick.album.title).toBe('Blue');
+    expect((await todayFor(t, ben)).today).not.toBeNull();
+    expect((await queue(t, ana)).map((r) => r.id)).toEqual([rec]);
+  });
+
+  it('goes to everyone once its sender says so, that day when nothing else is going out', async () => {
+    const { t, ana, ben, cy, rec } = await switched();
+    t.clock.set('2026-12-01T13:00:00Z');
+    expect((await t.call('PATCH', `/recs/${rec}`, cy.session, { toUserId: null })).status).toBe(404);
+    expect((await t.call('PATCH', `/recs/${rec}`, ana.session, { toUserId: null })).body).toEqual({ ok: true, deliveredNow: true });
+    expect((await todayFor(t, cy)).today.recId).toBe(rec);
+    expect((await todayFor(t, ben)).today.recId).toBe(rec);
+    expect(await queue(t, ana)).toEqual([]);
+  });
+
+  it('goes to the person it was for when the club goes back to everyone getting their own', async () => {
+    const { t, g, ana, ben, cy, rec } = await switched();
+    await t.call('PATCH', `/groups/${g}/settings`, ana.session, { mode: 'each' });
+    expect((await queue(t, ana))[0].held).toBe(false);
+    t.clock.set('2026-12-01T13:00:00Z');
+    expect((await todayFor(t, cy)).today).toBeNull();
+    expect((await todayFor(t, ben)).today.recId).toBe(rec);
+  });
+
+  it('is not held in a club of two, where it goes to the same person either way', async () => {
+    const { t, ana, ben, rec } = await switched([]);
+    expect((await queue(t, ana))[0].held).toBe(false);
+    t.clock.set('2026-12-01T13:00:00Z');
+    expect((await todayFor(t, ben)).today.recId).toBe(rec);
+  });
+
+  it('stays with its person when someone joins on the day it was chosen', async () => {
+    const { t, g, ana, ben, rec } = await switched([]);
+    t.clock.set('2026-12-01T13:00:00Z');
+    expect((await todayFor(t, ben)).today.recId).toBe(rec);
+    const eve = await t.person('Eve');
+    const { inviteCode } = (await t.call('GET', '/groups', ana.session)).body.find((x: { id: string }) => x.id === g);
+    expect((await t.call('POST', `/invites/${inviteCode}/join`, eve.session)).status).toBeLessThan(300);
+    expect((await todayFor(t, eve)).today).toBeNull();
+  });
+
+  it('can be replaced when the queue is full, and says where it is when the same album is picked again', async () => {
+    const { t, g, ana, rec } = await switched();
+    const again = await t.call('POST', '/recs', ana.session, { groupId: g, albumId: await t.album('1000') });
+    expect(again.body.error).toBe('You already picked this album for one person. Send it to everyone from your queue.');
+    const swap = await t.call('POST', '/recs', ana.session, { groupId: g, albumId: await t.album('1001'), replaces: rec });
+    expect(swap.body.replaced).toBe(true);
+    expect(await queue(t, ana)).toMatchObject([{ id: swap.body.id, held: false, to: null }]);
   });
 });

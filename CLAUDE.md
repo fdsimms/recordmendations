@@ -29,7 +29,7 @@ Read the closing `git status` of `npm run verify`: an uncommitted file looks exa
   (`justJoined`), so a new person never starts on an empty page. Where everyone gets the same pick (mode `'club'`), `clubPick`
   chooses one rec per group per album day, the first time anyone's day comes round, so every time
   zone gets the same album. None is chosen once that day is over for a member (`clubDayOpen`), or they
-  would never get it.
+  would never get it. A pick lined up for one person is held back there (`isHeld`) until its sender sends it to everyone.
 - **An album lined up for someone is a surprise until it arrives.** Anything new that exposes a rec
   goes through `canSeeRec` (server/src/views.ts) and gets a case in `server/test/visibility.test.ts`.
   It arrives wrapped, and until they open it (`deliveries.opened_at`) nothing else names it: a list
