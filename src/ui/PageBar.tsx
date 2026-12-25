@@ -1,6 +1,6 @@
 /**
  * The top of an album's page, over its cover: round buttons to go back and for what else can be done,
- * in the color of the title's highlighter. Once the cover has scrolled away the bar fills in and
+ * in the color of the title's highlighter with a ring in that highlighter's ink. Once the cover has scrolled away the bar fills in and
  * names the album. The page draws it itself, since a system header would keep the cover from
  * reaching the top of the window.
  */
@@ -47,6 +47,10 @@ export function PageBar({ title, subtitle, shown, right }: { title?: string; sub
   );
 }
 
+/**
+ * The highlighter is one of the cover's colors, so on its own it can vanish into the cover behind it.
+ * Its ink is always far from it, so the fill or the ring stands out whatever is underneath.
+ */
 export function BarButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const c = useColors();
   return (
@@ -57,7 +61,7 @@ export function BarButton({ icon, label, onPress }: { icon: IconName; label: str
         tap();
         onPress();
       }}
-      style={({ pressed }) => ({ width: BUTTON, height: BUTTON, borderRadius: BUTTON / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: c.titleMark, opacity: pressed ? 0.8 : 1 })}
+      style={({ pressed }) => ({ width: BUTTON, height: BUTTON, borderRadius: BUTTON / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: c.titleMark, borderWidth: 2, borderColor: c.onTitleMark, opacity: pressed ? 0.8 : 1 })}
     >
       <Icon name={icon} size={22} color={c.onTitleMark} strokeWidth={2.2} />
     </Pressable>
