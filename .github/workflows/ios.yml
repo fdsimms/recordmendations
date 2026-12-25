@@ -1,0 +1,46 @@
+name: iOS build
+# Compiles the Swift (modules/, targets/) for the simulator, since nothing else does before a device build:
+# the Linux job only typechecks and tests TypeScript. It takes a while on a Mac, so it runs only when a change
+# could break the native build.
+on:
+  pull_request:
+    paths: &native
+      - 'modules/**'
+      - 'targets/**'
+      - 'plugins/**'
+      - 'app.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/ios.yml'
+  push:
+    branches: [master]
+    paths: *native
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-26
+    # Counts time spent waiting for a Mac, which can be longer than a build.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Generates ios/ with the share extension (plugins/), and installs the pods.
+      - run: npx expo prebuild --platform ios
+      - name: Build for the simulator, unsigned
+        working-directory: ios
+        run: >
+          set -o pipefail &&
+          xcodebuild build
+          -workspace Recordmendations.xcworkspace
+          -scheme Recordmendations
+          -configuration Debug
+          -sdk iphonesimulator
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO
+          | tail -n 200

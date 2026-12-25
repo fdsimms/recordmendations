@@ -5,11 +5,10 @@
  * playing: the current track's row carries the controls (src/ui/AlbumTrackControls.tsx).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { appleAlbumId, applePlayback, currentTrackIndex } from '../../shared/appleMusic';
-import { playerFor } from '../../shared/embed';
+import { currentTrackIndex } from '../../shared/appleMusic';
 import type { Album, Me } from '../../shared/types';
-import { pauseAppleMusic, playAppleAlbum, resumeAppleMusic, seekAppleMusic, skipAppleMusic, useAppleAccess, useApplePlayer } from './appleMusic';
-import { setAppleNowPlaying } from './appleNowPlaying';
+import { appleAlbum, nativeAlbumId, pickOf } from '../../shared/upNext';
+import { pauseAppleMusic, playPickAlbum, resumeAppleMusic, seekAppleMusic, skipAppleMusic, useAppleAccess, useApplePlayer } from './appleMusic';
 import { setAppleRefused } from './appleRefused';
 import { notify } from './confirm';
 import { usePlayer } from './player';
@@ -38,11 +37,8 @@ export function useAlbumPlayback(recId: string, album: Pick<Album, 'kind' | 'tit
   const [starting, setStarting] = useState(-1);
   /** The track last tapped or heard, which says which one it is when two share a title. */
   const heard = useRef(-1);
-  const player = playerFor(album, me);
-  const albumId = album.kind === 'album' && player?.type === 'embed' && player.source === 'Apple Music' ? appleAlbumId(album.links.appleMusic) : null;
-  const native = applePlayback(albumId, access) === 'native';
-  const p = useApplePlayer(native ? albumId : null);
-  const { title, artist, artworkUrl } = album;
+  const albumId = nativeAlbumId(album, me, access);
+  const p = useApplePlayer(albumId);
 
   const run = useCallback(async (action: () => Promise<void>) => {
     setBusy(true);
@@ -62,15 +58,14 @@ export function useAlbumPlayback(recId: string, album: Pick<Album, 'kind' | 'tit
   useEffect(() => {
     if (index >= 0) heard.current = index;
   }, [index]);
-  if (!native || !albumId) return null;
+  if (!albumId) return null;
   const start = async (track: number, seconds: number) => {
     setStarting(track);
     const ok = await run(async () => {
       // One thing plays at a time: an episode in our own player stops for the album.
       episode.stop();
       heard.current = track;
-      await playAppleAlbum(albumId, track, seconds);
-      setAppleNowPlaying({ recId, albumId, title, artist, artworkUrl });
+      await playPickAlbum(appleAlbum(pickOf(recId, album), albumId), track, seconds);
     });
     setStarting((now) => (now === track ? -1 : now));
     if (!ok) setAppleRefused(albumId);

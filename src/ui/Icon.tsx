@@ -6,6 +6,8 @@ const PATHS = {
   disc: null,
   send: 'M21 3 10.5 13.5 M21 3l-6.5 18-4-8.5L2 8.5 21 3z',
   queue: 'M4 6h16 M4 12h16 M4 18h10',
+  queueAdd: 'M4 6h16 M4 12h10 M4 18h8 M18 14v6 M15 17h6',
+  grip: 'M4 8h16 M4 12h16 M4 16h16',
   plus: 'M12 5v14 M5 12h14',
   chevronRight: 'M9 6l6 6-6 6',
   chevronLeft: 'M15 6l-6 6 6 6',

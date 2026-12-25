@@ -12,7 +12,7 @@ import { appleMusicNative, type AppleMusicPlayerState } from '../../modules/appl
 import { appleAlbumsFrom, HEAVY_ROTATION_PATH, mergeAlbums, RECENT_PLAYED_PATH, type MusicAccess } from '../../shared/appleMusic';
 import { startPlaying } from '../../shared/startPlaying';
 import type { ListeningAlbum } from '../../shared/types';
-import { setAppleNowPlaying } from './appleNowPlaying';
+import { type AppleNowPlaying, appleNowPlaying, appleStarting, setAppleNowPlaying, setAppleStarting } from './appleNowPlaying';
 import { storage } from './storage';
 
 export const appleMusicAvailable = Platform.OS === 'ios' && !!appleMusicNative;
@@ -78,13 +78,22 @@ export function useSuggestFromMusic(): [boolean | null, (on: boolean) => Promise
   return [on, set];
 }
 
+/** Where the player is now, or null when that can't be read. */
+export function readAppleMusic(): AppleMusicPlayerState | null {
+  try {
+    return appleMusicAvailable && appleMusicAccess() === 'authorized' ? appleMusicNative!.playerState() : null;
+  } catch {
+    return null;
+  }
+}
+
 // ==== Playing an album in the app ====
 
 /** Counts starts, pauses and stops, so a start that is still being checked knows when it's no longer wanted. */
 let asked = 0;
 
 /** Plays the album (an Apple Music catalog id) from its track `index`, `at` seconds into it, replacing what was queued. Throws if Apple Music won't play it, as it won't without a subscription. */
-export async function playAppleAlbum(albumId: string, index = 0, at = 0): Promise<void> {
+async function playAppleAlbum(albumId: string, index: number, at: number): Promise<void> {
   if (appleMusicAccess() !== 'authorized') throw new Error(DENIED_COPY);
   const mine = ++asked;
   await startPlaying({
@@ -102,9 +111,46 @@ export async function playAppleAlbum(albumId: string, index = 0, at = 0): Promis
   });
 }
 
+/** Plays a pick's album, from its track `index` and `at` seconds into it, and says whose it is once it's going. Throws as `playAppleAlbum` does. */
+export async function playPickAlbum(album: AppleNowPlaying, index = 0, at = 0): Promise<void> {
+  const last = appleNowPlaying();
+  // From here on the last album isn't what's playing. While it was still named, the bar took the change of album for the music ending, and stopped it.
+  setAppleStarting(album);
+  try {
+    await playAppleAlbum(album.albumId, index, at);
+    // Something else may have been started, or this stopped, while it was on its way.
+    if (appleStarting() === album) setAppleNowPlaying(album);
+  } catch (e) {
+    // It may not have got as far as taking the last album off.
+    if (appleStarting() === album) setAppleNowPlaying(last && readAppleMusic()?.albumId === last.albumId ? last : null);
+    throw e;
+  }
+}
+
+/**
+ * Tells Apple Music what to go straight on to after the album that's on, so it carries on with the phone
+ * locked, when nothing here is running. Answers with the ones it will play. None when it can't (a build made
+ * before it could): then the next one is started from here when this one ends.
+ */
+export async function queueAppleAlbums(albumIds: string[]): Promise<string[]> {
+  try {
+    return (await appleMusicNative?.setNext?.(albumIds)) ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** When the person last pressed Next here, which on the last song is the end of the album. */
+let skippedAt = 0;
+export const justSkipped = () => Date.now() - skippedAt < 3000;
+
 export const resumeAppleMusic = () => appleMusicNative!.resume();
 // Skipping or moving in the song moves its clock too, so a start still being checked is dropped.
-export const skipAppleMusic = (by: 1 | -1) => (asked++, appleMusicNative!.skip(by));
+export const skipAppleMusic = (by: 1 | -1) => {
+  asked++;
+  skippedAt = by > 0 ? Date.now() : 0;
+  return appleMusicNative!.skip(by);
+};
 export const seekAppleMusic = (seconds: number) => {
   asked++;
   appleMusicNative!.seek(seconds);

@@ -107,6 +107,12 @@ const titleKey = (s: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^\p{L}\p{N}]+/gu, '');
 
+/** Whether the player's title is this song's. Apple's can carry more than ours ("Walk On (Remastered)"). */
+export function sameTitle(a: string, b: string): boolean {
+  const [x, y] = [titleKey(a), titleKey(b)];
+  return !!x && !!y && (x.startsWith(y) || y.startsWith(x));
+}
+
 /**
  * Which of an album's tracks MusicKit is playing, found by title, since that is all the player
  * reports. Apple's title can carry more than ours ("Walk On (Remastered)"), so an exact match is

@@ -7,6 +7,7 @@ import type { TvNow, TvSays } from '../../../shared/tv';
 import { stopAppleMusic } from '../../lib/appleMusic';
 import { usePlayer } from '../../lib/player';
 import { forgetPosition, SAVE_EVERY, savedPosition, savePosition } from '../../lib/position';
+import { pickEnded, setWatching } from '../../lib/upNextStore';
 import { usePlace } from '../../lib/usePlace';
 import { tap } from '../kit';
 import type { Remote } from './TvScreen';
@@ -110,11 +111,19 @@ export function useTv(recId: string, startOnOpen: boolean): Tv {
       forgetPosition(recId);
       setOn(false);
       setEnded(true);
+      pickEnded(null);
     } else if (said.now.playing && Math.abs(said.now.t - saved.current) >= SAVE_EVERY) {
       saved.current = said.now.t;
       savePosition(recId, said.now.t);
     }
   };
+
+  // While it's on, it's what's playing.
+  useEffect(() => {
+    if (!on) return;
+    setWatching(true);
+    return () => setWatching(false);
+  }, [on]);
 
   // Where it was left has to be known before the picture loads.
   useEffect(() => {

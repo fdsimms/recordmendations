@@ -9,6 +9,7 @@ import { ownPlace } from './Album';
 import { Record } from './AlbumArt';
 import { DeckPicture } from './DeckPicture';
 import { Icon } from './Icon';
+import { AddToUpNext } from './AddToUpNext';
 import { Button, T, tap } from './kit';
 import { space, useColors } from './theme';
 
@@ -79,6 +80,7 @@ export function OwnPlace({ album, me, button }: { album: Pick<Album, 'kind' | 't
         </T>
       ) : null}
       {own.original ? <TextLink label="Original link" onPress={() => void openLink(own.original!)} /> : null}
+      <AddToUpNext />
     </View>
   );
 }

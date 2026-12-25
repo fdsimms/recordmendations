@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FullWindowOverlay } from 'react-native-screens';
+import { useMiniPlayerInset } from '../lib/player';
 import { useReduceMotion } from '../lib/useReduceMotion';
 import { AlbumArt } from './AlbumArt';
 import { Icon } from './Icon';
@@ -38,12 +39,13 @@ export function showToast(t: ToastContent) {
 const HOLD = { done: 4000, error: 7000 };
 const ART = 44;
 
-/** Mounted once, in the root layout. On the iPhone toasts sit under the status bar, away from the tab bar; on the web, along the bottom. */
+/** Mounted once, in the root layout. On the iPhone toasts sit under the status bar, away from the tab bar; on the web, along the bottom, above the player bar. */
 export function ToastHost() {
   const [toast, setToast] = useState<Shown | null>(null);
   const shown = useRef(new Animated.Value(0)).current;
   const still = useReduceMotion();
   const insets = useSafeAreaInsets();
+  const bar = useMiniPlayerInset();
   const top = Platform.OS !== 'web';
 
   useEffect(() => {
@@ -77,7 +79,7 @@ export function ToastHost() {
   const body = (
     <View
       pointerEvents="box-none"
-      style={[StyleSheet.absoluteFill, { justifyContent: top ? 'flex-start' : 'flex-end', alignItems: 'center', paddingHorizontal: space.lg }, top ? { paddingTop: insets.top + space.sm } : { paddingBottom: insets.bottom + space.xl }]}
+      style={[StyleSheet.absoluteFill, { justifyContent: top ? 'flex-start' : 'flex-end', alignItems: 'center', paddingHorizontal: space.lg }, top ? { paddingTop: insets.top + space.sm } : { paddingBottom: insets.bottom + bar + space.xl }]}
     >
       <Animated.View
         style={{ width: '100%', maxWidth: 440, opacity: shown, transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [slide, 0] }) }] }}

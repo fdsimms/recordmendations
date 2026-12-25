@@ -410,6 +410,11 @@ export function RecSkeleton() {
         </Row>
         <SaidBones />
         <WideButton />
+        {/* Add to Up next */}
+        <Row gap={space.sm} style={{ minHeight: 44 }}>
+          <Bone width={20} height={20} />
+          <TextBone width={112} />
+        </Row>
       </Column>
     </View>
   );

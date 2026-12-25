@@ -4,13 +4,16 @@
  * our own player (src/lib/player.tsx, which keeps going across screens), a YouTube video on the TV
  * (src/screens/Tv.tsx) unless that's off in Settings, everything else in the
  * service's embedded player. A pick with neither shows only the button that opens it in their own service.
+ * Beside that button is the way to add it to Up next.
  */
 import React from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { playerFor, type Player, youtubeId } from '../../shared/embed';
 import type { Me } from '../../shared/types';
+import { pickOf } from '../../shared/upNext';
 import { type Playable, usePickPlay } from '../lib/pickPlay';
 import { usePlayer } from '../lib/player';
+import { AddablePick } from './AddToUpNext';
 import { AppleMusicAlbumPlayer } from './AppleMusicAlbumPlayer';
 import { EmbedPlayer } from './EmbedPlayer';
 import { SkipButton, SpeedButton } from './EpisodeControls';
@@ -33,7 +36,24 @@ export interface PinProps {
   pinnedAt: number | null;
 }
 
-export function MediaPlayer({ recId, album, me, pin, open }: { recId: string; album: Playable; me: Services & Pick<Me, 'showTranscripts'>; pin?: PinProps; /** The page was opened to play it. */ open: boolean }) {
+interface Props {
+  recId: string;
+  album: Playable;
+  me: Services & Pick<Me, 'showTranscripts'>;
+  pin?: PinProps;
+  /** The page was opened to play it. */
+  open: boolean;
+}
+
+export function MediaPlayer(props: Props) {
+  return (
+    <AddablePick value={pickOf(props.recId, props.album)}>
+      <ItsPlayer {...props} />
+    </AddablePick>
+  );
+}
+
+function ItsPlayer({ recId, album, me, pin, open }: Props) {
   const player = playerFor(album, me);
   if (player?.type === 'audio') return <EpisodePlayer recId={recId} url={player.url} album={album} me={me} transcripts={me.showTranscripts} pin={pin} />;
   if (me.recordPlayer && youtubeId(album)) return <Watch recId={recId} album={album} me={me} />;
