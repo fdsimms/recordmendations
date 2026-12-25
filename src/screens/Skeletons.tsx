@@ -274,9 +274,9 @@ export function ClubRowsSkeleton() {
   return (
     <Skeleton label="Loading your clubs">
       <Row style={{ paddingVertical: space.md }}>
-        <Tile size={36} />
+        <Tile size={44} />
         <View style={{ flex: 1, gap: 2 }}>
-          <TextBone width={96} />
+          <TextBone v="heading" width={152} />
           <TextBone v="small" width={132} />
         </View>
         <Icon name="chevronRight" size={18} color={c.inkFaint} />

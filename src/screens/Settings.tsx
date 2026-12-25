@@ -59,7 +59,7 @@ export function SettingsScreen() {
         <Card style={{ gap: space.sm }}>
           {!groups && !groupsError ? <ClubRowsSkeleton /> : null}
           {groups?.map((g) => (
-            <ListRow key={g.id} leading={<ClubTile name={g.name} color={g.color} />} title={g.name} subtitle={g.members.map((m) => m.name).join(', ')} onPress={() => router.push(`/group/${g.id}`)} />
+            <ListRow key={g.id} leading={<ClubTile name={g.name} color={g.color} size={44} />} title={g.name} subtitle={g.members.map((m) => m.name).join(', ')} onPress={() => router.push(`/group/${g.id}`)} />
           ))}
           {groups?.length || (!groups && !groupsError) ? <Divider /> : null}
           <Button label="Start a club" kind="ghost" icon="plus" onPress={() => router.push('/group-new')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />

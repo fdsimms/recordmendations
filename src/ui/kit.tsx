@@ -545,7 +545,9 @@ export function ListRow({ leading, title, subtitle, onPress, trailing }: { leadi
     >
       {leading}
       <View style={{ flex: 1, gap: 2 }}>
-        <T numberOfLines={1}>{title}</T>
+        <T v="heading" numberOfLines={2}>
+          {title}
+        </T>
         {subtitle ? <T v="small" soft numberOfLines={2}>{subtitle}</T> : null}
       </View>
       {trailing ?? (onPress ? <Icon name="chevronRight" size={18} color={c.inkFaint} /> : null)}
