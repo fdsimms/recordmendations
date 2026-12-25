@@ -14,7 +14,7 @@ import { size, space, WIDE, WIDE_FROM } from '../ui/theme';
 import { FilterButton, filtersInUse, SORT_LABEL, ShelfFilterPanel } from './ShelfFilters';
 import { ShelfStats } from './ShelfStats';
 import { type ShelfTab, ShelfTabs } from './ShelfTabs';
-import { NewSticker, pickLabel, TileRatings } from './ShelfTileInfo';
+import { NewSticker, pickLabel, SentBy, TileRatings } from './ShelfTileInfo';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** "December", with the year once it isn't this one. */
@@ -112,6 +112,7 @@ export function ShelfScreen() {
                     <T v="small" soft numberOfLines={2}>
                       {h.album.artist}
                     </T>
+                    <SentBy h={h} />
                   </Pressable>
                   <TileRatings h={h} />
                 </View>

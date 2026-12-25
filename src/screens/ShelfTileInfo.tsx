@@ -1,4 +1,4 @@
-/** What a shelf tile says besides the cover, title and artist: that it's new, and who rated it. */
+/** What a shelf tile says besides the cover, title and artist: who sent it, that it's new, and who rated it. */
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { tileRows, type TileRow } from '../../shared/shelf';
@@ -11,6 +11,15 @@ import { font, useColors } from '../ui/theme';
 import { RatingPopup } from './ShelfRatingPopup';
 
 export const pickLabel = (h: HistoryItem) => (h.direction === 'received' ? `${h.from.name}'s pick` : 'Your pick');
+
+/** Who the pick is from, on its own line under the artist. */
+export function SentBy({ h }: { h: HistoryItem }) {
+  return (
+    <T v="small" numberOfLines={2} style={{ fontFamily: font.semi }}>
+      {h.direction === 'received' ? `From ${h.from.name}` : 'From you'}
+    </T>
+  );
+}
 
 /** A price-tag sticker on the corner of something you were sent and haven't played yet. */
 export function NewSticker() {
