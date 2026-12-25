@@ -1,12 +1,12 @@
 /**
- * The record player: an album that plays in the app, on a deck in its own colors. Under it, the songs
- * of the side that's up, and once the last side has played, a place to rate it (Play.tsx opens it).
+ * The record player: an album that plays in the app, on a deck in its own colors. Under it, every side's
+ * songs, and once the last side has played, a place to rate it (Play.tsx opens it).
  */
 import React from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { artworkAt } from '../../shared/appleMusic';
 import { formatClock } from '../../shared/embed';
-import { nextSide, sideName, songAt } from '../../shared/turntable';
+import { sideName, songAt } from '../../shared/turntable';
 import type { RecDetail } from '../../shared/types';
 import { type DeckSource, useDeckSource } from '../lib/deckSource';
 import { Row, T, tap } from '../ui/kit';
@@ -71,68 +71,62 @@ function OnDeck({ rec, source, start, onRated }: Omit<PlayerProps, 'me'> & { sou
   );
 }
 
-/** The songs on the side that's up. Tapping one carries the needle to it. */
+/**
+ * Every side's songs, so the back can be read while the front plays. Tapping one carries the needle
+ * to it, turning the record over first if it's on another side. The sides are named in quotes: the
+ * catalog doesn't say where a record's sides break, so they're our own cut (`sidesOf`).
+ */
 function SideSongs({ rec, deck, source }: { rec: RecDetail; deck: Deck; source: DeckSource }) {
   const c = useColors();
   const { sides } = source;
-  const side = sides[deck.side] ?? sides[0];
   const { tracks } = rec.album;
-  const next = nextSide(sides, deck.side);
   // While the arm is held, the song it would play; otherwise the one it's on.
   const at = deck.held ? deck.held.t : deck.on || deck.t > 0 ? deck.t : null;
-  const current = at === null ? null : songAt(side, at);
+  const current = at === null ? null : songAt(sides[deck.side] ?? sides[0], at);
   return (
-    <View style={{ gap: space.sm }}>
-      {sides.length > 1 ? (
-        <Row style={{ justifyContent: 'space-between' }}>
-          <T v="section" level={2}>
-            Side {sideName(deck.side)}
-          </T>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              tap();
-              deck.turnOver();
-            }}
-            style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
-          >
-            <T style={{ textDecorationLine: 'underline' }}>{sides[next].disc === side.disc ? `Flip to side ${sideName(next)}` : `Put on side ${sideName(next)}`}</T>
-          </Pressable>
-        </Row>
-      ) : null}
-      <View style={{ marginHorizontal: -space.md }}>
-        {side.songs.map((s) => {
-          const t = tracks[s.index];
-          const here = s === current;
-          const now = here && !deck.held;
-          const length = t.ms ? formatClock(t.ms / 1000) : '';
-          const into = formatClock(deck.t - s.at);
-          return (
-            <Pressable
-              key={s.index}
-              accessibilityRole="button"
-              accessibilityLabel={`Play ${t.title}`}
-              accessibilityState={{ selected: now }}
-              onPress={() => {
-                tap();
-                deck.playAt(s.at);
-              }}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 46, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.md, overflow: 'hidden', backgroundColor: here ? c.fill : undefined, opacity: pressed ? 0.7 : 1 })}
-            >
-              <T v="small" soft style={{ width: 22, fontVariant: ['tabular-nums'] }}>
-                {t.number}
-              </T>
-              <T v="track" numberOfLines={2} style={{ flex: 1 }}>
-                {t.title}
-              </T>
-              <T v="small" soft style={{ fontVariant: ['tabular-nums'] }}>
-                {now ? (length ? `${into} of ${length}` : into) : length}
-              </T>
-              {now ? <View style={{ position: 'absolute', left: 0, bottom: 0, height: 3, width: `${Math.min(1, Math.max(0, (deck.t - s.at) / s.length)) * 100}%`, backgroundColor: c.titleMark }} /> : null}
-            </Pressable>
-          );
-        })}
-      </View>
+    <View style={{ gap: space.lg }}>
+      {sides.map((side, i) => (
+        <View key={i} style={{ gap: space.sm }}>
+          {sides.length > 1 ? (
+            <T v="section" level={2}>
+              “Side {sideName(i)}”
+            </T>
+          ) : null}
+          <View style={{ marginHorizontal: -space.md }}>
+            {side.songs.map((s) => {
+              const t = tracks[s.index];
+              const here = s === current;
+              const now = here && !deck.held;
+              const length = t.ms ? formatClock(t.ms / 1000) : '';
+              const into = formatClock(deck.t - s.at);
+              return (
+                <Pressable
+                  key={s.index}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Play ${t.title}`}
+                  accessibilityState={{ selected: now }}
+                  onPress={() => {
+                    tap();
+                    deck.playAt(s.at, i);
+                  }}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 46, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.md, overflow: 'hidden', backgroundColor: here ? c.fill : undefined, opacity: pressed ? 0.7 : 1 })}
+                >
+                  <T v="small" soft style={{ width: 22, fontVariant: ['tabular-nums'] }}>
+                    {t.number}
+                  </T>
+                  <T v="track" numberOfLines={2} style={{ flex: 1 }}>
+                    {t.title}
+                  </T>
+                  <T v="small" soft style={{ fontVariant: ['tabular-nums'] }}>
+                    {now ? (length ? `${into} of ${length}` : into) : length}
+                  </T>
+                  {now ? <View style={{ position: 'absolute', left: 0, bottom: 0, height: 3, width: `${Math.min(1, Math.max(0, (deck.t - s.at) / s.length)) * 100}%`, backgroundColor: c.titleMark }} /> : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
