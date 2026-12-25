@@ -90,6 +90,44 @@ describe('the daily drop', () => {
     expect(t.db.prepare('SELECT COUNT(*) AS n FROM club_days').get()).toEqual({ n: 0 });
   });
 
+  it('starts a newcomer on what is current, not on older picks for everyone', async () => {
+    const t = setup();
+    const [a, b] = [await t.person('Ana'), await t.person('Ben')];
+    const g = await t.group('Us', [a, b]);
+    const code = (await t.call('GET', '/groups', a.session)).body[0].inviteCode;
+    const send = async (id: string) => (await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album(id) })).body.id;
+    await send('1000');
+    t.clock.set('2026-12-02T12:05:00Z');
+    await send('1001');
+    t.clock.set('2026-12-03T03:00:00Z');
+    const waiting = await send('1002'); // too late for today
+    const c = await t.person('Cy');
+    await t.call('POST', `/invites/${code}/join`, c.session);
+    const today = async () => (await t.call('GET', '/today', c.session)).body.groups[0];
+    expect((await today()).today.album.title).toBe((await t.call('GET', `/recs/${waiting}`, a.session)).body.album.title);
+    expect((await today()).waiting).toEqual([]);
+    t.clock.set('2026-12-03T12:05:00Z');
+    expect((await today()).today).toBeNull();
+  });
+
+  it('welcomes a newcomer with the latest pick when nothing is waiting, between album days too', async () => {
+    const t = setup();
+    const [a, b] = [await t.person('Ana'), await t.person('Ben')];
+    const g = await t.group('Us', [a, b]);
+    const code = (await t.call('GET', '/groups', a.session)).body[0].inviteCode;
+    await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1000') });
+    t.clock.set('2026-12-02T12:05:00Z');
+    const latest = (await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1001') })).body.id;
+    // Weekly on Tuesdays, and Cy joins on a Thursday.
+    await t.call('PATCH', `/groups/${g}/settings`, a.session, { cadence: 'weekly', weeklyDay: 2 });
+    t.clock.set('2026-12-03T12:05:00Z');
+    const c = await t.person('Cy');
+    await t.call('POST', `/invites/${code}/join`, c.session);
+    expect(t.db.prepare('SELECT rec_id FROM deliveries WHERE user_id = ?').all(c.id)).toEqual([{ rec_id: latest }]);
+    // The older one isn't on its way to them.
+    expect((await t.call('GET', '/queue', a.session)).body).toEqual([]);
+  });
+
   it('says a pick lined up before anyone joined is for the one person who did, and for everyone once there are more', async () => {
     const t = setup();
     const a = await t.person('Ana');

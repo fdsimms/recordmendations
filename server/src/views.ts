@@ -21,7 +21,7 @@ import { notFound } from './errors.ts';
 import { albumFromRow, getAlbum, type AlbumRow } from './albums.ts';
 import { blockedBy, hasBlocked, notBlockedSql, recNotBlockedSql } from './blocks.ts';
 import { canReadSql, reviewsReadableBy } from './departures.ts';
-import { clubDayOpen, clubDayOver, clubHadAlbum, clubPending, finishesFor, isHeld, pendingFor } from './drops.ts';
+import { clubDayOpen, clubDayOver, clubHadAlbum, clubPending, finishesFor, isHeld, pendingFor, startedBeforeJoinSql } from './drops.ts';
 
 export const displayName = (u: { name: string | null; email?: string }) => u.name?.trim() || (u.email ? u.email.split('@')[0] : 'Someone');
 
@@ -375,6 +375,7 @@ export function waitingFor(db: DB, rec: RecRow): Person[] {
          WHERE m.group_id = $g AND m.user_id != $sender AND ($to IS NULL OR m.user_id = $to)
            AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.rec_id = $rec AND d.user_id = m.user_id)
            AND NOT EXISTS (SELECT 1 FROM deliveries d2 JOIN recs r2 ON r2.id = d2.rec_id WHERE d2.user_id = m.user_id AND d2.group_id = $g AND r2.album_id = $album)
+           AND NOT EXISTS (SELECT 1 FROM recs r WHERE r.id = $rec AND ${startedBeforeJoinSql('r', 'm.user_id')})
          ORDER BY m.joined_at, m.rowid`,
       )
       .all({ $g: rec.group_id, $sender: rec.sender_id, $to: rec.to_user_id, $rec: rec.id, $album: rec.album_id }) as { user_id: string }[]

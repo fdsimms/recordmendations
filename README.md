@@ -18,7 +18,9 @@ other, and every morning the next one arrives. It also works for a small club of
   (which you can turn off) says when it's your pick and nothing's
   lined up. Each person gets one album a day per group, at their own hour (7 AM by default) in their
   own time zone. The first one doesn't wait for that hour: if something is lined up when you join, it's there
-  straight away (except where everyone gets the same pick). When several people have albums lined up for you, they take turns. An album sent to
+  straight away (except where everyone gets the same pick). Someone new starts where the others are:
+  picks for everyone that went out before they joined aren't lined up for them, and if nothing is waiting they
+  get the latest one. When several people have albums lined up for you, they take turns. An album sent to
   everyone in a club reaches each person on a day of their own. Albums lined up for you stay a
   surprise: you see how many are waiting and from whom, never which ones.
 - **Each pick arrives wrapped.** Whoever sends it chooses wrapping paper (their own color and emoji) or
