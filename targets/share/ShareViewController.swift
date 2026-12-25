@@ -87,7 +87,7 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
         } else {
           showMessage(
             title: "None of your clubs take \(a.shareKind == "episodes" ? "podcast episodes" : a.shareKind == "videos" ? "videos and mixes" : "albums")",
-            detail: "Whoever started a club can change what it shares on the club's page, under \"What it shares\"."
+            detail: "Whoever started a club can change what it shares on the club's page, under \"Shareables\"."
           )
         }
         return

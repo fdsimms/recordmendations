@@ -126,6 +126,19 @@ describe('the daily drop', () => {
     expect(again.body.error).toBe('They already got this album.');
   });
 
+  it("doesn't say who sent someone an album the person asking hasn't opened yet", async () => {
+    const t = setup();
+    const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];
+    const g = await t.group('Us', [ana, ben, cy]);
+    const albumId = await t.album('1000');
+    await t.call('POST', '/recs', ana.session, { groupId: g, albumId });
+    const { today } = (await t.call('GET', '/today', cy.session)).body.groups[0];
+    const send = async () => (await t.call('POST', '/recs', cy.session, { groupId: g, albumId, toUserId: ben.id })).body.error;
+    expect(await send()).toBe('They already got this album.');
+    await t.call('POST', `/deliveries/${today.id}/open`, cy.session);
+    expect(await send()).toBe('They already got this album from Ana on Dec 1, 2026.');
+  });
+
   it('puts the queue in the order the sender chose', async () => {
     const t = setup();
     const a = await t.person('Ana');

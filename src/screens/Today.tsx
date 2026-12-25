@@ -146,9 +146,9 @@ function GroupToday({ g, meId, first, many, solo, dropHour, todayKey, onChange, 
   const next = `The next one comes ${upcomingDayLabel(g.nextDropDay, todayKey)} at ${hourLabel(dropHour)}.`;
   const from = names(g.waiting.map((w) => w.from));
   let empty: string;
-  // Their own picks aren't counted in `waiting`, so on a day off just say when the next one comes.
   if (g.group.paused) empty = 'Picks start again when an admin resumes it. Anything lined up is waiting.';
   else if (!g.dropToday) empty = `No album today. ${next}`;
+  else if (club && waitingTotal === 0 && g.myLinedUp > 0) empty = `You have ${g.myLinedUp === 1 ? 'a pick' : `${g.myLinedUp} picks`} lined up, and nobody else does. ${next}`;
   else if (club) empty = waitingTotal > 0 ? `${from} ${g.waiting.length === 1 ? 'has' : 'have'} picks lined up. ${next}` : `Nobody has a pick lined up. Anyone can add one${g.openToday ? ', and it goes out to the club right away.' : `. ${next}`}`;
   else empty = waitingTotal > 0 ? `${from} ${waitingTotal === 1 ? 'has one' : `${g.waiting.length === 1 ? 'has' : 'have'} ${waitingTotal}`} lined up for you. ${next}` : `When ${names(people)} ${people.length === 1 ? 'lines' : 'line'} one up for you, it arrives here.`;
   const more = (g.today || g.myPick) && waitingTotal > 0 ? (

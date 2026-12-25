@@ -407,8 +407,8 @@ function lineUp(db: DB, user: UserRow, body: NewRec, now: Date, place?: number):
          WHERE d.user_id = ? AND d.group_id = ? AND r.album_id = ?`,
       )
       .get(to, groupId, albumId) as { rec_id: string; day_key: string; name: string | null; email: string } | undefined;
-    // Who sent it, and when, only for someone it has reached too: it may be on its way to them.
-    if (had) throw new HttpError(409, `They already got this ${kindNoun(kind)}${canSeeRec(db, recRow(db, had.rec_id)!, user.id) ? ` from ${displayName(had)} on ${shortDate(had.day_key)}` : ''}.`);
+    // Who sent it, and when, only for someone it has reached too: it may be on its way to them, or waiting for them to open it.
+    if (had) throw new HttpError(409, `They already got this ${kindNoun(kind)}${canSeeRec(db, recRow(db, had.rec_id)!, user.id) && !stillWrapped(db, had.rec_id, user.id) ? ` from ${displayName(had)} on ${shortDate(had.day_key)}` : ''}.`);
     const queued = db
       .prepare('SELECT 1 FROM recs WHERE group_id = ? AND sender_id = ? AND album_id = ? AND withdrawn_at IS NULL AND (to_user_id = ? OR to_user_id IS NULL) AND NOT EXISTS (SELECT 1 FROM deliveries WHERE rec_id = recs.id AND user_id = ?)')
       .get(groupId, user.id, albumId, to, to);

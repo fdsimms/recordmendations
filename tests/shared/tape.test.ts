@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caughtUp, commentAt, counterAt, FULL, HUB, onLine, placeIn, ranOut, reelsAt, secondsTurned, turnBetween, windSpeed } from '../../shared/tape.ts';
+import { caughtUp, commentAt, counterAt, FULL, HUB, onLine, owedSeek, placeIn, ranOut, reelsAt, secondsTurned, turnBetween, windSpeed } from '../../shared/tape.ts';
 
 describe('turning', () => {
   it('goes a minute a turn, either way', () => {
@@ -25,6 +25,17 @@ describe('turning', () => {
     expect(placeIn(-4, 100)).toBe(0);
     expect(placeIn(500, 100)).toBe(99);
     expect(placeIn(500, 0)).toBe(500);
+  });
+});
+
+describe('a player that has just loaded', () => {
+  it('is sent where it was asked to go before it could hear', () => {
+    expect(owedSeek(300, 0)).toBe(300);
+    expect(owedSeek(0, 300)).toBe(0);
+  });
+  it('is left alone when nothing was asked, or it is there', () => {
+    expect(owedSeek(null, 40)).toBeNull();
+    expect(owedSeek(41, 40)).toBeNull();
   });
 });
 

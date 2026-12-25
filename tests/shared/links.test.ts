@@ -61,6 +61,16 @@ describe('matching', () => {
     expect(matchScore({ title: 'In Rainbows', artist: 'Radiohead' }, { title: 'OK Computer', artist: 'Radiohead' })).toBe(0.4);
   });
 
+  it('tells titles in any alphabet apart', () => {
+    expect(normalizeTitle('Группа крови (Remastered)')).toBe('группа крови');
+    expect(matchScore({ title: 'Группа крови', artist: 'Кино' }, { title: 'Группа Крови', artist: 'КИНО' })).toBe(1);
+    expect(matchScore({ title: 'Группа крови', artist: 'Кино' }, { title: 'Звезда по имени Солнце', artist: 'Аквариум' })).toBe(0);
+    expect(matchScore({ title: 'ภูมิแพ้กรุงเทพ', artist: 'ป้าง' }, { title: 'คนมีเสน่ห์', artist: 'ป้าง' })).toBe(0.4);
+    // A name that's all punctuation still matches itself, and nothing else.
+    expect(matchScore({ title: '!!!', artist: '!!!' }, { title: '!!!', artist: '!!!' })).toBe(1);
+    expect(matchScore({ title: '!!!', artist: '!!!' }, { title: '???', artist: '???' })).toBe(0);
+  });
+
   it('compares long titles quickly', () => {
     expect(took(() => normalizeTitle('mono('.repeat(1000)))).toBeLessThan(ONE_PASS_MS);
   });

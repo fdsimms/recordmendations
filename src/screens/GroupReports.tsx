@@ -13,6 +13,7 @@ const WHAT = { comment: 'A comment', review: 'A note', rec: 'An album', person: 
 /** Why what was written isn't here, for something this admin can't see in the club yet either. */
 const WAITS = {
   album: "This is about something that hasn't reached you, so what was written isn't shown.",
+  opening: "This is about a pick you haven't opened. Open it to see what was written.",
   rating: "This is about a pick you haven't rated. Submit your rating to see what was written.",
   listening: "This is about a pick you haven't listened to. Mark it as listened to see what was written.",
 } as const;

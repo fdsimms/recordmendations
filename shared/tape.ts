@@ -37,6 +37,9 @@ const GIVE_UP = 6;
 /** Whether what's on screen can go back to following the player, after asking it to go to `asked`: until then it still says where it was. */
 export const caughtUp = (asked: number, now: { t: number; playing: boolean }, waited: number) => Math.abs(now.t - asked) < ARRIVED || (now.playing && waited > GIVE_UP);
 
+/** Where a player that has just loaded still has to be sent: the place asked for while it couldn't hear, unless it's there. Null for nowhere. */
+export const owedSeek = (asked: number | null, t: number): number | null => (asked !== null && Math.abs(t - asked) >= ARRIVED ? asked : null);
+
 /** Whether a player that has stopped had come to the end. Its place is read twice a second, so it's never seen at the very end. */
 export const ranOut = (lastSeen: number, length: number) => length > 0 && lastSeen >= length - 5;
 
