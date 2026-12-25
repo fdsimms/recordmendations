@@ -6,7 +6,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { shortDate } from '../../shared/day';
 import { parseMusicLink, type ParsedLink } from '../../shared/links';
 import { QUEUE_MAX, type Album, type AlbumCandidate, type EpisodeCandidate, type Group, type QueuedRec, type ShareKind, type ShowCandidate } from '../../shared/types';
@@ -26,11 +26,12 @@ import { GroupPicker, linedUpNote } from '../ui/GroupPicker';
 import { HeldPick } from '../ui/HeldPick';
 import { Icon } from '../ui/Icon';
 import { ResultRow } from '../ui/ResultRow';
-import { Badge, Button, Card, Choice, Columns, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { Badge, Button, Card, Choice, Columns, ErrorNote, Field, IconButton, Row, Screen, Section, T } from '../ui/kit';
 import { ClubTile } from '../ui/ClubTile';
 import { accountCorner } from '../ui/AccountMenu';
 import { font, space, useColors, useIsWide } from '../ui/theme';
 import { reach } from '../ui/Touch';
+import { QueueSkeleton, ResultsSkeleton } from './Skeletons';
 
 type Mode = 'albums' | 'podcasts' | 'videos';
 const MODE_SHARE: Record<Mode, ShareKind> = { albums: 'albums', podcasts: 'episodes', videos: 'videos' };
@@ -62,6 +63,7 @@ export function SendScreen() {
   const seq = useRef(0);
   const canPaste = useClipboardHasText();
   const wide = useIsWide();
+  const c = useColors();
   // Where this pick goes: the group chosen here, else the one Send was opened from, else the first that takes this kind.
   const eligible = groups?.filter((g) => g.shares.includes(MODE_SHARE[mode])) ?? [];
   const group = eligible.find((g) => g.id === picked) ?? eligible.find((g) => g.id === groupId) ?? eligible[0] ?? null;
@@ -76,6 +78,9 @@ export function SendScreen() {
     if (!term || isLink || mode === 'videos') {
       setAlbums(null);
       setPodcasts(null);
+      // A search still on its way is for something no longer in the field.
+      seq.current++;
+      setSearching(false);
       return;
     }
     const mine = ++seq.current;
@@ -122,6 +127,8 @@ export function SendScreen() {
     if (text) setQ(text.trim());
   };
 
+  // What's on screen from the last search here, which stays while the next one runs.
+  const results = mode === 'albums' ? albums : mode === 'podcasts' ? podcasts : null;
   const takesMode = groups?.some((g) => g.shares.includes(MODE_SHARE[mode]));
   const findLabel = !link ? '' : link.kind === 'video' ? 'Find this video' : link.kind === 'mix' ? 'Find this mix' : isPodcastLink(link) ? 'Find this episode' : 'Find this album';
 
@@ -142,16 +149,20 @@ export function SendScreen() {
         </Card>
       ) : null}
       <View style={{ gap: space.md }}>
-        <Field
-          value={q}
-          onChangeText={setQ}
-          placeholder={MODE_PLACEHOLDER[mode]}
-          autoCorrect={false}
-          autoCapitalize="none"
-          returnKeyType="search"
-          clearButtonMode="while-editing"
-          onSubmitEditing={() => isLink && void choose({ url: q }, 'link')}
-        />
+        <View>
+          <Field
+            value={q}
+            onChangeText={setQ}
+            placeholder={MODE_PLACEHOLDER[mode]}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+            onSubmitEditing={() => isLink && void choose({ url: q }, 'link')}
+          />
+          {/* Left of the button that clears the field, while the last search's results are still below. */}
+          {searching && results ? <ActivityIndicator size="small" color={c.inkSoft} style={{ position: 'absolute', right: 40, top: 0, bottom: 0 }} /> : null}
+        </View>
         {/* Only when there's something to paste: a disabled button under a field that already says "paste" is noise. */}
         {!q && canPaste ? (
           <Row>
@@ -180,7 +191,7 @@ export function SendScreen() {
       {mode === 'podcasts' && me.podcastService === 'overcast' && !q.trim() && !show ? (
         <T soft>Listen in Overcast? Use the Share button on the episode in Overcast, copy its link and paste it here. Friends who use Overcast will open that exact episode.</T>
       ) : null}
-      {searching && !albums && !podcasts ? <Loading /> : null}
+      {searching && !results ? <ResultsSkeleton label={mode === 'albums' ? 'Looking for albums' : 'Looking for podcasts'} /> : null}
       {mode === 'albums' && albums ? (
         albums.length === 0 ? (
           <T soft>Nothing in the catalog matches “{q.trim()}”. Try the artist's name too, or paste a link from Spotify, Apple Music, YouTube Music, Bandcamp, Tidal or Deezer.</T>
@@ -217,7 +228,7 @@ export function SendScreen() {
             </View>
           </Row>
           <FollowButton key={show.showId} showId={show.showId} title={show.title} />
-          {!showEpisodes ? <Loading /> : showEpisodes.length === 0 ? <T soft>No episodes listed for this show.</T> : null}
+          {!showEpisodes ? error ? null : <ResultsSkeleton label="Loading episodes" /> : showEpisodes.length === 0 ? <T soft>No episodes listed for this show.</T> : null}
           {showEpisodes?.map((e) => <EpisodeRow key={e.episodeId} e={e} withShow={false} busy={opening === e.episodeId} onPress={() => void choose({ episodeId: e.episodeId, showId: e.showId }, e.episodeId)} />)}
         </View>
       ) : null}
@@ -325,7 +336,7 @@ function Queue({ place }: { place?: 'top' | 'bottom' }) {
   const { data: groups } = useApi<Group[]>('/groups');
   const c = useColors();
   if (error && !queue) return <ErrorNote message={error} onRetry={reload} />;
-  if (!queue || !groups) return null;
+  if (!queue || !groups) return place === 'bottom' ? null : <QueueSkeleton clubs={groups?.length} />;
   if (place && (queue.length === 0) !== (place === 'bottom')) return null;
   if (queue.length === 0) {
     return (

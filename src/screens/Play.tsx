@@ -4,23 +4,29 @@
  */
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import React from 'react';
+import { useWindowDimensions } from 'react-native';
 import { playerFor, youtubeId } from '../../shared/embed';
 import { recPath } from '../../shared/recPath';
 import type { RecDetail } from '../../shared/types';
+import type { Deck } from '../lib/pickPlay';
 import { useMe } from '../lib/session';
 import { useApi } from '../lib/useApi';
 import { wrapOn } from '../lib/wrapped';
 import { AlbumTheme, rememberedColors, statusBarOver, useAlbumColors, usePageLook } from '../ui/AlbumTheme';
-import { ErrorNote, Loading } from '../ui/kit';
+import { ErrorNote } from '../ui/kit';
+import { space, useIsWide } from '../ui/theme';
+import { DECK as TAPE_DECK } from '../ui/tape/TapeDeck';
+import { DECK } from '../ui/turntable/Turntable';
 import { Page, type PlayerProps } from './PlayParts';
 import { ModalPlayerBars } from '../ui/PlayerBars';
-import { RecordPlayer } from './RecordPlayer';
+import { BIGGEST, RecordPlayer } from './RecordPlayer';
 import { TapePlayer } from './TapePlayer';
-import { Tv } from './Tv';
+import { RecordPlayerSkeleton, TapeDeckSkeleton, TvSkeleton } from './Skeletons';
+import { Tv, tvWidth } from './Tv';
 
 export function PlayScreen() {
-  // `tv` is known before the pick has loaded, so the TV's dark room doesn't start out light.
-  const { id, start, tv } = useLocalSearchParams<{ id: string; start?: string; tv?: string }>();
+  // Which machine it is comes with the link, so the right one shows, and the TV's room is dark, before the pick has loaded.
+  const { id, start, tv, tape } = useLocalSearchParams<{ id: string; start?: string; tv?: string; tape?: string }>();
   const me = useMe();
   const { data, error, reload, setData } = useApi<RecDetail>(`/recs/${id}`);
   const wrapped = !!data?.myDelivery && !!wrapOn(data.myDelivery);
@@ -31,10 +37,20 @@ export function PlayScreen() {
   if (wrapped) return <Redirect href={recPath(id)} />;
   return (
     <AlbumTheme colors={colors}>
-      {data ? <Machine rec={data} me={me} start={start === '1'} onRated={(d) => setData({ ...data, myDelivery: d })} /> : <Page>{error ? <ErrorNote message={error} onRetry={reload} /> : <Loading />}</Page>}
+      {data ? <Machine rec={data} me={me} start={start === '1'} onRated={(d) => setData({ ...data, myDelivery: d })} /> : <Page>{error ? <ErrorNote message={error} onRetry={reload} /> : <Waiting deck={tv === '1' ? 'tv' : tape === '1' ? 'tape' : 'record'} />}</Page>}
       <ModalPlayerBars />
     </AlbumTheme>
   );
+}
+
+/** The machine it plays on, before the pick is here. */
+function Waiting({ deck }: { deck: Deck }) {
+  const wide = useIsWide();
+  const window = useWindowDimensions();
+  if (deck === 'tv') return <TvSkeleton width={tvWidth(window.width, wide)} />;
+  const { width } = deck === 'tape' ? TAPE_DECK : DECK;
+  const k = Math.min(BIGGEST, (window.width - space.lg * 2) / width);
+  return deck === 'tape' ? <TapeDeckSkeleton k={k} /> : <RecordPlayerSkeleton k={k} />;
 }
 
 function Machine(props: PlayerProps) {

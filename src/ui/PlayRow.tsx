@@ -1,6 +1,6 @@
 /** Playing a pick: a record with the play button on its label (a cassette or a TV for what goes on those), and beside it the link to the person's own service. */
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Platform, Pressable, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Platform, Pressable, View } from 'react-native';
 import { openLink } from '../lib/open';
 import { DECK_NAMES, type PickPlay } from '../lib/pickPlay';
 import { useReduceMotion } from '../lib/useReduceMotion';
@@ -35,6 +35,7 @@ function PlayRecord({ play }: { play: PickPlay }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={play.label}
+      aria-busy={!!play.busy}
       onPress={() => {
         tap();
         play.press();
@@ -46,7 +47,7 @@ function PlayRecord({ play }: { play: PickPlay }) {
       </Animated.View>
       {open ? null : (
         <View style={{ position: 'absolute', left: (DISC - LABEL) / 2, top: (DISC - LABEL) / 2, width: LABEL, height: LABEL, borderRadius: LABEL / 2, backgroundColor: c.recordLabel, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={play.playing ? 'pause' : 'play'} size={22} color={c.onRecordLabel} fill={c.onRecordLabel} />
+          {play.busy ? <ActivityIndicator size="small" color={c.onRecordLabel} /> : <Icon name={play.playing ? 'pause' : 'play'} size={22} color={c.onRecordLabel} fill={c.onRecordLabel} />}
         </View>
       )}
     </Pressable>

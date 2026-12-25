@@ -15,8 +15,8 @@ import { type Box, useCoverFlight } from './wrap/Flight';
 /** The cover on a desktop window. */
 const WIDE_COVER = 440;
 /** How far the marks reach up over the cover, and in from its side. */
-const OVERLAP = 30;
-const INSET = space.lg - 2;
+export const OVERLAP = 30;
+export const INSET = space.lg - 2;
 /** How long it fades in. On the web a cover that's still loading as another page opens over it fades out for good, so there it doesn't. */
 const FADE = Platform.OS === 'web' ? null : 200;
 

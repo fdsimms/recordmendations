@@ -5,9 +5,10 @@ import { ApiError, get, messageOf, post } from '../lib/api';
 import { pendingInvite } from '../lib/pendingInvite';
 import { useSession } from '../lib/session';
 import { invalidate } from '../lib/useApi';
-import { Avatar, Button, Card, ErrorNote, Field, Loading, Row, Screen, T } from '../ui/kit';
+import { Avatar, Button, Card, ErrorNote, Field, Row, Screen, T } from '../ui/kit';
 import { space } from '../ui/theme';
 import { InvitedPage } from './InvitedPage';
+import { JoinSkeleton } from './Skeletons';
 
 interface Preview {
   groupId: string;
@@ -109,7 +110,7 @@ export function JoinScreen() {
           <Button label="Go to Today" kind={gone ? 'secondary' : 'ghost'} onPress={() => void skip()} />
         </Row>
       ) : null}
-      {!preview && !error ? <Loading /> : null}
+      {!preview && !error ? <JoinSkeleton /> : null}
       {preview ? (
         <Card style={{ gap: space.lg }}>
           <T level={2} v="title">Join {preview.name}?</T>

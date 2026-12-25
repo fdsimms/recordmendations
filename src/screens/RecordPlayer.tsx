@@ -16,7 +16,7 @@ import { type Deck, useDeck } from '../ui/turntable/useDeck';
 import { Finished, NotHere, Page, type PlayerProps } from './PlayParts';
 
 /** The most the deck is drawn at, on a big screen. */
-const BIGGEST = 1.25;
+export const BIGGEST = 1.25;
 
 export function RecordPlayer({ rec, me, start, onRated }: PlayerProps) {
   const source = useDeckSource(rec.id, rec.album, me);

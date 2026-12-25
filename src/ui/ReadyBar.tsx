@@ -14,7 +14,7 @@ export function ReadyBar() {
   const { starting, ready, next } = useBar();
   const actions = useUpNextActions();
   const path = usePathname();
-  if (starting) return <MiniBar title={starting.title} artist={starting.artist} artworkUrl={starting.artworkUrl} busy playing={false} fraction={0} onOpen={() => openPick(starting.recId, path)} onToggle={() => undefined} />;
+  if (starting) return <MiniBar title={starting.title} artist={starting.artist} artworkUrl={starting.artworkUrl} playing={false} waiting fraction={0} onOpen={() => openPick(starting.recId, path)} />;
   if (!ready) return null;
   return (
     <MiniBar

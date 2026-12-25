@@ -8,12 +8,13 @@ import { isNew, matchesFilters, NO_FILTERS, type ShelfFilters, type ShelfSort, s
 import { useMe } from '../lib/session';
 import { useApi } from '../lib/useApi';
 import { AlbumArt } from '../ui/AlbumArt';
-import { Button, Card, ErrorNote, Loading, Screen, T } from '../ui/kit';
+import { Button, Card, ErrorNote, Screen, T } from '../ui/kit';
 import { accountCorner } from '../ui/AccountMenu';
 import { size, space, WIDE, WIDE_FROM } from '../ui/theme';
 import { FilterButton, filtersInUse, SORT_LABEL, ShelfFilterPanel } from './ShelfFilters';
 import { ShelfStats } from './ShelfStats';
 import { type ShelfTab, ShelfTabs } from './ShelfTabs';
+import { ShelfSkeleton } from './Skeletons';
 import { NewSticker, pickLabel, SentBy, TileRatings } from './ShelfTileInfo';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -68,7 +69,7 @@ export function ShelfScreen() {
         {data && tools ? <ShelfStats shared={data.length} average={avg} /> : null}
       </View>
       {error && !data ? <ErrorNote message={error} onRetry={reload} /> : null}
-      {!data && !error ? <Loading /> : null}
+      {!data && !error ? <ShelfSkeleton tile={tile} cols={cols} /> : null}
       {data && tools ? (
         <View style={{ gap: space.lg }}>
           <ShelfTabs value={filter} onChange={setFilter} action={<FilterButton count={filtersInUse(filters, sort)} open={filtering} onPress={() => setFiltering(!filtering)} />} />

@@ -15,6 +15,7 @@ import { Finished, Page, type PlayerProps } from './PlayParts';
 /** The widest the set gets, and how near a phone's edges it comes: YouTube wants its player as big as it can be. */
 const BIGGEST = 640;
 const EDGE = space.xs;
+export const tvWidth = (window: number, wide: boolean) => Math.min(BIGGEST, wide ? window * 0.56 : window - EDGE * 2);
 /** Everything but the TV, with the lights down. It still has to be readable. */
 const DIMMED = 0.6;
 
@@ -23,7 +24,7 @@ export function Tv({ rec, me, start, video, onRated }: PlayerProps & { video: st
   const wide = useIsWide();
   const window = useWindowDimensions();
   const { top } = useSafeAreaInsets();
-  const width = Math.min(BIGGEST, wide ? window.width * 0.56 : window.width - EDGE * 2);
+  const width = tvWidth(window.width, wide);
   const { album } = rec;
   const lights = useSharedValue(1);
   useEffect(() => {

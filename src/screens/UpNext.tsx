@@ -21,6 +21,8 @@ import { usePageLook } from '../ui/AlbumTheme';
 import { CloseButton } from '../ui/CloseButton';
 import { Icon } from '../ui/Icon';
 import { Button, IconButton, Row, Screen, T, tap } from '../ui/kit';
+import { RoundPlay } from '../ui/RoundPlay';
+import { Bone, Skeleton } from '../ui/Skeleton';
 import { Stars } from '../ui/Stars';
 import { radius, space, useColors } from '../ui/theme';
 import { reach, Touch } from '../ui/Touch';
@@ -74,11 +76,14 @@ function OnNow() {
   const c = useColors();
   const { on, starting, ready } = useBar();
   const episode = usePlayer();
-  const apple = useApplePlayer(useAppleNowPlaying()?.albumId ?? null);
+  const album = useAppleNowPlaying();
+  const heard = useApplePlayer(album?.albumId ?? null);
+  const apple = heard?.mine ? heard : null;
   const { start, remove, wayOf } = useUpNextActions();
   const pick = on ?? ready;
   if (!pick) return null;
   const playing = episode.track ? episode.playing : !!apple?.playing;
+  const waiting = !!starting || episode.waiting || (!!album && !apple);
   const way = ready && wayOf(ready);
   const toggle = () => {
     if (ready) void start(ready, true);
@@ -89,7 +94,7 @@ function OnNow() {
   return (
     <View style={{ gap: space.md }}>
       <T v="label" level={2}>
-        {ready ? 'Your turn to press play' : starting ? 'Starting' : playing ? 'Now playing' : 'Paused'}
+        {ready ? 'Your turn to press play' : waiting ? 'Starting' : playing ? 'Now playing' : 'Paused'}
       </T>
       <Row>
         <AlbumArt uri={pick.artworkUrl} size={64} radius={8} />
@@ -102,18 +107,7 @@ function OnNow() {
           </T>
         </View>
         {ready ? <IconButton icon="close" size={18} color={c.inkSoft} label={`Remove ${pick.title}`} onPress={() => remove(ready.recId)} /> : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={starting ? 'Starting' : playing ? 'Pause' : 'Play'}
-          disabled={!!starting}
-          onPress={() => {
-            tap();
-            toggle();
-          }}
-          style={({ pressed }) => ({ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center', opacity: pressed || starting ? 0.7 : 1 })}
-        >
-          <Icon name={playing ? 'pause' : 'play'} size={18} color={c.onPrimary} fill={c.onPrimary} />
-        </Pressable>
+        <RoundPlay playing={playing} waiting={waiting} onPress={starting || (album && !apple) ? undefined : toggle} />
       </Row>
     </View>
   );
@@ -251,7 +245,7 @@ const onArrow = (step: (by: number) => void) => (e: GestureResponderEvent & { ke
 
 /** One that has played, with a way to rate it, or the stars they gave it. */
 function Played({ pick }: { pick: PlayedPick }) {
-  const { data } = useApi<RecDetail>(`/recs/${pick.recId}`);
+  const { data, error } = useApi<RecDetail>(`/recs/${pick.recId}`);
   const mine = data?.myDelivery?.mine;
   const rated = data?.ratings ? !!mine?.rating : !!mine?.reviewedAt;
   return (
@@ -266,6 +260,11 @@ function Played({ pick }: { pick: PlayedPick }) {
         </T>
         {mine?.rating ? <Stars value={mine.rating} size={14} /> : null}
       </View>
+      {!data && !error ? (
+        <Skeleton label="Loading your rating">
+          <Bone width={72} height={33} round={radius.pill} />
+        </Skeleton>
+      ) : null}
       {mine && !rated ? <Button small kind="secondary" label={data.ratings ? 'Rate it' : 'Write your take'} accessibilityLabel={`${data.ratings ? 'Rate' : 'Write your take on'} ${pick.title}`} onPress={() => router.dismissTo(recPath(pick.recId, 'take'))} /> : null}
     </Row>
   );

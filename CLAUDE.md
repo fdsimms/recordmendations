@@ -52,6 +52,9 @@ Read the closing `git status` of `npm run verify`: an uncommitted file looks exa
   renders `AlbumTheme` itself: Today's cards and an album's page swap in the cover's colors through that
   provider (`src/ui/AlbumTheme.tsx`), so anything under it gets them and anything above it doesn't. A new
   color token needs a value in `albumPalette` (`shared/albumColors.ts`) and its contrast in the test.
+- **Nothing waits on the server without showing it.** A screen shows its shape in gray until its data is here
+  (`src/screens/Skeletons.tsx`, as close to the real layout as it can be, with the words that never change drawn for real: change a screen's layout, change its skeleton). A button spins (`busy`, `useBusy`), and a
+  toggle or a choice changes at once and goes back if it can't be saved.
 - Tests cover `shared/` and the server. There is no component renderer: verify a UI change in the
   browser (`npm run dev:api` + `npm run web`) and say what you checked.
 

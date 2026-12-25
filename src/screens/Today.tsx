@@ -4,19 +4,20 @@
  */
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
-import { dayLabel, hourLabel, upcomingDayLabel } from '../../shared/day';
+import { ActivityIndicator, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { albumDayKey, dayLabel, hourLabel, upcomingDayLabel } from '../../shared/day';
 import { recPath } from '../../shared/recPath';
 import { aNoun, type Activity, type Delivery, type Person, type TodayGroup, type TodayView } from '../../shared/types';
 import { messageOf, post } from '../lib/api';
 import { notify } from '../lib/confirm';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
+import { useBusy } from '../lib/useBusy';
 import { wrapOn } from '../lib/wrapped';
 import { AlbumArt } from '../ui/AlbumArt';
 import { rememberColors } from '../ui/AlbumTheme';
 import { Icon } from '../ui/Icon';
-import { Button, Card, Column, Columns, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { Button, Card, Column, Columns, ErrorNote, Row, Screen, Section, T } from '../ui/kit';
 import { ClubTile } from '../ui/ClubTile';
 import { PlayAll } from '../ui/PlayAll';
 import { accountCorner } from '../ui/AccountMenu';
@@ -27,6 +28,7 @@ import { Wordmark } from '../ui/Wordmark';
 import { WrappedPick } from '../ui/wrap/WrappedPick';
 import { PaperFace, paperOf } from '../ui/wrap/paper';
 import { JoinWithCode } from './Join';
+import { TodaySkeleton } from './Skeletons';
 import { MyPickCard, PickCard } from './TodayCards';
 
 const longDate = (key: string) => {
@@ -73,17 +75,15 @@ export function TodayScreen() {
     <Screen wide corner={accountCorner} onRefresh={reload} refreshing={loading && !!data}>
       <View style={{ gap: space.md }}>
         {nameInNav ? null : <Wordmark size={26} />}
-        {data ? (
-          <Row wrap style={{ justifyContent: 'space-between' }}>
-            <T v="small" soft>
-              {longDate(data.dayKey)}
-            </T>
-            {streak}
-          </Row>
-        ) : null}
+        <Row wrap style={{ justifyContent: 'space-between' }}>
+          <T v="small" soft>
+            {longDate(data?.dayKey ?? albumDayKey(new Date(), me.timeZone, me.dropHour))}
+          </T>
+          {streak}
+        </Row>
       </View>
       {error && !data ? <ErrorNote message={error} onRetry={reload} /> : null}
-      {!data && !error ? <Loading /> : null}
+      {!data && !error ? <TodaySkeleton /> : null}
       {data ? <Columns main={main} side={side} /> : null}
     </Screen>
   );
@@ -180,6 +180,7 @@ function GroupToday({ g, meId, many, dropHour, todayKey, onChange }: { g: TodayG
 
 function ActivityList({ items }: { items: Activity[] }) {
   const c = useColors();
+  const [clearing, clear] = useBusy();
   return (
     <Column>
       <Section
@@ -187,19 +188,26 @@ function ActivityList({ items }: { items: Activity[] }) {
         title="New"
         action={
           <Touch
-            onPress={async () => {
-              try {
-                await post('/activity/seen');
-                invalidate();
-              } catch (e) {
-                notify("Couldn't clear that", messageOf(e));
-              }
-            }}
+            onPress={() =>
+              void clear(async () => {
+                try {
+                  await post('/activity/seen');
+                  invalidate();
+                } catch (e) {
+                  notify("Couldn't clear that", messageOf(e));
+                }
+              })
+            }
+            aria-busy={clearing}
             hitSlop={reach(36, 20)}
           >
-            <T v="small" style={{ textDecorationLine: 'underline' }}>
-              Clear
-            </T>
+            {clearing ? (
+              <ActivityIndicator size="small" color={c.inkSoft} />
+            ) : (
+              <T v="small" style={{ textDecorationLine: 'underline' }}>
+                Clear
+              </T>
+            )}
           </Touch>
         }
       >

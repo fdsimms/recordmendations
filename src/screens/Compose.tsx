@@ -17,12 +17,13 @@ import { invalidate, useApi } from '../lib/useApi';
 import { AlbumFacts, AlbumTitle } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
 import { ArtGlow } from '../ui/ArtGlow';
-import { Button, Choice, ErrorNote, Field, Loading, Screen, T } from '../ui/kit';
+import { Button, Choice, ErrorNote, Field, Screen, T } from '../ui/kit';
 import { showToast } from '../ui/Toast';
 import { ReplacePick } from '../ui/ReplacePick';
 import { TrackPicker } from '../ui/TrackPicker';
 import { READABLE, space } from '../ui/theme';
 import { WrapChoice } from '../ui/wrap/WrapChoice';
+import { ComposeSkeleton } from './Skeletons';
 
 export function ComposeScreen() {
   const me = useMe();
@@ -73,7 +74,7 @@ export function ComposeScreen() {
   }, [groupId, others.length]);
 
   if (albumError) return <Screen><ErrorNote message={albumError} /></Screen>;
-  if (!groups || !a) return <Screen><Loading /></Screen>;
+  if (!groups || !a) return <Screen><ComposeSkeleton clubs={groups?.length} /></Screen>;
   if (groups.length === 0 && allGroups!.length > 0) {
     return (
       <Screen>

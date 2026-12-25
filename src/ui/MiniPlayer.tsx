@@ -8,13 +8,14 @@
 import { router, usePathname, useSegments } from 'expo-router';
 import { Image } from 'expo-image';
 import React from 'react';
-import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { recPath } from '../../shared/recPath';
 import { MINI_PLAYER_HEIGHT, NEXT_LINE_HEIGHT, useBar, usePlayer } from '../lib/player';
 import { UP_NEXT_PATH } from '../lib/upNext';
 import { Icon, type IconName } from './Icon';
 import { T, tap } from './kit';
+import { RoundPlay } from './RoundPlay';
 import { radius, space, useColors } from './theme';
 import { reach, Touch } from './Touch';
 
@@ -36,12 +37,13 @@ export interface MiniBarProps {
   /** What a screen reader calls tapping the bar, where the title isn't what it opens. */
   openLabel?: string;
   playing: boolean;
+  /** On its way, and not heard yet. */
+  waiting?: boolean;
   /** 0 to 1 along the thin line at the bottom. */
   fraction: number;
   onOpen: () => void;
-  onToggle: () => void;
-  /** It's on its way, so there's nothing to press yet. */
-  busy?: boolean;
+  /** Left out while there's nothing to play or pause yet. */
+  onToggle?: () => void;
   /** Go back and go forward, either side of the play button. */
   back?: MiniSkip;
   forward?: MiniSkip;
@@ -75,7 +77,7 @@ function NextLine({ title }: { title: string }) {
   );
 }
 
-export function MiniBar({ title, artist, artworkUrl, openLabel, playing, fraction, onOpen, onToggle, busy, back, forward, onClose, closeLabel = 'Close player' }: MiniBarProps) {
+export function MiniBar({ title, artist, artworkUrl, openLabel, playing, waiting, fraction, onOpen, onToggle, back, forward, onClose, closeLabel = 'Close player' }: MiniBarProps) {
   const c = useColors();
   const [next] = useBar().next;
   const insets = useSafeAreaInsets();
@@ -100,24 +102,13 @@ export function MiniBar({ title, artist, artworkUrl, openLabel, playing, fractio
               </T>
             </View>
           </Pressable>
-          {playing || busy || !onClose ? null : (
+          {playing || !onClose ? null : (
             <Touch accessibilityRole="button" accessibilityLabel={closeLabel} hitSlop={reach(26)} onPress={onClose} style={{ padding: space.xs }}>
               <Icon name="close" size={18} color={c.inkSoft} />
             </Touch>
           )}
           {back ? <SkipButton skip={back} /> : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={busy ? 'Starting' : playing ? 'Pause' : 'Play'}
-            disabled={busy}
-            onPress={() => {
-              tap();
-              onToggle();
-            }}
-            style={({ pressed }) => ({ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
-          >
-            {busy ? <ActivityIndicator size="small" color={c.onPrimary} /> : <Icon name={playing ? 'pause' : 'play'} size={18} color={c.onPrimary} fill={c.onPrimary} />}
-          </Pressable>
+          <RoundPlay playing={playing} waiting={waiting} onPress={onToggle} />
           {forward ? <SkipButton skip={forward} /> : null}
         </View>
         <View style={{ height: 3, backgroundColor: c.border }}>
@@ -165,5 +156,5 @@ export function MiniPlayer() {
   const t = p.track;
   if (!t) return null;
   const fraction = p.duration > 0 ? p.position / p.duration : 0;
-  return <MiniBar title={t.title} artist={t.artist} artworkUrl={t.artworkUrl} playing={p.playing} fraction={fraction} onOpen={() => openPick(t.recId, path)} onToggle={p.toggle} back={{ label: 'Back 15 seconds', text: '-15', onPress: () => p.skip(-15) }} forward={{ label: 'Forward 30 seconds', text: '+30', onPress: () => p.skip(30) }} onClose={p.stop} />;
+  return <MiniBar title={t.title} artist={t.artist} artworkUrl={t.artworkUrl} playing={p.playing} waiting={p.waiting} fraction={fraction} onOpen={() => openPick(t.recId, path)} onToggle={p.toggle} back={{ label: 'Back 15 seconds', text: '-15', onPress: () => p.skip(-15) }} forward={{ label: 'Forward 30 seconds', text: '+30', onPress: () => p.skip(30) }} onClose={p.stop} />;
 }

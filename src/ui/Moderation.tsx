@@ -17,10 +17,11 @@ export type ReportTarget = { kind: ReportKind; id: string; /** For a `review`: w
 
 const WHAT: Record<ReportKind, string> = { comment: 'comment', review: 'note', rec: 'album', person: 'person' };
 
-/** Asks first, then blocks. The blocked person isn't told. */
-export async function blockPerson(person: Person): Promise<boolean> {
+/** Asks first, then blocks. The blocked person isn't told. `onStart` is called once they've said yes, for a spinner. */
+export async function blockPerson(person: Person, onStart?: () => void): Promise<boolean> {
   const ok = await confirm(`Block ${person.name}?`, "You won't see their comments, notes or albums, and they aren't told. You can unblock them in Settings.", 'Block');
   if (!ok) return false;
+  onStart?.();
   try {
     await put(`/blocks/${person.id}`, {});
     invalidate();
@@ -67,6 +68,7 @@ export function ReportSheet({ target, who, onClose, onBlocked }: { target: Repor
   const [alsoBlock, setAlsoBlock] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [blocking, setBlocking] = useState(false);
 
   const send = async () => {
     if (!reason) return;
@@ -119,9 +121,10 @@ export function ReportSheet({ target, who, onClose, onBlocked }: { target: Repor
               label={`Just block ${who.name}`}
               kind="ghost"
               small
+              busy={blocking}
               style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }}
               onPress={async () => {
-                if (!(await blockPerson(who))) return;
+                if (!(await blockPerson(who, () => setBlocking(true)))) return setBlocking(false);
                 onClose();
                 onBlocked?.();
               }}

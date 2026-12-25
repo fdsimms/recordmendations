@@ -72,8 +72,8 @@ export function Tracklist({ recId, album, me, mine, reviews, pickedBy, onChange,
     const said = pickedBy.lines[key];
     const lead = (
       <>
-        {current ? (
-          <PlayPause playing={playback.current!.playing} />
+        {current || playback?.starting === i ? (
+          <PlayPause playing={!!playback.current?.playing} busy={playback.starting >= 0 ? playback.starting === i : playback.busy} />
         ) : (
           <T v="small" soft style={{ width: discs ? 34 : 22, fontVariant: ['tabular-nums'] }}>
             {discs ? `${t.disc}.${t.number}` : t.number}

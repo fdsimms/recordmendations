@@ -26,14 +26,14 @@ export function AppleMiniPlayer() {
       openLabel={on?.title ? `${on.title}. Open ${now.title}` : undefined}
       artist={now.artist}
       artworkUrl={now.artworkUrl}
-      busy={!on}
       playing={playing}
+      waiting={!on}
       fraction={on && on.duration > 0 ? on.position / on.duration : 0}
       onOpen={() => openPick(now.recId, path)}
-      onToggle={() => (playing ? pauseAppleMusic() : void resumeAppleMusic().catch(() => undefined))}
+      onToggle={on ? () => (playing ? pauseAppleMusic() : void resumeAppleMusic().catch(() => undefined)) : undefined}
       back={{ label: 'Previous song', icon: 'skipPrevious', onPress: () => void Promise.resolve(skipAppleMusic(-1)).catch(() => undefined) }}
       forward={{ label: 'Next song', icon: 'skipNext', onPress: () => void Promise.resolve(skipAppleMusic(1)).catch(() => undefined) }}
-      onClose={stopAppleMusic}
+      onClose={on ? stopAppleMusic : undefined}
     />
   );
 }

@@ -35,7 +35,7 @@ import { reach, Touch } from './Touch';
 /** `poster`, `section`, `note` and `track` are the narrow cuts: the Shelf's name, headings, what someone wrote, and song titles on Today, an album's page and the Shelf. */
 export type Variant = 'poster' | 'display' | 'title' | 'heading' | 'body' | 'small' | 'label' | 'section' | 'note' | 'track';
 
-const TYPE: Record<Variant, TextStyle> = {
+export const TYPE: Record<Variant, TextStyle> = {
   poster: { fontFamily: font.mark, fontSize: size.poster, lineHeight: size.poster * 1.05, letterSpacing: -1.6 },
   display: { fontFamily: font.display, fontSize: size.display, lineHeight: size.display * 1.08, letterSpacing: -0.8 },
   title: { fontFamily: font.display, fontSize: size.title, lineHeight: size.title * 1.15, letterSpacing: -0.5 },
@@ -339,12 +339,14 @@ export function Button({
 }
 
 /** A round icon-only button, for a header or a row's end. It takes taps from a little around it; give `hitSlop` where another button is that close. */
-export function IconButton({ icon, onPress, label, color, size: s = 22, filled, hitSlop = reach(s + 12) }: { icon: IconName; onPress: () => void; label: string; color?: string; size?: number; filled?: boolean; hitSlop?: Insets }) {
+export function IconButton({ icon, onPress, label, color, size: s = 22, filled, busy, hitSlop = reach(s + 12) }: { icon: IconName; onPress: () => void; label: string; color?: string; size?: number; filled?: boolean; busy?: boolean; hitSlop?: Insets }) {
   const c = useColors();
   return (
     <Touch
       accessibilityRole="button"
       accessibilityLabel={label}
+      aria-busy={!!busy}
+      disabled={busy}
       hitSlop={hitSlop}
       onPress={() => {
         tap();
@@ -352,7 +354,10 @@ export function IconButton({ icon, onPress, label, color, size: s = 22, filled, 
       }}
       style={({ pressed }) => ({ padding: 6, borderRadius: radius.pill, opacity: pressed ? 0.6 : 1 })}
     >
-      <Icon name={icon} size={s} color={color ?? c.ink} fill={filled ? color ?? c.ink : undefined} />
+      {/* The spinner takes the icon's own space, so what's beside it stays put. */}
+      <View style={{ width: s, height: s, alignItems: 'center', justifyContent: 'center' }}>
+        {busy ? <ActivityIndicator size="small" color={color ?? c.ink} /> : <Icon name={icon} size={s} color={color ?? c.ink} fill={filled ? color ?? c.ink : undefined} />}
+      </View>
     </Touch>
   );
 }
