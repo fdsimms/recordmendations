@@ -50,6 +50,8 @@ export interface Deck extends View {
   flip: SharedValue<number>;
   spin: SharedValue<number>;
   toggle: () => void;
+  /** Stops the music and puts the arm back on its rest. */
+  stop: () => void;
   /** Plays from that second of a side (the one that's up, by default), turning the record over first if need be. */
   playAt: (t: number, side?: number) => void;
   grab: () => boolean;
@@ -307,6 +309,12 @@ export function useDeck(source: DeckSource, startOnOpen: boolean): Deck {
       if (v.turning || v.held) return;
       if (v.on) pause();
       else play(v.ended ? { side: 0, t: 0 } : { side: v.side, t: v.t });
+    },
+    stop: () => {
+      if (live.current.turning || live.current.held) return;
+      placed.current = true;
+      silence();
+      goHome();
     },
     playAt: (t, side = live.current.side) => {
       if (!live.current.turning) play({ side, t });

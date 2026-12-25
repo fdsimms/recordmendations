@@ -1,14 +1,15 @@
 /**
  * The record player: a deck in the album's color, its record on the platter, and the arm. Drag the
  * arm onto the record to play from there and back to its rest to stop; tap the record, or the button,
- * to pause and play. Every size here is in the deck's own units (shared/turntable.ts), times `k`.
+ * to pause and play, or the arm's rest to put it back. Every size here is in the deck's own units
+ * (shared/turntable.ts), times `k`.
  */
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
-import { angleToward, ARM, CENTER, grooveOf, needleAt, PIVOT, type Side } from '../../../shared/turntable';
+import { angleToward, ARM, CENTER, FIRST, grooveOf, needleAt, PIVOT, type Side } from '../../../shared/turntable';
 import { Casing } from '../Casing';
 import { Icon } from '../Icon';
 import { tap } from '../kit';
@@ -20,6 +21,8 @@ import type { Deck } from './useDeck';
 export const DECK = { width: 358, height: 350 };
 const PLATTER = 144;
 const BUTTON = 52;
+/** The arm's rest is drawn small, so its touch area reaches well past it, mostly away from the record. */
+const REST_TAP = { left: PIVOT.x - 24, top: 164, width: 58, height: 48 };
 /** The arm's touch area: a finger's width around it, down past the needle, turning with it. */
 const HAND = { width: 76, above: 26, height: 26 + ARM + 46 };
 
@@ -58,6 +61,14 @@ export function Turntable({ deck, side, back, art, k, aimText, needleText, onSte
   /** How far the finger is from the middle of the arm, as an angle, so picking it up doesn't move it. */
   const off = useRef<number | null>(null);
   const { arm, lift, flip, spin } = deck;
+  /** The arm is off its rest, so the rest can be tapped. While it's on it, a touch there is the arm's. */
+  const [away, setAway] = useState(false);
+  useAnimatedReaction(
+    () => arm.value > FIRST / 2,
+    (is, was) => {
+      if (is !== was) runOnJS(setAway)(is);
+    },
+  );
   const caught = deck.held?.caught ?? null;
   const ring = caught === null ? null : grooveOf(side, side.songs[caught].at);
 
@@ -151,6 +162,14 @@ export function Turntable({ deck, side, back, art, k, aimText, needleText, onSte
             <View style={{ width: 16 * k, height: 16 * k, borderRadius: 8 * k, backgroundColor: turntable.pivotCap }} />
           </View>
         </View>
+        {away ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Put the needle back"
+            onPress={press(deck.stop)}
+            style={{ position: 'absolute', left: REST_TAP.left * k, top: REST_TAP.top * k, width: REST_TAP.width * k, height: REST_TAP.height * k }}
+          />
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={deck.on ? 'Pause' : 'Play'}
