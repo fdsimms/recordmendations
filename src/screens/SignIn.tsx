@@ -123,7 +123,7 @@ export function SignInScreen() {
 
 /** The link in the sign-in email (/signin?token=...), opened on the web or in the app. */
 export function SignInLinkScreen() {
-  const { token } = useLocalSearchParams<{ token?: string }>();
+  const { token, invite } = useLocalSearchParams<{ token?: string; invite?: string }>();
   const { signIn, status } = useSession();
   const [error, setError] = useState<string | null>(null);
   const tried = useRef(false);
@@ -134,13 +134,16 @@ export function SignInLinkScreen() {
       router.replace('/');
       return;
     }
-    post<{ session: string; me: Me }>('/auth/verify', { token, timeZone: timeZone() })
+    // This may not be the browser they opened the invite in (Gmail has its own), so the link carries it. Kept
+    // before signing in: if the link has expired, a new code for a new email needs it too.
+    Promise.resolve(invite ? pendingInvite.set(invite) : undefined)
+      .then(() => post<{ session: string; me: Me }>('/auth/verify', { token, timeZone: timeZone() }))
       .then(async (r) => {
         await signIn(r.session, r.me);
         router.replace('/');
       })
       .catch((e) => setError(messageOf(e)));
-  }, [token, signIn, status]);
+  }, [token, invite, signIn, status]);
   return (
     <Screen topInset contentStyle={{ paddingTop: 72 }}>
       <Wordmark size={32} />

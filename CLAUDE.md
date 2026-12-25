@@ -25,7 +25,8 @@ Read the closing `git status` of `npm run verify`: an uncommitted file looks exa
 - **`deliverDue` (server/src/drops.ts) is the only place an album is delivered.** The timer, opening
   Today and queueing an album all call it. One a day per group per person, only on the group's album
   days (its cadence, `isDropDay`) and during the drop window (11 hours from the drop hour, so an
-  evening pick waits for the morning). Where everyone gets the same pick (mode `'club'`), `clubPick`
+  evening pick waits for the morning); only someone joining gets the one waiting for them at any hour
+  (`justJoined`), so a new person never starts on an empty page. Where everyone gets the same pick (mode `'club'`), `clubPick`
   chooses one rec per group per album day, the first time anyone's day comes round, so every time
   zone gets the same album. None is chosen once that day is over for a member (`clubDayOpen`), or they
   would never get it.
