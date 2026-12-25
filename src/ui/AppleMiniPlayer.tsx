@@ -1,6 +1,7 @@
 /**
  * The bar above the tabs while an album plays through Apple Music (AppleMusicAlbumPlayer): tap it to
- * open the pick, the button to pause or play, previous and next song, and it can be closed while paused. It shows on every screen,
+ * open the pick, the current song's title,
+ * the button to pause or play, previous and next song, and it can be closed while paused. It shows on every screen,
  * the pick's own page and the record player included (PlayerBars.tsx). It goes away by itself when Apple Music has nothing queued.
  */
 import { usePathname } from 'expo-router';
@@ -22,7 +23,9 @@ export function AppleMiniPlayer() {
   const fraction = p.duration > 0 ? p.position / p.duration : 0;
   return (
     <MiniBar
-      title={now.title}
+      // The song that's on. The album's title stands in while the player has none.
+      title={p.title || now.title}
+      openLabel={p.title ? `${p.title}. Open ${now.title}` : undefined}
       artist={now.artist}
       artworkUrl={now.artworkUrl}
       playing={p.playing}

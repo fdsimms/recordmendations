@@ -31,6 +31,8 @@ export interface MiniBarProps {
   title: string;
   artist: string;
   artworkUrl: string | null;
+  /** What a screen reader calls tapping the bar, where the title isn't what it opens. */
+  openLabel?: string;
   playing: boolean;
   /** 0 to 1 along the thin line at the bottom. */
   fraction: number;
@@ -43,7 +45,7 @@ export interface MiniBarProps {
   onClose: () => void;
 }
 
-export function MiniBar({ title, artist, artworkUrl, playing, fraction, onOpen, onToggle, back, forward, onClose }: MiniBarProps) {
+export function MiniBar({ title, artist, artworkUrl, openLabel, playing, fraction, onOpen, onToggle, back, forward, onClose }: MiniBarProps) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const inTabs = useSegments()[0] === '(tabs)';
@@ -53,7 +55,7 @@ export function MiniBar({ title, artist, artworkUrl, playing, fraction, onOpen, 
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom, alignItems: 'center', paddingHorizontal: space.sm }}>
       <View style={{ width: '100%', maxWidth: 620, height: MINI_PLAYER_HEIGHT, borderRadius: radius.md, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, overflow: 'hidden', boxShadow: c.float }}>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.sm, paddingRight: space.sm }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Open ${title}`} onPress={onOpen} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minWidth: 0 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={openLabel ?? `Open ${title}`} onPress={onOpen} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minWidth: 0 }}>
             <View style={{ width: 44, height: 44, borderRadius: 8, backgroundColor: c.fill, overflow: 'hidden' }}>
               {artworkUrl ? <Image source={{ uri: artworkUrl }} style={{ width: 44, height: 44 }} contentFit="cover" /> : null}
             </View>
