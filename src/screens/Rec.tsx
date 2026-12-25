@@ -7,6 +7,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { albumDayKey, dayLabel } from '../../shared/day';
+import { draftNote } from '../../shared/draft';
 import type { RecSpot } from '../../shared/recPath';
 import { COMMENT_MAX, kindNoun, NOTE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, type Delivery, type RecDetail, type Review } from '../../shared/types';
 import { del, messageOf, patch, post } from '../lib/api';
@@ -239,7 +240,9 @@ function arrivedLabel(dayKey: string, todayKey: string): string {
  */
 function MyReview({ d, ratings, canPost, onChange, onOpened }: { d: Delivery; ratings: boolean; canPost: boolean; onChange: (d: Delivery) => void; onOpened?: () => void }) {
   const c = useColors();
-  const [note, setNote] = useState(d.mine.note);
+  // What's been typed since the page opened, or null while nothing has: then the field shows what's saved.
+  const [typed, setTyped] = useState<string | null>(null);
+  const { note, typedSince } = draftNote(typed, d.mine.note);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -252,7 +255,11 @@ function MyReview({ d, ratings, canPost, onChange, onOpened }: { d: Delivery; ra
       const saved = await patch<Delivery>(`/deliveries/${d.id}`, submit ? { ...changes, submit: true } : changes);
       onChange(saved);
       invalidate();
-      if (submit) setEditing(false);
+      if (submit) {
+        setEditing(false);
+        // Anything typed while it was on its way stays in the field.
+        setTyped((t) => (t === typed ? null : t));
+      }
       if (submit && onOpened) onOpened();
     } catch (e) {
       notify(submit ? "Couldn't submit your take" : "Couldn't save that", messageOf(e));
@@ -267,7 +274,7 @@ function MyReview({ d, ratings, canPost, onChange, onOpened }: { d: Delivery; ra
     flush.current = null;
   };
   const onNote = (t: string) => {
-    setNote(t);
+    setTyped(t);
     cancelTimer();
     flush.current = () => {
       cancelTimer();
@@ -279,7 +286,6 @@ function MyReview({ d, ratings, canPost, onChange, onOpened }: { d: Delivery; ra
   useEffect(() => () => flush.current?.(), []);
 
   const submitted = d.mine.reviewedAt !== null;
-  const typedSince = note.trim() !== d.mine.note;
   const hasContent = d.mine.rating !== null || note.trim() !== '';
   const waiting = d.unsent || typedSince;
   // Once submitted, the note reads as text. The pencil turns it back into an input.
@@ -393,6 +399,15 @@ function SenderTools({ rec, said: shownNote, onChanged }: { rec: RecDetail; said
   const delivered = rec.reviews.length > 0;
   const stillGoing = !rec.withdrawn && rec.waitingFor.length > 0;
   const said = !!(rec.note || rec.meaning || rec.favoriteTracks.length);
+  // From what's saved now: the page can open with an older copy and get this one after.
+  const edit = () => {
+    setNote(rec.note);
+    setMeaning(rec.meaning);
+    setFavorites(rec.favoriteTracks);
+    setLines(rec.favoriteLines);
+    setWrap(rec.wrap);
+    setEditing(true);
+  };
   if (editing) {
     return (
       <View style={{ gap: space.lg }}>
@@ -432,7 +447,7 @@ function SenderTools({ rec, said: shownNote, onChanged }: { rec: RecDetail; said
     <View style={{ gap: space.lg }}>
       {shownNote}
       <Row wrap gap={space.sm}>
-        {rec.canPost !== false ? <Button label={said ? 'Edit what you said' : 'Add a note'} kind="secondary" small icon="edit" onPress={() => setEditing(true)} /> : null}
+        {rec.canPost !== false ? <Button label={said ? 'Edit what you said' : 'Add a note'} kind="secondary" small icon="edit" onPress={edit} /> : null}
         {stillGoing ? (
           <Button
             label={delivered ? 'Stop sending' : 'Remove from queue'}

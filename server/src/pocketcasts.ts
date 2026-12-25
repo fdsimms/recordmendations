@@ -63,6 +63,7 @@ export class PocketCasts {
       const show = await this.showUuid(appleShowId);
       if (!show) return null;
       const want = normalizeTitle(ep.title);
+      if (!want) return null;
       const named = (await this.episodes(show)).filter((e) => normalizeTitle(e.title) === want);
       if (!named.length) return null;
       const dayMs = 36 * 3_600_000;

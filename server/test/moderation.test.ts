@@ -221,7 +221,12 @@ describe('reports for a group’s admins', () => {
     // Everything is in the email, which isn't part of the club.
     expect(t.mailer.sent.at(-1)!.text).toContain('and again');
     t.clock.set('2026-12-02T13:00:00Z');
-    expect((await t.call('GET', '/today', a.session)).body.groups[0].today.album.title).toBe('In Rainbows');
+    const { today } = (await t.call('GET', '/today', a.session)).body.groups[0];
+    expect(today.album.title).toBe('In Rainbows');
+    // It has reached Ana, who hasn't opened it: what was written could still say what it is.
+    const wrapped = { ...held, waitsFor: 'opening', recId: rec };
+    expect(await open()).toMatchObject([wrapped, wrapped]);
+    await t.call('POST', `/deliveries/${today.id}/open`, a.session);
     expect((await open()).map((r: any) => [r.waitsFor, r.excerpt, r.details, r.recId]).sort()).toEqual([
       [null, 'and again', 'on In Rainbows', rec],
       [null, 'something nasty', 'about In Rainbows', rec],
@@ -237,6 +242,8 @@ describe('reports for a group’s admins', () => {
     await t.call('PATCH', `/deliveries/${bens}`, b.session, { rating: 2, note: 'something nasty', submit: true });
     await t.call('POST', '/reports', c.session, { kind: 'review', id: rec, userId: b.id, reason: 'harassment', details: 'he said something nasty' });
     const open = async () => (await t.call('GET', `/groups/${g}/reports`, a.session)).body[0];
+    expect(await open()).toMatchObject({ waitsFor: 'opening', excerpt: '', details: '', recId: rec });
+    await t.call('POST', `/deliveries/${anas}/open`, a.session);
     expect(await open()).toMatchObject({ waitsFor: 'rating', excerpt: '', details: '', recId: rec, about: { name: 'Ben' } });
     await t.call('PATCH', `/groups/${g}/settings`, a.session, { ratings: false });
     expect(await open()).toMatchObject({ waitsFor: 'listening', excerpt: '' });

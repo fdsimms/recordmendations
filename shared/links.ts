@@ -304,18 +304,22 @@ export function normalizeTitle(s: string): string {
     .replace(/\s*[([][^)\]]*(edition|remaster|deluxe|version|expanded|anniversary|bonus|mono|stereo)[^)\]]*[)\]]/g, '')
     .replace(/\s+-\s+(single|ep)$/, '')
     .replace(/&/g, 'and')
-    .replace(/[^a-z0-9]+/g, ' ')
+    // Letters and numbers of any alphabet: Кино and 坂本龍一 are names too.
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
     .trim();
+}
+
+/** How two names match: 1 for the same, 0.7 when one is inside the other by `within`, 0 for no. A name that's all punctuation (!!!) only matches itself. */
+function nameScore(want: string, got: string, within: (longer: string, shorter: string) => boolean): number {
+  const [w, g] = [normalizeTitle(want), normalizeTitle(got)];
+  if (!w || !g) return want.trim() && want.trim() === got.trim() ? 1 : 0;
+  return w === g ? 1 : within(g, w) || within(w, g) ? 0.7 : 0;
 }
 
 /** How well a candidate matches a wanted title and artist: 0 (no) to 1 (same normalized strings). */
 export function matchScore(want: { title: string; artist: string }, got: { title: string; artist: string }): number {
-  const wt = normalizeTitle(want.title);
-  const gt = normalizeTitle(got.title);
-  const wa = normalizeTitle(want.artist);
-  const ga = normalizeTitle(got.artist);
-  const title = wt === gt ? 1 : wt && gt && (gt.startsWith(wt) || wt.startsWith(gt)) ? 0.7 : 0;
-  const artist = wa === ga ? 1 : wa && ga && (ga.includes(wa) || wa.includes(ga)) ? 0.7 : 0;
+  const title = nameScore(want.title, got.title, (longer, shorter) => longer.startsWith(shorter));
+  const artist = nameScore(want.artist, got.artist, (longer, shorter) => longer.includes(shorter));
   return title * 0.6 + artist * 0.4;
 }
 

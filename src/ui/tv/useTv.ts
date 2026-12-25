@@ -2,7 +2,7 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { type SharedValue, useSharedValue } from 'react-native-reanimated';
-import { placeIn, secondsTurned } from '../../../shared/tape';
+import { owedSeek, placeIn, secondsTurned } from '../../../shared/tape';
 import type { TvNow, TvSays } from '../../../shared/tv';
 import { stopAppleMusic } from '../../lib/appleMusic';
 import { usePlayer } from '../../lib/player';
@@ -54,7 +54,7 @@ export function useTv(recId: string, startOnOpen: boolean): Tv {
   const [left, setLeft] = useState(0);
   const remote = useRef<Remote | null>(null);
   const place = usePlace(now.length ? now.t : left, now.playing);
-  const live = useRef({ t: 0, now: NOTHING, on: false, held: false, started: false, sent: 0 });
+  const live = useRef({ t: 0, now: NOTHING, on: false, held: false, started: false, sent: 0, loading: false, asked: null as number | null });
   live.current.on = on;
   if (!live.current.held) live.current.t = place.t;
   const dial = useSharedValue(0);
@@ -67,6 +67,9 @@ export function useTv(recId: string, startOnOpen: boolean): Tv {
     setEnded(false);
     if (!live.current.started || failed) {
       live.current.started = true;
+      // Until the page speaks it can't be steered, so where the dial goes meanwhile is kept for it.
+      live.current.loading = true;
+      live.current.asked = null;
       setFailed(false);
       setTries((n) => n + 1);
       setFrom(at ?? place.t);
@@ -89,6 +92,14 @@ export function useTv(recId: string, startOnOpen: boolean): Tv {
       setFailed(true);
       setOn(false);
       return;
+    }
+    if (live.current.loading) {
+      live.current.loading = false;
+      const to = owedSeek(live.current.asked, said.now.t);
+      if (to !== null) {
+        remote.current?.seek(to, !live.current.held);
+        if (!live.current.held) place.ask(to);
+      }
     }
     const was = live.current.now;
     live.current.now = said.now;
@@ -123,6 +134,7 @@ export function useTv(recId: string, startOnOpen: boolean): Tv {
   const move = (to: number) => {
     const t = placeIn(to, now.length);
     live.current.t = t;
+    if (live.current.loading) live.current.asked = t;
     place.move(t);
     return t;
   };

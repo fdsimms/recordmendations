@@ -4,7 +4,7 @@
  * `invalidate()` after a change makes all of them refetch.
  */
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type SetStateAction, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { get, messageOf } from './api';
 
 const cache = new Map<string, unknown>();
@@ -65,5 +65,17 @@ export function useApi<T>(path: string | null) {
     }, [load]),
   );
 
-  return { data, error, loading, reload: load, setData };
+  // A change the screen makes itself is kept too, one that comes back after the screen has closed included,
+  // so opening it again doesn't show what was there before.
+  const change = useCallback(
+    (next: SetStateAction<T | undefined>) => {
+      if (!path) return;
+      const now = typeof next === 'function' ? (next as (was: T | undefined) => T | undefined)(cache.get(path) as T | undefined) : next;
+      cache.set(path, now);
+      if (latest.current === path) setData(now);
+    },
+    [path],
+  );
+
+  return { data, error, loading, reload: load, setData: change };
 }

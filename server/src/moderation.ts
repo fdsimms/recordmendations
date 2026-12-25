@@ -11,7 +11,7 @@ import { type DB, iso, newId } from './db.ts';
 import { HttpError, notFound } from './errors.ts';
 import { hasBlocked } from './blocks.ts';
 import { canReadSql, reviewsReadableBy } from './departures.ts';
-import { avatarOf, canSeeRec, displayName, hasReached, isAdmin, recRow, reviewsHiddenFrom, usesRatings } from './views.ts';
+import { avatarOf, canSeeRec, displayName, hasReached, isAdmin, recRow, reviewsHiddenFrom, stillWrapped, usesRatings } from './views.ts';
 
 /** People who share a group, which is the only way to meet someone to block or report. */
 function sharesGroup(db: DB, a: string, b: string): boolean {
@@ -146,13 +146,14 @@ export async function reportContent(ctx: Ctx, user: UserRow, input: ReportInput)
 
 /**
  * What keeps an admin from reading what a report is about, by the rules the club's own screens follow: the
- * album hasn't reached them, or it's a note and they haven't given their own take. Null once nothing does,
+ * album hasn't reached them, they haven't opened it, or it's a note and they haven't given their own take. Null once nothing does,
  * or the album is gone for everyone. Someone they've blocked still shows here: it's a report to act on.
  */
 function waitsFor(db: DB, admin: string, kind: ReportKind, recId: string | null): GroupReport['waitsFor'] {
   const rec = recId ? recRow(db, recId) : undefined;
   if (!rec) return null;
   if (!hasReached(db, rec, admin)) return 'album';
+  if (stillWrapped(db, rec.id, admin)) return 'opening';
   if (kind === 'review' && reviewsHiddenFrom(db, rec, admin)) return usesRatings(db, rec.group_id) ? 'rating' : 'listening';
   return null;
 }

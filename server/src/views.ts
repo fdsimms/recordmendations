@@ -250,6 +250,8 @@ export function todayView(db: DB, user: UserRow, now: Date): TodayView {
       members: g.members,
       today: today ? deliveryView(db, today) : null,
       waiting: [...bySender].map(([id, count]) => ({ from: person(db, id), count })),
+      // Counted as their queue counts it, which says nothing about a pick still wrapped (`stillQueued`).
+      myLinedUp: g.mode === 'club' ? linedUp(db, user.id, g.id, now) : 0,
       dropToday: isDropDay(dayKey, g.cadence, g.weeklyDay),
       nextDropDay: nextDropDay(dayKey, g.cadence, g.weeklyDay),
       openToday:

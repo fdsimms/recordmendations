@@ -7,6 +7,7 @@
  */
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import { ranOut } from '../../shared/tape';
 import { stopAppleMusic } from './appleMusic';
 import { useAppleNowPlaying } from './appleNowPlaying';
 import { forgetPosition, SAVE_EVERY, savedPosition, savePosition } from './position';
@@ -50,6 +51,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const status = useAudioPlayerStatus(player);
   const [track, setTrack] = React.useState<PlayerTrack | null>(null);
   const [rate, setRateState] = React.useState(1);
+  // An episode picked and not in the player yet, with the place asked for: null is where it was left.
+  const opening = useRef<{ at: number | null } | null>(null);
   // What to seek to once the file has loaded, and the last position written down.
   const pendingSeek = useRef<number | null>(null);
   const savedAt = useRef(0);
@@ -72,13 +75,16 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const stop = useCallback(() => {
     const t = trackRef.current;
-    if (t && player.currentTime > 0) savePosition(t.recId, player.currentTime);
+    // Played to the end, or all but: next time it starts at the beginning.
+    if (t && ranOut(player.currentTime, player.duration)) forgetPosition(t.recId);
+    else if (t && player.currentTime > 0) savePosition(t.recId, player.currentTime);
     try {
       player.pause();
       player.clearLockScreenControls();
     } catch {
       // Not supported here (the web): there is no lock screen to clear.
     }
+    opening.current = null;
     pendingSeek.current = null;
     setTrack(null);
   }, [player]);
@@ -88,8 +94,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     const t = trackRef.current;
     if (!t) return;
     if (status.didJustFinish) {
-      forgetPosition(t.recId);
       stop();
+      // After `stop`, which writes down where it is.
+      forgetPosition(t.recId);
       return;
     }
     if (status.playing && Math.abs(status.currentTime - savedAt.current) >= SAVE_EVERY) {
@@ -102,7 +109,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     (next: PlayerTrack, startAt?: number) => {
       const current = trackRef.current;
       if (current && current.recId === next.recId && current.url === next.url) {
-        if (startAt !== undefined) void player.seekTo(Math.max(0, startAt)).catch(() => undefined);
+        const at = startAt === undefined ? null : Math.max(0, startAt);
+        // Still loading: it starts at the place asked for last.
+        if (opening.current) {
+          opening.current.at = at ?? opening.current.at;
+          return;
+        }
+        if (at !== null && pendingSeek.current !== null) pendingSeek.current = at;
+        else if (at !== null) void player.seekTo(at).catch(() => undefined);
         player.play();
         return;
       }
@@ -110,11 +124,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       stopAppleMusic();
       setTrack(next);
       savedAt.current = 0;
+      const picked = { at: startAt ?? null };
+      opening.current = picked;
       void (async () => {
         const saved = await savedPosition(next.recId);
-        // The person may have picked another episode while that was read.
-        if (trackRef.current?.recId !== next.recId) return;
-        pendingSeek.current = startAt ?? saved;
+        // The person may have picked another episode while that was read, or closed this one.
+        if (opening.current !== picked) return;
+        opening.current = null;
+        pendingSeek.current = picked.at ?? saved;
         player.replace(next.url);
         player.playbackRate = rate;
         player.play();

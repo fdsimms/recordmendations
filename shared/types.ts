@@ -227,6 +227,8 @@ export interface TodayGroup {
   today: Delivery | null;
   /** How many albums are lined up for them in this group, and from whom (never which ones). */
   waiting: { from: Person; count: number }[];
+  /** In an album club, how many of their own picks are lined up; 0 anywhere else. */
+  myLinedUp: number;
   /** Whether the group gets an album today at all (a weekdays group doesn't on Saturday). */
   dropToday: boolean;
   /** The next album day after today, for "the next one comes Monday". */
@@ -386,9 +388,9 @@ export interface GroupReport {
   excerpt: string;
   /**
    * What this admin can't see in the club yet, so can't read here either: an album that hasn't reached
-   * them, or others' notes until they've rated it (or listened, in a club without ratings).
+   * them or that they haven't opened, or others' notes until they've rated it (or listened, in a club without ratings).
    */
-  waitsFor: 'album' | 'rating' | 'listening' | null;
+  waitsFor: 'album' | 'opening' | 'rating' | 'listening' | null;
   /** The person it's about; null when they've since left the app. */
   about: Person | null;
   createdAt: string;
