@@ -35,6 +35,7 @@ const SHIPPED = [
   '68ee3791d473', // 21
   'cc2fdff02ae0', // 22
   'a260f225a75b', // 23
+  '27de6ff51212', // 24
 ];
 
 describe('MIGRATIONS', () => {

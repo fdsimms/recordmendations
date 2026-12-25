@@ -25,6 +25,7 @@ export interface AlbumRow {
   duration_ms: number | null;
   description: string | null;
   cover_colors: string | null;
+  external_key: string | null;
 }
 
 /**
@@ -145,7 +146,8 @@ function dropEmpty(links: AlbumLinks): AlbumLinks {
 /** Stores an episode, or adds links to the one already there (same Apple episode, or same Spotify episode). */
 function saveEpisode(db: DB, a: ResolvedAlbum, now: Date): string {
   const row = ((a.appleEpisodeId ? db.prepare('SELECT * FROM albums WHERE apple_episode_id = ?').get(a.appleEpisodeId) : undefined) ??
-    (a.spotifyId ? db.prepare('SELECT * FROM albums WHERE spotify_id = ?').get(a.spotifyId) : undefined)) as AlbumRow | undefined;
+    (a.spotifyId ? db.prepare('SELECT * FROM albums WHERE spotify_id = ?').get(a.spotifyId) : undefined) ??
+    (a.externalKey ? db.prepare('SELECT * FROM albums WHERE external_key = ?').get(a.externalKey) : undefined)) as AlbumRow | undefined;
   if (row) {
     const links = linksFor({ ...dropEmpty(JSON.parse(row.links)), ...dropEmpty(a.links) }, row.apple_episode_id);
     const spotifyFree = a.spotifyId && !row.spotify_id && !db.prepare('SELECT 1 FROM albums WHERE spotify_id = ?').get(a.spotifyId);
@@ -159,8 +161,8 @@ function saveEpisode(db: DB, a: ResolvedAlbum, now: Date): string {
   }
   const id = newId();
   db.prepare(
-    `INSERT INTO albums (id, kind, title, artist, year, genre, artwork_url, spotify_id, apple_episode_id, show_id, released, duration_ms, description, links, tracks, enriched_at, created_at)
-     VALUES (?, 'episode', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)`,
+    `INSERT INTO albums (id, kind, title, artist, year, genre, artwork_url, spotify_id, apple_episode_id, show_id, released, duration_ms, description, external_key, links, tracks, enriched_at, created_at)
+     VALUES (?, 'episode', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)`,
   ).run(
     id,
     a.title,
@@ -174,6 +176,7 @@ function saveEpisode(db: DB, a: ResolvedAlbum, now: Date): string {
     a.released ?? null,
     a.durationMs ?? null,
     a.description ?? null,
+    a.externalKey ?? null,
     JSON.stringify(linksFor(dropEmpty(a.links), a.appleEpisodeId)),
     iso(now),
     iso(now),

@@ -5,12 +5,13 @@
  * after a week.
  */
 import { lineAt, momentText, type TranscriptLine } from '../../shared/transcript.ts';
-import { getAlbum } from './albums.ts';
+import { albumRow, getAlbum } from './albums.ts';
 import type { UserRow } from './auth.ts';
 import type { Ctx } from './context.ts';
 import type { DB } from './db.ts';
 import { iso } from './db.ts';
 import { HttpError, notFound } from './errors.ts';
+import { feedOfKey } from './follows.ts';
 import { canSeeRec, recRow } from './views.ts';
 
 const RETRY_AFTER_MS = 7 * 24 * 3_600_000;
@@ -39,7 +40,7 @@ export async function recTranscript(ctx: Ctx, user: UserRow, recId: string): Pro
   let pending = inflight.get(album.id);
   if (!pending) {
     pending = ctx.music
-      .episodeTranscript({ showId: album.showId, title: album.title, audioUrl: album.links.audio ?? null })
+      .episodeTranscript({ showId: album.showId, title: album.title, audioUrl: album.links.audio ?? null, feedUrl: feedOfKey(albumRow(db, album.id)!.external_key) })
       .then((lines) => {
         db.prepare('INSERT OR REPLACE INTO transcripts (album_id, lines, checked_at) VALUES (?, ?, ?)').run(album.id, JSON.stringify(lines), iso(ctx.now()));
         return lines;
