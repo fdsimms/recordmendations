@@ -45,6 +45,70 @@ describe('the daily drop', () => {
     expect((await t.call('GET', '/today', b.session)).body.groups[0].today.album.title).toBe('In Rainbows');
   });
 
+  it('gives someone who joins in the evening the album that was waiting for them, and the next one in the morning', async () => {
+    const t = setup();
+    const a = await t.person('Ana');
+    const g = (await t.call('POST', '/groups', a.session, { name: 'Us' })).body;
+    for (const id of ['1000', '1001']) await t.call('POST', '/recs', a.session, { groupId: g.id, albumId: await t.album(id) });
+    const b = await t.person('Ben');
+    t.clock.set('2026-12-02T03:00:00Z'); // 10 PM in New York
+    await t.call('POST', `/invites/${g.inviteCode}/join`, b.session);
+    const today = async () => (await t.call('GET', '/today', b.session)).body.groups[0].today;
+    expect((await today()).album.title).toBe('In Rainbows');
+    // They're looking at it already.
+    expect(t.pusher.sent.filter((p) => p.to.includes('Ben'))).toHaveLength(0);
+    // Opening the invite again doesn't bring another.
+    await t.call('POST', `/invites/${g.inviteCode}/join`, b.session);
+    expect((await today()).album.title).toBe('In Rainbows');
+    t.clock.set('2026-12-02T12:05:00Z'); // 7:05 AM
+    expect((await today()).album.title).toBe('Blue');
+  });
+
+  it("doesn't bring an album in the evening to someone already in the club who opens its invite", async () => {
+    const t = setup();
+    const a = await t.person('Ana');
+    const g = (await t.call('POST', '/groups', a.session, { name: 'Us' })).body;
+    const b = await t.person('Ben');
+    await t.call('POST', `/invites/${g.inviteCode}/join`, b.session);
+    t.clock.set('2026-12-01T23:30:00Z'); // 6:30 PM in New York
+    await t.call('POST', '/recs', a.session, { groupId: g.id, albumId: await t.album('1000') });
+    await t.call('POST', `/invites/${g.inviteCode}/join`, b.session);
+    expect((await t.call('GET', '/today', b.session)).body.groups[0].today).toBeNull();
+  });
+
+  it('leaves the hour alone for someone joining a club where everyone gets the same', async () => {
+    const t = setup();
+    const [a, b] = [await t.person('Ana'), await t.person('Ben')];
+    const g = await t.group('Team Tunes', [a, b]);
+    await t.call('PATCH', `/groups/${g}/settings`, a.session, { mode: 'club' });
+    const code = (await t.call('GET', '/groups', a.session)).body[0].inviteCode;
+    t.clock.set('2026-12-02T03:00:00Z'); // 10 PM in New York
+    await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1000') });
+    const c = await t.person('Cy');
+    await t.call('POST', `/invites/${code}/join`, c.session);
+    expect((await t.call('GET', '/today', c.session)).body.groups[0].today).toBeNull();
+    expect(t.db.prepare('SELECT COUNT(*) AS n FROM club_days').get()).toEqual({ n: 0 });
+  });
+
+  it('says a pick lined up before anyone joined is for the one person who did, and for everyone once there are more', async () => {
+    const t = setup();
+    const a = await t.person('Ana');
+    const g = (await t.call('POST', '/groups', a.session, { name: 'Us' })).body;
+    const rec = (await t.call('POST', '/recs', a.session, { groupId: g.id, albumId: await t.album('1000') })).body.id;
+    const queued = async () => (await t.call('GET', '/queue', a.session)).body[0];
+    expect((await queued()).to).toBeNull();
+    const b = await t.person('Ben');
+    await t.call('POST', `/invites/${g.inviteCode}/join`, b.session);
+    expect((await t.call('GET', '/today', b.session)).body.groups[0].today.toEveryone).toBe(false);
+    expect((await t.call('GET', `/recs/${rec}`, b.session)).body.to.id).toBe(b.id);
+    expect((await t.call('GET', `/recs/${rec}`, a.session)).body.to.name).toBe('Ben');
+    // It still goes to whoever joins after, so then it is for everyone.
+    const c = await t.person('Cy');
+    await t.call('POST', `/invites/${g.inviteCode}/join`, c.session);
+    expect((await t.call('GET', '/today', c.session)).body.groups[0].today.toEveryone).toBe(true);
+    expect((await t.call('GET', `/recs/${rec}`, b.session)).body.to).toBeNull();
+  });
+
   it('uses each person’s own time zone and drop hour', async () => {
     const t = setup();
     const a = await t.person('Ana', { timeZone: 'America/New_York' });
