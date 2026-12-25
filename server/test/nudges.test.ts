@@ -71,6 +71,18 @@ describe('the evening-before reminder', () => {
     expect(nudgesFor(t, 'Cy')).toEqual([]);
   });
 
+  it('reminds someone whose only pick was for one person, and says so', async () => {
+    const t = setup();
+    const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];
+    const g = await t.group('Work', [ana, ben, cy]);
+    t.clock.set('2026-12-01T03:00:00Z');
+    await t.call('POST', '/recs', ana.session, { groupId: g, albumId: await t.album('1000'), toUserId: ben.id });
+    await t.call('PATCH', `/groups/${g}/settings`, ana.session, { mode: 'club' });
+    t.clock.set('2026-12-02T00:05:00Z');
+    await sendNudges(t.ctx, t.clock.now());
+    expect(nudgesFor(t, 'Ana').map((p) => p.body)).toEqual(['What you have lined up was for one person. Send it to everyone or line up another tonight, or the turn passes to the next person.']);
+  });
+
   it('stays quiet in a bigger group where everyone gets their own', async () => {
     const t = setup();
     const [ana, ben, cy] = [await t.person('Ana'), await t.person('Ben'), await t.person('Cy')];

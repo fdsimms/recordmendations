@@ -310,8 +310,13 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     return c.json(detail);
   });
   app.patch('/recs/:id', async (c) => {
-    act.editRec(db, c.get('user'), c.req.param('id'), await body(c));
-    return c.json({ ok: true });
+    const id = c.req.param('id');
+    const b = await body(c);
+    act.editRec(db, c.get('user'), id, b);
+    // Someone it's newly for may have nothing yet today, as when it's lined up.
+    const fresh = 'toUserId' in b ? deliverForRec(db, id, ctx.now()) : [];
+    if (fresh.length) await announce(ctx, fresh);
+    return c.json({ ok: true, deliveredNow: fresh.length > 0 && !!db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ?').get(id) });
   });
   app.delete('/recs/:id', (c) => {
     act.removeRec(db, c.get('user'), c.req.param('id'), ctx.now());

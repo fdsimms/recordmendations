@@ -15,7 +15,7 @@ import { isWebToken, parseWebToken, pushTo } from './push.ts';
 import { getAlbum } from './albums.ts';
 import { hasBlocked } from './blocks.ts';
 import { recordDeparture } from './departures.ts';
-import { clubHadAlbum } from './drops.ts';
+import { clubHadAlbum, isHeld, memberOrder } from './drops.ts';
 import { clearListening } from './listening.ts';
 import { pinnedMoment } from './transcripts.ts';
 import { blockedWordMessage, hasBlockedWord } from './wordFilter.ts';
@@ -391,8 +391,13 @@ function lineUp(db: DB, user: UserRow, body: NewRec, now: Date, place?: number):
     const forWhom = others.length === 1 && !club ? displayName(others[0]) : g.name;
     throw new HttpError(409, `You already have ${lined} lined up for ${forWhom}. Replace one of them, or wait until one goes out.`);
   }
-  // In an album club every pick goes to the whole group.
-  const to = body.toUserId && !club ? String(body.toUserId) : null;
+  // In an album club every pick goes to the whole group. A screen from before it was one can still name a person:
+  // what's written with that one is for them, so it's refused rather than sent to everyone.
+  const named = body.toUserId ? String(body.toUserId) : null;
+  if (club && named && memberOrder(db, groupId).some((id) => id !== user.id && id !== named)) {
+    throw new HttpError(409, `Everyone in ${g.name} now gets the same pick, so this would go to everyone. If that's fine, close this and add it again.`);
+  }
+  const to = club ? null : named;
   if (to === user.id) throw new HttpError(400, "Pick someone else: albums you send go to the others in the club.");
   if (to && !isMember(db, groupId, to)) throw new HttpError(400, "That person isn't in this club anymore.");
   const note = text(body.note, REC_NOTE_MAX, 'A note');
@@ -404,8 +409,13 @@ function lineUp(db: DB, user: UserRow, body: NewRec, now: Date, place?: number):
     const had = clubHadAlbum(db, groupId, albumId, user.id, now);
     if (had?.known) throw new HttpError(409, `The club already had this ${kindNoun(kind)} on ${shortDate(had.dayKey)}.`);
     const queued = db
-      .prepare('SELECT 1 FROM recs r WHERE r.group_id = ? AND r.sender_id = ? AND r.album_id = ? AND r.withdrawn_at IS NULL AND NOT EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = r.id)')
-      .get(groupId, user.id, albumId);
+      .prepare(
+        `SELECT r.id FROM recs r WHERE r.group_id = ? AND r.sender_id = ? AND r.album_id = ? AND r.withdrawn_at IS NULL AND NOT EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = r.id)
+           -- One for somebody who has left isn't in the queue anymore (stillQueued).
+           AND (r.to_user_id IS NULL OR r.to_user_id IN (SELECT user_id FROM members WHERE group_id = r.group_id))`,
+      )
+      .get(groupId, user.id, albumId) as { id: string } | undefined;
+    if (queued && isHeld(db, queued.id)) throw new HttpError(409, `You already picked this ${kindNoun(kind)} for one person. Send it to everyone from your queue.`);
     if (queued) throw new HttpError(409, `This ${kindNoun(kind)} is already in your queue for the club.`);
   } else if (to) {
     const had = db

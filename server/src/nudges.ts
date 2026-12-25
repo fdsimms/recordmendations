@@ -14,7 +14,7 @@ import { type DB, iso } from './db.ts';
 import { memberOrder } from './drops.ts';
 import { layout } from './mail.ts';
 import { pushTo } from './push.ts';
-import { displayName, linedUp, parseShares } from './views.ts';
+import { displayName, goingOut, linedUp, parseShares } from './views.ts';
 
 export const NUDGE_HOUR = 19;
 
@@ -76,7 +76,7 @@ function tomorrowFor(r: UserRow, now: Date): string {
  */
 function pickFor(db: DB, r: PickRow, tomorrow: string, now: Date): (Nudge & { forName: string | null }) | null {
   if (r.paused || !isDropDay(tomorrow, r.cadence, r.weekly_day)) return null;
-  if (linedUp(db, r.id, r.g_id, now) > 0) return null;
+  if (goingOut(db, r.id, r.g_id, now) > 0) return null;
   if (r.mode === 'club') {
     if (r.member_count < 2 || nextClubTurn(db, r.g_id) !== r.id) return null;
     if (db.prepare('SELECT 1 FROM club_days WHERE group_id = ? AND day_key = ?').get(r.g_id, tomorrow)) return null;
@@ -85,7 +85,9 @@ function pickFor(db: DB, r: PickRow, tomorrow: string, now: Date): (Nudge & { fo
       groupId: r.g_id,
       dayKey: tomorrow,
       title: `Your turn in ${r.g_name} tomorrow`,
-      body: `Line up ${aNoun(parseShares(r.shares))} tonight, or the turn passes to the next person.`,
+      body: linedUp(db, r.id, r.g_id, now) > 0
+        ? 'What you have lined up was for one person. Send it to everyone or line up another tonight, or the turn passes to the next person.'
+        : `Line up ${aNoun(parseShares(r.shares))} tonight, or the turn passes to the next person.`,
       forName: null,
     };
   }

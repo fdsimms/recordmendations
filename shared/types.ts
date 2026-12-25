@@ -227,7 +227,7 @@ export interface TodayGroup {
   today: Delivery | null;
   /** How many albums are lined up for them in this group, and from whom (never which ones). */
   waiting: { from: Person; count: number }[];
-  /** In an album club, how many of their own picks are lined up; 0 anywhere else. */
+  /** In an album club, how many of their own picks are lined up and will go out (not one held for one person); 0 anywhere else. */
   myLinedUp: number;
   /** Whether the group gets an album today at all (a weekdays group doesn't on Saturday). */
   dropToday: boolean;
@@ -269,6 +269,8 @@ export interface QueuedRec {
   meaning: string;
   favoriteTracks: string[];
   to: Person | null;
+  /** Picked for `to` before everyone in the club got the same pick: it stays here until its sender sends it to everyone. Missing (false) from a server older than the app. */
+  held?: boolean;
   position: number;
   createdAt: string;
   /** For an album sent to everyone: who has it already. */
@@ -295,6 +297,8 @@ export interface RecDetail {
   withdrawn: boolean;
   /** An album club's pick (or one waiting for its turn in a club). */
   club: boolean;
+  /** Picked for `to` before everyone in the club got the same pick (QueuedRec.held). */
+  held?: boolean;
   /** False when its group doesn't use star ratings. */
   ratings: boolean;
   /** The reader's own delivery, when it was sent to them. */

@@ -8,8 +8,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { groupTakes, kindNoun, QUEUE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, type Album, type Group, type QueuedRec, type TodayView } from '../../shared/types';
 import { upcomingDayLabel } from '../../shared/day';
-import { linedUpIn } from './Send';
 import { messageOf, post } from '../lib/api';
+import { linedUpIn } from '../lib/queue';
 import { useMe } from '../lib/session';
 import { useLastWrap } from '../lib/lastWrap';
 import { invalidate, useApi } from '../lib/useApi';
@@ -97,7 +97,7 @@ export function ComposeScreen() {
     setBusy(true);
     setError(null);
     try {
-      const r = await post<{ id: string; deliveredNow: boolean; replaced: boolean }>('/recs', { groupId: group.id, albumId: a.id, toUserId: to, note, meaning, favoriteTracks: favorites, favoriteLines: lines, wrap, replaces: old?.id });
+      const r = await post<{ id: string; deliveredNow: boolean; replaced: boolean }>('/recs', { groupId: group.id, albumId: a.id, toUserId: club ? null : to, note, meaning, favoriteTracks: favorites, favoriteLines: lines, wrap, replaces: old?.id });
       invalidate();
       const who = to ? others.find((o) => o.id === to)?.name : 'everyone';
       const noun = kindNoun(a.kind);
@@ -116,6 +116,8 @@ export function ComposeScreen() {
       setBusy(false);
       // It may be refused because the queue moved on, so show it as it is now.
       void reloadQueue();
+      // Or because the club now gives everyone the same pick, which this screen doesn't know yet.
+      invalidate();
     }
   };
 

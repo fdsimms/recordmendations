@@ -196,6 +196,11 @@ function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adm
     <Section title="How picks go out">
       <Card style={{ gap: space.lg }}>
         <ModeOptions value={g.mode} onChange={(mode) => void save({ mode })} />
+        {g.mode === 'club' && g.members.length > 2 ? (
+          <T v="small" soft>
+            A pick that someone lined up for one person won't go out unless they send it to everyone.
+          </T>
+        ) : null}
         <Divider />
         {g.mode === 'club' ? (
           <>

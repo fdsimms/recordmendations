@@ -55,7 +55,8 @@ other, and every morning the next one arrives. It also works for a small club of
   from the app, and play on their own site in any web browser.
 - **Everyone gets the same.** A club can work the other way instead: everyone gets the same pick on
   the same day and talks about it in one thread, and the pick passes from member to member (someone
-  with nothing lined up is skipped). Good for a team or a club of friends. Whoever starts a club
+  with nothing lined up is skipped). A pick lined up for one person before a club switched to this
+  waits until its sender sends it to everyone, since the note with it was for that person. Good for a team or a club of friends. Whoever starts a club
   picks which way it works, and how often picks come: every day, weekdays, or once a week on a chosen
   day. Nobody sees the others' ratings and notes until they've rated it themselves, so the first
   person to love (or hate) it doesn't sway everyone else.

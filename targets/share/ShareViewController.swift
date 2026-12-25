@@ -136,7 +136,7 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
     toId = group?.isClub == false && others.count == 1 ? others[0].id : nil
   }
 
-  /// The picks lined up in this group that a new one could replace (Send.tsx linedUpIn).
+  /// The picks lined up in this group that a new one could replace (linedUpIn in src/lib/queue.ts).
   private var linedUp: [ShareApi.Queued] { queue.filter { $0.groupId == groupId && $0.deliveredTo.isEmpty } }
   private var isFull: Bool { linedUp.count >= Self.queueMax }
   private var replacing: ShareApi.Queued? { isFull ? linedUp.first { $0.id == replacingId } : nil }
@@ -523,11 +523,11 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
   private func addReplacePicker(_ group: ShareApi.Group, noun: String) {
     let name = !group.isClub && others.count == 1 ? others[0].name : group.name
     stack.addArrangedSubview(label("You already have \(Self.queueMax) lined up for \(name). This \(noun) takes the place of the one you choose.", style: .subheadline, color: .secondaryLabel))
-    let nextUp = queue.first { $0.groupId == group.id }?.id
+    let nextUp = queue.first { $0.groupId == group.id && $0.held != true }?.id
     // The menu is in the order they go out, so where they're for different people, it says who instead.
     let sayWho = !group.isClub && others.count > 1
     let options = linedUp.map { pick in
-      let detail = sayWho ? "For \(pick.to?.name ?? "everyone")" : pick.id == nextUp ? "Next up" : "After that"
+      let detail = sayWho || pick.held == true ? "For \(pick.to?.name ?? "everyone")" : pick.id == nextUp ? "Next up" : "After that"
       return Option(title: pick.album.title, detail: detail, on: pick.id == replacing?.id) { [weak self] in
         self?.replacingId = pick.id
         self?.showForm()
