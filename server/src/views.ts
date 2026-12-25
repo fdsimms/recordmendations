@@ -21,7 +21,7 @@ import { notFound } from './errors.ts';
 import { albumFromRow, getAlbum, type AlbumRow } from './albums.ts';
 import { blockedBy, hasBlocked, notBlockedSql, recNotBlockedSql } from './blocks.ts';
 import { canReadSql, reviewsReadableBy } from './departures.ts';
-import { clubDayOpen, clubDayOver, clubHadAlbum, clubPending, isHeld, pendingFor } from './drops.ts';
+import { clubDayOpen, clubDayOver, clubHadAlbum, clubPending, finishesFor, isHeld, pendingFor } from './drops.ts';
 
 export const displayName = (u: { name: string | null; email?: string }) => u.name?.trim() || (u.email ? u.email.split('@')[0] : 'Someone');
 
@@ -363,7 +363,10 @@ export function recRow(db: DB, id: string): RecRow | undefined {
   return db.prepare('SELECT * FROM recs WHERE id = ?').get(id) as RecRow | undefined;
 }
 
-/** Members a rec still has to reach: not its sender, without it, and without that album already from someone else in the group. */
+/**
+ * Members a rec still has to reach: not its sender, without it, and without that album already from someone else in the group.
+ * In an album club, one that had started going out before everyone got the same pick still goes only to `finishesFor`.
+ */
 export function waitingFor(db: DB, rec: RecRow): Person[] {
   const ids = (
     db
@@ -376,7 +379,11 @@ export function waitingFor(db: DB, rec: RecRow): Person[] {
       )
       .all({ $g: rec.group_id, $sender: rec.sender_id, $to: rec.to_user_id, $rec: rec.id, $album: rec.album_id }) as { user_id: string }[]
   ).map((r) => r.user_id);
-  return ids.map((id) => person(db, id));
+  const oldWay =
+    !!db.prepare("SELECT 1 FROM groups WHERE id = ? AND mode = 'club'").get(rec.group_id) &&
+    !!db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ?').get(rec.id) &&
+    !db.prepare('SELECT 1 FROM club_days WHERE rec_id = ?').get(rec.id);
+  return ids.filter((id) => !oldWay || finishesFor(db, rec.id, id)).map((id) => person(db, id));
 }
 
 /** Whether a rec is no surprise to someone: they sent it, or it has arrived. */

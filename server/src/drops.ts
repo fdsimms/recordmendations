@@ -99,13 +99,16 @@ export function clubHadAlbum(db: DB, groupId: string, albumId: string, viewer: s
 /**
  * Whether a day's club pick can still reach everyone it's for. Once the day is over for anyone but
  * its sender, choosing it would leave that person without it for good, so it waits for the next
- * album day instead: an evening pick goes to every time zone in the morning.
+ * album day instead: an evening pick goes to every time zone in the morning. So is a day someone has already
+ * had an album on, from before everyone got the same pick or finishing the old way (`finishesFor`): they get
+ * one a day, and it would pass them by.
  */
 export function clubDayOpen(db: DB, groupId: string, dayKey: string, senderId: string, now: Date): boolean {
   const others = db
     .prepare('SELECT u.id, u.time_zone, u.drop_hour FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.user_id != ?')
     .all(groupId, senderId) as { id: string; time_zone: string; drop_hour: number }[];
-  return !others.some((u) => clubDayOver(now, u, dayKey) && !hasBlocked(db, u.id, senderId));
+  const had = db.prepare('SELECT 1 FROM deliveries WHERE group_id = ? AND user_id = ? AND day_key = ? AND imported = 0');
+  return !others.some((u) => (clubDayOver(now, u, dayKey) || had.get(groupId, u.id, dayKey)) && !hasBlocked(db, u.id, senderId));
 }
 
 /**
@@ -132,8 +135,24 @@ export function isHeld(db: DB, recId: string): boolean {
 }
 
 /**
+ * Whether an album club's rec is still for someone the old way: it was for everyone, and had reached only some
+ * of them when everyone began getting the same pick. It's never the club's pick (`clubPending`), so whoever was
+ * in the group when it first went out gets it on a day the club has nothing for them. Someone who joined after
+ * that doesn't, as they don't get the picks the club had before them.
+ */
+export function finishesFor(db: DB, recId: string, userId: string): boolean {
+  return !!db
+    .prepare(
+      `SELECT 1 FROM recs r JOIN members m ON m.group_id = r.group_id AND m.user_id = ?
+       WHERE r.id = ? AND r.to_user_id IS NULL AND NOT EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = r.id)
+         AND m.joined_at <= (SELECT MIN(d.delivered_at) FROM deliveries d WHERE d.rec_id = r.id)`,
+    )
+    .get(userId, recId);
+}
+
+/**
  * An album club's recs still waiting for a turn: never picked, never delivered (a rec that started
- * going out before the group became a club finishes the old way), from someone still in the group,
+ * going out before the group became a club finishes the old way, `finishesFor`), from someone still in the group,
  * not held back for one person (`isHeld`), and not an album the club already had (two people can line up the same one without knowing).
  */
 export function clubPending(db: DB, groupId: string): PendingRec[] {
@@ -173,6 +192,41 @@ export function clubPick(db: DB, groupId: string, dayKey: string, now: Date): st
   return (db.prepare('SELECT rec_id FROM club_days WHERE group_id = ? AND day_key = ?').get(groupId, dayKey) as { rec_id: string }).rec_id;
 }
 
+/** The day's club pick, when it's one this member gets. */
+function clubPickFor(db: DB, groupId: string, userId: string, dayKey: string, now: Date): string | null {
+  const pick = clubPick(db, groupId, dayKey, now);
+  if (!pick) return null;
+  const { sender_id: pickedBy, to_user_id: only, withdrawn_at: withdrawn } = db.prepare('SELECT sender_id, to_user_id, withdrawn_at FROM recs WHERE id = ?').get(pick) as {
+    sender_id: string;
+    to_user_id: string | null;
+    withdrawn_at: string | null;
+  };
+  // Its sender stopped it partway round: whoever has it keeps it, and nobody else gets it.
+  if (withdrawn) return null;
+  // Chosen while its person was the only one to get it, and someone joined since: it's still for that person.
+  if (only && only !== userId) return null;
+  // The picker knows what they picked: today, the club album is theirs to hear about, not to get.
+  // Someone they blocked picked it: they don't get it, and the others still do.
+  if (pickedBy === userId || hasBlocked(db, userId, pickedBy)) return null;
+  if (db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ? AND user_id = ?').get(pick, userId)) return null;
+  return pick;
+}
+
+/** The next rec lined up for someone, its senders taking turns: whoever's reached them least recently goes first. */
+function nextFor(db: DB, groupId: string, userId: string, order: string[], only: (recId: string) => boolean = () => true): string | null {
+  const last = new Map(
+    (
+      db
+        .prepare(
+          `SELECT r.sender_id AS sender, MAX(d.delivered_at) AS at FROM deliveries d JOIN recs r ON r.id = d.rec_id
+           WHERE d.group_id = ? AND d.user_id = ? GROUP BY r.sender_id`,
+        )
+        .all(groupId, userId) as { sender: string; at: string }[]
+    ).map((r) => [r.sender, r.at]),
+  );
+  return pickNextRec(pendingFor(db, groupId, userId).filter((p) => only(p.recId)), last, order)?.recId ?? null;
+}
+
 /**
  * Makes today's delivery for one member of one group if it's due and something is waiting. Returns its id.
  * `justJoined` lets a newcomer's first one arrive outside the drop window. Not where everyone gets the same
@@ -191,39 +245,11 @@ export function deliverDue(db: DB, groupId: string, user: UserRow, now: Date, { 
   const order = memberOrder(db, groupId);
   if (!order.includes(user.id)) return null;
 
-  let recId: string;
-  if (settings.mode === 'club') {
-    const pick = clubPick(db, groupId, dayKey, now);
-    // The picker knows what they picked: today, the club album is theirs to hear about, not to get.
-    if (!pick) return null;
-    const { sender_id: pickedBy, to_user_id: only, withdrawn_at: withdrawn } = db.prepare('SELECT sender_id, to_user_id, withdrawn_at FROM recs WHERE id = ?').get(pick) as {
-      sender_id: string;
-      to_user_id: string | null;
-      withdrawn_at: string | null;
-    };
-    // Its sender stopped it partway round: whoever has it keeps it, and nobody else gets it.
-    if (withdrawn) return null;
-    // Chosen while its person was the only one to get it, and someone joined since: it's still for that person.
-    if (only && only !== user.id) return null;
-    // Someone they blocked picked it: they get nothing today, and the others still get it.
-    if (pickedBy === user.id || hasBlocked(db, user.id, pickedBy)) return null;
-    if (db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ? AND user_id = ?').get(pick, user.id)) return null;
-    recId = pick;
-  } else {
-    const last = new Map(
-      (
-        db
-          .prepare(
-            `SELECT r.sender_id AS sender, MAX(d.delivered_at) AS at FROM deliveries d JOIN recs r ON r.id = d.rec_id
-             WHERE d.group_id = ? AND d.user_id = ? GROUP BY r.sender_id`,
-          )
-          .all(groupId, user.id) as { sender: string; at: string }[]
-      ).map((r) => [r.sender, r.at]),
-    );
-    const next = pickNextRec(pendingFor(db, groupId, user.id), last, order);
-    if (!next) return null;
-    recId = next.recId;
-  }
+  const recId =
+    settings.mode === 'club'
+      ? (clubPickFor(db, groupId, user.id, dayKey, now) ?? nextFor(db, groupId, user.id, order, (id) => finishesFor(db, id, user.id)))
+      : nextFor(db, groupId, user.id, order);
+  if (!recId) return null;
   const id = newId();
   const res = db
     .prepare('INSERT OR IGNORE INTO deliveries (id, rec_id, group_id, user_id, day_key, delivered_at, opened_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -262,13 +288,15 @@ export async function announce(ctx: Ctx, deliveryIds: string[], quietFor?: strin
   for (const id of deliveryIds) {
     const d = ctx.db
       .prepare(
-        `SELECT d.id, d.rec_id, d.user_id, d.notified_at, d.opened_at, r.album_id, r.note, s.name AS sender_name, g.name AS group_name, g.mode,
+        `SELECT d.id, d.rec_id, d.user_id, d.notified_at, d.opened_at, r.album_id, r.note, s.name AS sender_name, g.name AS group_name,
+                -- The club's pick for that day: one finishing the old way (finishesFor) didn't go to everyone.
+                EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = d.rec_id AND c.day_key = d.day_key) AS club,
                 (SELECT COUNT(*) FROM members WHERE group_id = d.group_id) AS member_count
          FROM deliveries d JOIN recs r ON r.id = d.rec_id JOIN users s ON s.id = r.sender_id JOIN groups g ON g.id = d.group_id
          WHERE d.id = ?`,
       )
       .get(id) as
-      | { id: string; rec_id: string; user_id: string; notified_at: string | null; opened_at: string | null; album_id: string; note: string; sender_name: string | null; group_name: string; mode: string; member_count: number }
+      | { id: string; rec_id: string; user_id: string; notified_at: string | null; opened_at: string | null; album_id: string; note: string; sender_name: string | null; group_name: string; club: number; member_count: number }
       | undefined;
     if (!d || d.notified_at) continue;
     ctx.db.prepare('UPDATE deliveries SET notified_at = ? WHERE id = ?').run(iso(ctx.now()), id);
@@ -276,7 +304,7 @@ export async function announce(ctx: Ctx, deliveryIds: string[], quietFor?: strin
     const user = ctx.db.prepare('SELECT * FROM users WHERE id = ?').get(d.user_id) as unknown as UserRow;
     const album = getAlbum(ctx.db, d.album_id);
     const sender = d.sender_name ?? 'Someone';
-    const club = d.mode === 'club';
+    const club = !!d.club;
     const where = d.member_count > 2 ? ` in ${d.group_name}` : '';
     const episode = album.kind === 'episode';
     const web = album.kind === 'video' || album.kind === 'mix';
