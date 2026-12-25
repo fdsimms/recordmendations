@@ -1,6 +1,6 @@
 # Recordmendations
 
-One album a day, picked by someone who knows you. Frankie and Brittany each line up albums for the
+One album a day, picked by someone who knows you. Two people each line up albums for the
 other, and every morning the next one arrives. It also works for a small club of friends.
 
 - **iPhone app** (Expo, built locally like Franki) and the **same app on the web** at
@@ -256,7 +256,7 @@ back takes someone in the club sending them the new one.
 
 ## Bringing over the old app
 
-A one-off for Frankie and Brittany's history from the Airtable version, so it's a script rather than a
+A one-off for the two people whose history is in the Airtable version, so it's a script rather than a
 feature. Both of you sign in to the new app once and put yourselves in a club (say "Us"). Then:
 
 1. In Airtable, open the old table and use the view menu's "Download CSV".
@@ -264,9 +264,10 @@ feature. Both of you sign in to the new app once and put yourselves in a club (s
 3. Check it, then run it:
 
    ```bash
-   fly ssh console -C 'node server/scripts/import-airtable.ts /data/old.csv --db /data/recordmendations.db --group "Us" --person "Frankie=you@example.com" --person "Brittany=her@example.com" --dry-run'
-   fly ssh console -C 'node server/scripts/import-airtable.ts /data/old.csv --db /data/recordmendations.db --group "Us" --person "Frankie=you@example.com" --person "Brittany=her@example.com"'
+   fly ssh console -C 'node server/scripts/import-airtable.ts /data/old.csv --db /data/recordmendations.db --group "Us" --person "Frankie=you@example.com" --person "Maya=them@example.com" --dry-run'
+   fly ssh console -C 'node server/scripts/import-airtable.ts /data/old.csv --db /data/recordmendations.db --group "Us" --person "Frankie=you@example.com" --person "Maya=them@example.com"'
    ```
 
-`--person` says whose email each name in the file's Recommendee column is. Running it again adds
+`--person` says whose email each name in the file's Recommendee column is, so use the two names as
+they're written there. Running it again adds
 nothing new. Artwork fills in over the next few minutes.
