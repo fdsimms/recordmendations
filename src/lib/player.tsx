@@ -81,8 +81,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, [status, player]);
 
   useEffect(() => {
-    if (status.playing || status.error) setStarting(false);
-  }, [status.playing, status.error]);
+    // Until the new file is in the player, this is still about the episode before it.
+    if (opening.current) return;
+    // A browser says it's playing as soon as it's asked, before there's anything to hear.
+    if (status.error || (status.playing && player.isLoaded)) setStarting(false);
+  }, [status, player]);
   useEffect(() => {
     if (!starting) return;
     const t = setTimeout(() => setStarting(false), GIVE_UP_MS);
@@ -192,7 +195,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   );
 
   // The phone also says when one that was playing has run out of what it had and waits for more.
-  const waiting = !!track && !status.playing && (starting || status.timeControlStatus === 'waitingToPlayAtSpecifiedRate');
+  const waiting = !!track && (starting || (!status.playing && status.timeControlStatus === 'waitingToPlayAtSpecifiedRate'));
   const value = useMemo<PlayerState>(
     () => ({ track, playing: status.playing, waiting, position: status.currentTime, duration: status.duration, rate, load, toggle, pause, skip, seek, setRate, stop }),
     [track, status.playing, waiting, status.currentTime, status.duration, rate, load, toggle, pause, skip, seek, setRate, stop],

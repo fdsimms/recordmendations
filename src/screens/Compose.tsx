@@ -74,7 +74,7 @@ export function ComposeScreen() {
   }, [groupId, others.length]);
 
   if (albumError) return <Screen><ErrorNote message={albumError} /></Screen>;
-  if (!groups || !a) return <Screen><ComposeSkeleton /></Screen>;
+  if (!groups || !a) return <Screen><ComposeSkeleton clubs={groups?.length} /></Screen>;
   if (groups.length === 0 && allGroups!.length > 0) {
     return (
       <Screen>

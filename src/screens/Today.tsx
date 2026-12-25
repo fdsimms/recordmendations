@@ -5,7 +5,7 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
-import { dayLabel, hourLabel, upcomingDayLabel } from '../../shared/day';
+import { albumDayKey, dayLabel, hourLabel, upcomingDayLabel } from '../../shared/day';
 import { recPath } from '../../shared/recPath';
 import { aNoun, type Activity, type Delivery, type Person, type TodayGroup, type TodayView } from '../../shared/types';
 import { messageOf, post } from '../lib/api';
@@ -74,17 +74,15 @@ export function TodayScreen() {
     <Screen wide corner={accountCorner} onRefresh={reload} refreshing={loading && !!data}>
       <View style={{ gap: space.md }}>
         {nameInNav ? null : <Wordmark size={26} />}
-        {data ? (
-          <Row wrap style={{ justifyContent: 'space-between' }}>
-            <T v="small" soft>
-              {longDate(data.dayKey)}
-            </T>
-            {streak}
-          </Row>
-        ) : null}
+        <Row wrap style={{ justifyContent: 'space-between' }}>
+          <T v="small" soft>
+            {longDate(data?.dayKey ?? albumDayKey(new Date(), me.timeZone, me.dropHour))}
+          </T>
+          {streak}
+        </Row>
       </View>
       {error && !data ? <ErrorNote message={error} onRetry={reload} /> : null}
-      {!data && !error ? <TodaySkeleton named={!nameInNav} /> : null}
+      {!data && !error ? <TodaySkeleton /> : null}
       {data ? <Columns main={main} side={side} /> : null}
     </Screen>
   );

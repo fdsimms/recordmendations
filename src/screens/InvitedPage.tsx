@@ -57,7 +57,7 @@ export function InvitedPage({ code, signedIn }: { code: string; signedIn: boolea
           <Button label={signedIn ? 'Continue' : gone ? 'Sign in' : 'Sign in or sign up'} onPress={() => router.replace(signedIn ? '/welcome' : '/sign-in')} />
         </View>
       ) : (
-        <InvitedSkeleton />
+        <InvitedSkeleton signedIn={signedIn} />
       )}
     </Screen>
   );

@@ -31,7 +31,7 @@ export function InviteSheetScreen() {
   );
 
   if (error && !groups) return <Screen><ErrorNote message={error} onRetry={reload} /></Screen>;
-  if (!groups) return <Screen><InviteSheetSkeleton /></Screen>;
+  if (!groups) return <Screen><InviteSheetSkeleton signoff={signoff} /></Screen>;
   if (!g) return <Screen><T>You're not in this club anymore.</T></Screen>;
 
   const print = async () => {

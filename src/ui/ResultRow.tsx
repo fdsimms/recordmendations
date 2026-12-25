@@ -47,12 +47,16 @@ const DETAILS = ['38%', '50%', '30%', '44%'] as const;
 
 /** A row before it's here. `i` is which one, so they aren't all the same length. */
 export function ResultRowBones({ i = 0 }: { i?: number }) {
+  const c = useColors();
   return (
     <Row style={{ paddingVertical: 4 }}>
       <Bone width={COVER} height={COVER} round={6} />
       <View style={{ flex: 1 }}>
         <TextBone width={TITLES[i % TITLES.length]} />
         <TextBone v="small" width={DETAILS[i % DETAILS.length]} />
+      </View>
+      <View style={{ width: ARROW, alignItems: 'center' }}>
+        <Icon name="chevronRight" size={18} color={c.inkFaint} />
       </View>
     </Row>
   );

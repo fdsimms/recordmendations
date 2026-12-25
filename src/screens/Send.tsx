@@ -336,7 +336,7 @@ function Queue({ place }: { place?: 'top' | 'bottom' }) {
   const { data: groups } = useApi<Group[]>('/groups');
   const c = useColors();
   if (error && !queue) return <ErrorNote message={error} onRetry={reload} />;
-  if (!queue || !groups) return place === 'bottom' ? null : <QueueSkeleton />;
+  if (!queue || !groups) return place === 'bottom' ? null : <QueueSkeleton clubs={groups?.length} />;
   if (place && (queue.length === 0) !== (place === 'bottom')) return null;
   if (queue.length === 0) {
     return (

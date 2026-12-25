@@ -39,7 +39,7 @@ export interface PickPlay {
 }
 
 /** `start`: it starts by itself once it has opened. */
-const openDeck = (deck: Deck, id: string, start: boolean) => router.push({ pathname: '/play/[id]', params: { id, ...(start ? { start: '1' } : {}), ...(deck === 'tv' ? { tv: '1' } : {}) } });
+const openDeck = (deck: Deck, id: string, start: boolean) => router.push({ pathname: '/play/[id]', params: { id, ...(start ? { start: '1' } : {}), ...(deck === 'record' ? {} : { [deck]: '1' }) } });
 
 /** What the play button does for this pick, or null where there is nothing to play. `onFail` replaces the message when Apple Music won't play it (the album's page shows its other player instead). */
 export function usePickPlay(recId: string, album: Playable, me: Pick<Me, 'service' | 'podcastService' | 'recordPlayer'>, onFail?: () => void): PickPlay | null {
