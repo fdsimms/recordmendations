@@ -1,9 +1,10 @@
-/** Settings, Apple Music: the two switches for reading what you play. iPhone only (see src/lib/appleMusic.ts). */
+/** Settings, Apple Music: the two switches for reading what you play, and the one for the playlist of favorites. iPhone only (see src/lib/appleMusic.ts). */
 import React from 'react';
 import { Card, Section, Toggle } from '../ui/kit';
 import { messageOf } from '../lib/api';
 import { appleMusicAccess, appleMusicAvailable, askAppleMusic, DENIED_COPY, useSuggestFromMusic } from '../lib/appleMusic';
 import { notify } from '../lib/confirm';
+import { playlistAvailable, useFavoritesPlaylist } from '../lib/favoritesPlaylist';
 import { syncListening } from '../lib/listeningSync';
 import { useMe, useSession } from '../lib/session';
 import { space } from '../ui/theme';
@@ -12,6 +13,7 @@ export function AppleMusicSettings() {
   const me = useMe();
   const { updateMe } = useSession();
   const [suggest, setSuggest] = useSuggestFromMusic();
+  const [playlist, setPlaylist] = useFavoritesPlaylist();
   if (!appleMusicAvailable) return null;
 
   /** iOS's permission, asked the first time either switch goes on. False (and says why) if it isn't given. */
@@ -49,6 +51,21 @@ export function AppleMusicSettings() {
           value={me.shareListening}
           onChange={(on) => void share(on)}
         />
+        {playlistAvailable ? (
+          <Toggle
+            label="Add favorites to a playlist"
+            hint="Songs you favorite from now on go in a Recordmendations playlist in Apple Music. Taking a favorite away takes the song out."
+            value={playlist}
+            onChange={async (on) => {
+              try {
+                if (on && !(await allowed())) return;
+                await setPlaylist(on);
+              } catch (e) {
+                notify("Couldn't make the playlist", messageOf(e));
+              }
+            }}
+          />
+        ) : null}
       </Card>
     </Section>
   );

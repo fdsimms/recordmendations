@@ -8,6 +8,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { groupTakes, kindNoun, QUEUE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, type Album, type Group, type QueuedRec, type TodayView } from '../../shared/types';
 import { upcomingDayLabel } from '../../shared/day';
+import { keepPlaylist } from '../lib/favoritesPlaylist';
 import { messageOf, post } from '../lib/api';
 import { linedUpIn } from '../lib/queue';
 import { useMe } from '../lib/session';
@@ -98,6 +99,7 @@ export function ComposeScreen() {
     setError(null);
     try {
       const r = await post<{ id: string; deliveredNow: boolean; replaced: boolean }>('/recs', { groupId: group.id, albumId: a.id, toUserId: club ? null : to, note, meaning, favoriteTracks: favorites, favoriteLines: lines, wrap, replaces: old?.id });
+      keepPlaylist(a, [], favorites);
       invalidate();
       const who = to ? others.find((o) => o.id === to)?.name : 'everyone';
       const noun = kindNoun(a.kind);

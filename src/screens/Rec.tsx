@@ -12,6 +12,7 @@ import type { RecSpot } from '../../shared/recPath';
 import { COMMENT_MAX, kindNoun, NOTE_MAX, REC_MEANING_MAX, REC_NOTE_MAX, type Delivery, type RecDetail, type Review } from '../../shared/types';
 import { del, messageOf, patch, post } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
+import { keepPlaylist } from '../lib/favoritesPlaylist';
 import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
 import { wrapOn } from '../lib/wrapped';
@@ -149,7 +150,7 @@ export function RecScreen() {
           </Section>
         </Column>
       ) : null}
-      <Tracklist recId={data.id} album={data.album} me={me} mine={mine} reviews={others} pickedBy={{ from: data.from, keys: data.favoriteTracks, lines: data.favoriteLines, own: isSender }} onChange={setMine} />
+      <Tracklist recId={data.id} album={data.album} me={me} mine={mine} reviews={others} pickedBy={{ from: data.from, keys: data.favoriteTracks, lines: data.favoriteLines, own: isSender }} onChange={setMine} onPicked={isSender && data.canPost !== false ? (favoriteTracks, favoriteLines) => setData({ ...data, favoriteTracks, favoriteLines }) : null} />
     </>
   );
   const rest = (
@@ -430,6 +431,7 @@ function SenderTools({ rec, said: shownNote, onChanged }: { rec: RecDetail; said
               setBusy(true);
               try {
                 await patch(`/recs/${rec.id}`, { note, meaning, favoriteTracks: favorites, favoriteLines: lines, wrap });
+                keepPlaylist(rec.album, rec.favoriteTracks, favorites);
                 setEditing(false);
                 onChanged();
               } catch (e) {
