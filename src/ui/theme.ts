@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import { useWindowDimensions } from 'react-native';
+import { MACHINE_BLACK } from '../../shared/albumColors';
 import type { AvatarLook } from '../../shared/avatar';
 import { useScheme } from './appearance';
 
@@ -10,7 +11,7 @@ import { useScheme } from './appearance';
  * colors it used behind titles (mint) and artists (pink). Highlights always carry dark ink, in both
  * themes, since they're bright in both.
  *
- * Today and an album's own page are drawn in the cover's colors instead: `AlbumTheme` replaces the
+ * Today's cards and an album's own page are drawn in the cover's colors instead: `AlbumTheme` replaces the
  * tokens below for everything inside it (shared/albumColors.ts makes them), so a component only ever
  * asks `useColors`.
  */
@@ -38,6 +39,9 @@ const light = {
   onTitleMark: '#221C2E',
   artistMark: '#F08CFF',
   onArtistMark: '#221C2E',
+  /** The body of the record player, the tape deck and the TV, and what's printed on it. */
+  machine: '#F08CFF',
+  onMachine: '#221C2E',
   star: '#D94FD9',
   /** Other people's stars, so yours stand apart from theirs. */
   starOther: '#B87A0A',
@@ -84,6 +88,8 @@ const dark: typeof light = {
   onTitleMark: '#15111C',
   artistMark: '#D978EA',
   onArtistMark: '#15111C',
+  machine: '#D978EA',
+  onMachine: '#15111C',
   star: '#EE8BFF',
   starOther: '#F2B84B',
   record: '#352C44',
@@ -95,7 +101,7 @@ const dark: typeof light = {
   // The cover gets a light hairline, and its glow is stronger than in light, where a shadow would vanish.
   artEdge: 'rgba(255, 255, 255, 0.18)',
   coverGlowOpacity: 0.8,
-  // Text sits right on this one (Today's date and labels), so a white cover must leave ink readable over it.
+  // Text sits right on this one (an album page's labels), so a white cover must leave ink readable over it.
   ambientOpacity: 0.35,
   ambientBlend: 'normal',
   scrim: 'rgba(0, 0, 0, 0.6)',
@@ -148,7 +154,7 @@ export const turntable = {
   platterRim: '#4B4458',
   metal: '#EDE8F3',
   metalShade: '#77708A',
-  dark: '#2A2433',
+  dark: MACHINE_BLACK,
   pivot: '#B9B2C4',
   pivotCap: '#D9D2E2',
   light: '#FFFFFF',

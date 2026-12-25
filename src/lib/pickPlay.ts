@@ -31,6 +31,8 @@ export interface PickPlay {
   label: string;
   /** The one it opens, if it opens one. */
   deck?: Deck;
+  /** Opens the record player or the tape deck without starting anything, so its link is there playing or not. */
+  open?: () => void;
 }
 
 /** `start`: it starts by itself once it has opened. */
@@ -49,6 +51,8 @@ export function usePickPlay(recId: string, album: Playable, me: Pick<Me, 'servic
   const onDeck = (deck: Deck, playing: boolean, first?: () => void): PickPlay => ({
     playing,
     deck,
+    // The TV never counts as playing here, so it has no link beside its button.
+    open: deck === 'tv' ? undefined : () => openDeck(deck, recId, false),
     press: () => {
       if (!playing) first?.();
       openDeck(deck, recId, !playing);

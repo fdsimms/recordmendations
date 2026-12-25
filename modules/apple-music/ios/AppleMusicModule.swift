@@ -2,7 +2,8 @@ import ExpoModulesCore
 import MusicKit
 
 /// What the person has been playing in Apple Music, and playing an album for them
-/// (src/lib/appleMusic.ts). It asks iOS for permission to use their music, then sends two read-only
+/// (src/lib/appleMusic.ts), and the playlist of their favorites (src/lib/favoritesPlaylist.ts), the one
+/// thing it writes to their library. It asks iOS for permission to use their music, then sends two read-only
 /// requests to Apple's own API and hands back Apple's reply untouched: TypeScript reads it
 /// (shared/appleMusic.ts, which is tested), so that part decides nothing. MusicKit adds the developer token and the person's token to each
 /// request itself, which needs the MusicKit App Service turned on for the app's ID in the developer
@@ -41,6 +42,65 @@ public class AppleMusicModule: Module {
         } catch {
           promise.reject("E_APPLE_MUSIC", error.localizedDescription)
         }
+      }
+    }
+
+    // ==== The playlist of favorites ====
+    // MusicKit only lets an app rewrite a playlist it made itself. What goes in or out is decided in
+    // TypeScript (shared/favoritesPlaylist.ts).
+
+    /// { album, songs: [{ id, disc, number, title }] } for an Apple Music catalog album.
+    AsyncFunction("albumSongs") { (albumId: String, promise: Promise) in
+      music(promise) { () -> [String: Any] in
+        let (album, tracks) = try await catalogAlbum(albumId)
+        let songs: [[String: Any]] = tracks.map {
+          ["id": $0.id.rawValue, "disc": $0.discNumber ?? 1, "number": $0.trackNumber ?? 0, "title": $0.title]
+        }
+        return ["album": album.title, "songs": songs]
+      }
+    }
+
+    AsyncFunction("createPlaylist") { (name: String, promise: Promise) in
+      music(promise) { () -> String in
+        let made = try await MusicLibrary.shared.createPlaylist(name: name)
+        PlaylistInfo.latest = made
+        return made.id.rawValue
+      }
+    }
+
+    /// The playlist's songs in order, or nil when it isn't in the library anymore.
+    AsyncFunction("playlistSongs") { (playlistId: String, promise: Promise) in
+      music(promise) { () -> [[String: Any]]? in
+        guard let playlist = try await libraryPlaylist(playlistId) else { return nil }
+        return try await allTracks(playlist).map {
+          ["title": $0.title, "album": $0.albumTitle ?? "", "disc": $0.discNumber ?? 0, "number": $0.trackNumber ?? 0]
+        }
+      }
+    }
+
+    /// Adds songs of one catalog album to the end of the playlist.
+    AsyncFunction("addToPlaylist") { (playlistId: String, albumId: String, songIds: [String], promise: Promise) in
+      music(promise) { () -> Bool in
+        guard var playlist = try await libraryPlaylist(playlistId) else { throw PlaylistError("That playlist is gone.") }
+        let (_, tracks) = try await catalogAlbum(albumId)
+        for track in tracks where songIds.contains(track.id.rawValue) {
+          playlist = try await MusicLibrary.shared.add(track, to: playlist)
+          PlaylistInfo.latest = playlist
+        }
+        return true
+      }
+    }
+
+    /// Rewrites the playlist with only the songs at these places. `count` is how many there were when the
+    /// places were picked: a playlist that changed since is left alone.
+    AsyncFunction("keepInPlaylist") { (playlistId: String, places: [Int], count: Int, promise: Promise) in
+      music(promise) { () -> Bool in
+        guard let playlist = try await libraryPlaylist(playlistId) else { throw PlaylistError("That playlist is gone.") }
+        let tracks = try await allTracks(playlist)
+        guard tracks.count == count else { throw PlaylistError("The playlist changed while it was being updated. Try again.") }
+        let kept = places.filter { tracks.indices.contains($0) }.map { tracks[$0] }
+        PlaylistInfo.latest = try await MusicLibrary.shared.edit(playlist, items: kept)
+        return true
       }
     }
 
@@ -157,6 +217,53 @@ public class AppleMusicModule: Module {
       ]
     }
   }
+}
+
+/// Runs library or catalog work once Apple Music is allowed, and hands back what it returns.
+private func music<T>(_ promise: Promise, _ work: @escaping () async throws -> T) {
+  guard MusicAuthorization.currentStatus == .authorized else {
+    promise.reject("E_NOT_AUTHORIZED", "Apple Music hasn't been allowed.")
+    return
+  }
+  Task {
+    do {
+      promise.resolve(try await work())
+    } catch {
+      promise.reject("E_APPLE_MUSIC", (error as? PlaylistError)?.message ?? error.localizedDescription)
+    }
+  }
+}
+
+private struct PlaylistError: Error {
+  let message: String
+  init(_ message: String) { self.message = message }
+}
+
+/// The playlist as last written, for the moment after making one, before the library lists it.
+private enum PlaylistInfo {
+  static var latest: Playlist?
+}
+
+private func libraryPlaylist(_ id: String) async throws -> Playlist? {
+  let all = try await MusicLibraryRequest<Playlist>().response()
+  if let found = all.items.first(where: { $0.id.rawValue == id }) { return found }
+  return PlaylistInfo.latest?.id.rawValue == id ? PlaylistInfo.latest : nil
+}
+
+/// Every song in the playlist, a batch at a time: rewriting from a partial list would drop the rest.
+private func allTracks(_ playlist: Playlist) async throws -> [Track] {
+  guard var batch = try await playlist.with([.tracks]).tracks else { return [] }
+  var tracks = Array(batch)
+  while batch.hasNextBatch, let next = try await batch.nextBatch() {
+    batch = next
+    tracks.append(contentsOf: next)
+  }
+  return tracks
+}
+
+private func catalogAlbum(_ albumId: String) async throws -> (Album, [Track]) {
+  guard let album = try await loadAlbum(albumId) else { throw PlaylistError("Apple Music doesn't have that album.") }
+  return (album, Array(album.tracks ?? []))
 }
 
 /// The album with its songs, or nil when Apple Music doesn't have it.

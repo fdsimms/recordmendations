@@ -5,7 +5,6 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dayLabel, hourLabel, upcomingDayLabel } from '../../shared/day';
 import { recPath } from '../../shared/recPath';
 import { aNoun, type Activity, type Delivery, type Person, type TodayGroup, type TodayView } from '../../shared/types';
@@ -15,10 +14,9 @@ import { useMe } from '../lib/session';
 import { invalidate, useApi } from '../lib/useApi';
 import { wrapOn } from '../lib/wrapped';
 import { AlbumArt } from '../ui/AlbumArt';
-import { AlbumTheme, rememberColors, statusBarOver, useAlbumColors, usePageLook } from '../ui/AlbumTheme';
-import { useCoverSize } from '../ui/CoverHero';
+import { rememberColors } from '../ui/AlbumTheme';
 import { Icon } from '../ui/Icon';
-import { Button, Card, Column, Columns, EdgeToEdge, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { Button, Card, Column, Columns, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { ClubTile } from '../ui/ClubTile';
 import { PlayAll } from '../ui/PlayAll';
 import { accountCorner } from '../ui/AccountMenu';
@@ -29,7 +27,7 @@ import { Wordmark } from '../ui/Wordmark';
 import { WrappedPick } from '../ui/wrap/WrappedPick';
 import { PaperFace, paperOf } from '../ui/wrap/paper';
 import { JoinWithCode } from './Join';
-import { MyPick, TodayPick } from './TodayPick';
+import { MyPickCard, PickCard } from './TodayCards';
 
 const longDate = (key: string) => {
   const [y, m, d] = key.split('-').map(Number);
@@ -42,31 +40,19 @@ const names = (people: Person[]) => (people.length <= 2 ? people.map((p) => p.na
 export function TodayScreen() {
   const me = useMe();
   const { data, error, loading, reload, setData } = useApi<TodayView>('/today');
-  const wide = useIsWide();
-  const insets = useSafeAreaInsets();
   // On the web the name sits in the navigation bar already (WebTabs).
   const nameInNav = Platform.OS === 'web';
 
   const updateDelivery = (d: Delivery) =>
     setData((v) => v && { ...v, groups: v.groups.map((g) => (g.today?.id === d.id ? { ...g, today: d } : g)) });
 
-  // Clubs with an album today come first: its cover fills the top of the page and colors the rest of it.
+  // Clubs with an album today come first.
   const groups = data ? [...data.groups].sort((a, b) => Number(!!b.today) - Number(!!a.today) || Number(!!b.myPick) - Number(!!a.myPick)) : [];
   const many = groups.length > 1;
-  // One album and nothing else to pick from: your own pick gets the room too.
-  const solo = groups.filter((g) => g.today || g.myPick).length === 1;
-  // One still wrapped stays out of the page's colors, and out of the ones an album's page starts in: they'd give it away.
+  // One still wrapped stays out of the colors an album's page starts in: they'd give it away.
   const open = (d: Delivery | null | undefined) => (d && !wrapOn(d) ? d : undefined);
-  const wrapped = !!groups[0]?.today && !open(groups[0].today);
-  const lead = open(groups[0]?.today)?.album ?? (solo && !wrapped ? groups[0]?.myPick?.album : undefined);
-  const colors = useAlbumColors(lead?.coverColors);
   for (const g of groups) for (const pick of [open(g.today), g.myPick]) if (pick) rememberColors(pick.recId, pick.album.coverColors);
   for (const d of data?.backlog ?? []) if (open(d)) rememberColors(d.recId, d.album.coverColors);
-
-  const bleed = !!lead && !wide;
-  const { height: coverHeight } = useCoverSize(lead?.kind ?? 'album', true);
-  const [scrolled, setScrolled] = useState(false);
-  usePageLook(colors, bleed ? statusBarOver(lead.coverColors, colors, scrolled) : null);
 
   const streak = data && data.streak > 1 ? <StreakPill count={data.streak} /> : null;
   const main = groups.length === 0 ? (
@@ -74,7 +60,7 @@ export function TodayScreen() {
       <NoGroups />
     </Column>
   ) : (
-    groups.map((g, i) => <GroupToday key={g.group.id} g={g} meId={me.id} first={i === 0} many={many} solo={solo} dropHour={data!.dropHour} todayKey={data!.dayKey} onChange={updateDelivery} streak={bleed && i === 0 ? streak : null} />)
+    groups.map((g) => <GroupToday key={g.group.id} g={g} meId={me.id} many={many} dropHour={data!.dropHour} todayKey={data!.dayKey} onChange={updateDelivery} />)
   );
   const side = data && (data.activity.length > 0 || data.backlog.length > 0) ? (
     <>
@@ -84,35 +70,22 @@ export function TodayScreen() {
   ) : undefined;
 
   return (
-    <AlbumTheme colors={colors}>
-      <Screen
-        wide
-        topInset={!bleed}
-        bleed={bleed}
-        corner={accountCorner}
-        onRefresh={reload}
-        refreshing={loading && !!data}
-        onScroll={bleed ? (y) => setScrolled(y > coverHeight - insets.top) : undefined}
-        contentStyle={bleed ? { gap: space.xl } : undefined}
-      >
-        {bleed ? null : (
-          <View style={{ gap: space.md }}>
-            {nameInNav ? null : <Wordmark size={26} />}
-            {data ? (
-              <Row wrap style={{ justifyContent: 'space-between' }}>
-                <T v="small" soft>
-                  {longDate(data.dayKey)}
-                </T>
-                {streak}
-              </Row>
-            ) : null}
-          </View>
-        )}
-        {error && !data ? <ErrorNote message={error} onRetry={reload} /> : null}
-        {!data && !error ? <Loading /> : null}
-        {data ? <Columns main={main} side={side} /> : null}
-      </Screen>
-    </AlbumTheme>
+    <Screen wide corner={accountCorner} onRefresh={reload} refreshing={loading && !!data}>
+      <View style={{ gap: space.md }}>
+        {nameInNav ? null : <Wordmark size={26} />}
+        {data ? (
+          <Row wrap style={{ justifyContent: 'space-between' }}>
+            <T v="small" soft>
+              {longDate(data.dayKey)}
+            </T>
+            {streak}
+          </Row>
+        ) : null}
+      </View>
+      {error && !data ? <ErrorNote message={error} onRetry={reload} /> : null}
+      {!data && !error ? <Loading /> : null}
+      {data ? <Columns main={main} side={side} /> : null}
+    </Screen>
   );
 }
 
@@ -139,7 +112,7 @@ function NoGroups() {
   );
 }
 
-function GroupToday({ g, meId, first, many, solo, dropHour, todayKey, onChange, streak }: { g: TodayGroup; meId: string; first: boolean; many: boolean; solo: boolean; dropHour: number; todayKey: string; onChange: (d: Delivery) => void; /** Goes under the album when its cover takes the top of the page, where this usually is. */ streak: React.ReactNode }) {
+function GroupToday({ g, meId, many, dropHour, todayKey, onChange }: { g: TodayGroup; meId: string; many: boolean; dropHour: number; todayKey: string; onChange: (d: Delivery) => void }) {
   const people = others(g, meId);
   const club = g.group.mode === 'club';
   const heading = club || people.length !== 1 || many ? g.group.name : `From ${people[0].name}`;
@@ -157,47 +130,32 @@ function GroupToday({ g, meId, first, many, solo, dropHour, todayKey, onChange, 
       {club ? `${waitingTotal} more ${waitingTotal === 1 ? 'pick' : 'picks'}` : `${waitingTotal} more`} lined up from {from}.
     </T>
   ) : null;
-  // An album fills its part of the page, in its own colors. The club's name goes on the cover when there's more than one.
-  const label = many ? <ClubLabel name={g.group.name} color={g.group.color} /> : null;
   const wrap = g.today ? wrapOn(g.today) : null;
   if (g.today && wrap) {
     const d = g.today;
     return (
-      <Column style={first ? undefined : { paddingTop: space.sm }}>
+      <Column>
         <Section big title={heading} leading={many ? <ClubTile name={g.group.name} color={g.group.color} size={28} /> : undefined}>
           <WrappedPick key={d.id} d={d} wrap={wrap} onOpened={() => onChange({ ...d, wrapped: null })} />
-          {g.myPick ? <MyPick pick={g.myPick} groupName={g.group.name} /> : null}
+          {g.myPick ? <MyPickCard pick={g.myPick} group={g.group} /> : null}
           {more}
         </Section>
       </Column>
     );
   }
-  if (g.today) {
+  if (g.today || g.myPick) {
     return (
-      // With one still wrapped above it, the page itself keeps its sides.
-      <EdgeToEdge>
-        <TodayPick d={g.today} first={first} label={label} onChange={onChange}>
-          {g.myPick ? <MyPick pick={g.myPick} groupName={g.group.name} /> : null}
-          {more}
-          {streak}
-        </TodayPick>
-      </EdgeToEdge>
-    );
-  }
-  if (g.myPick && solo) {
-    return (
-      <MyPick big pick={g.myPick} groupName={g.group.name} first={first} label={label}>
+      <Column>
+        {g.today ? <PickCard d={g.today} group={g.group} /> : null}
+        {g.myPick ? <MyPickCard pick={g.myPick} group={g.group} /> : null}
         {more}
-        {streak}
-      </MyPick>
+      </Column>
     );
   }
   return (
-    <Column style={first ? undefined : { paddingTop: space.sm }}>
+    <Column>
       <Section big title={heading} leading={many ? <ClubTile name={g.group.name} color={g.group.color} size={28} /> : undefined}>
-        {g.myPick ? (
-          <MyPick pick={g.myPick} groupName={g.group.name} />
-        ) : people.length === 0 ? (
+        {people.length === 0 ? (
           <Card>
             <T>Nobody else is in {g.group.name} yet.</T>
             <Button label="Invite someone" icon="share" kind="secondary" onPress={() => router.push(`/group/${g.group.id}`)} />
@@ -217,19 +175,6 @@ function GroupToday({ g, meId, first, many, solo, dropHour, todayKey, onChange, 
         {more}
       </Section>
     </Column>
-  );
-}
-
-/** Whose pick a cover is, on its corner, when you're in more than one club. */
-function ClubLabel({ name, color }: { name: string; color: TodayGroup['group']['color'] }) {
-  const c = useColors();
-  return (
-    <Row gap={space.sm} style={{ maxWidth: '100%', backgroundColor: c.bg, borderRadius: radius.sm, padding: 4, paddingRight: 10 }}>
-      <ClubTile name={name} color={color} size={24} />
-      <T level={2} numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semi }}>
-        {name}
-      </T>
-    </Row>
   );
 }
 

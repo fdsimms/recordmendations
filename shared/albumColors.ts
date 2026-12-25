@@ -1,5 +1,5 @@
 /**
- * The colors a page takes from its album's cover (Today and the album's own page). The server reads
+ * The colors a page takes from its album's cover (the album's own page, and its card on Today). The server reads
  * the cover once (server/src/coverColors.ts) and stores what it found as `CoverColors`: the cover's
  * main colors and how much of it each covers. This turns those into every color the page needs, for
  * light and for dark, so the rules can change without reading any cover again.
@@ -43,6 +43,8 @@ export interface AlbumPalette {
   onTitleMark: string;
   artistMark: string;
   onArtistMark: string;
+  machine: string;
+  onMachine: string;
   star: string;
   starOther: string;
   record: string;
@@ -59,6 +61,11 @@ const TEXT = 4.6;
 const INK = 6;
 /** Icons, stars and outlines. */
 const GRAPHIC = 3.1;
+
+/** The black parts of the record player, the tape deck and the TV (src/ui/theme.ts); none is lighter. */
+export const MACHINE_BLACK = '#2A2433';
+/** How far a machine's body stands off them. Any nearer and a tape counter's windows and a TV's speaker vanish into it. */
+const BODY = 2;
 
 /** Moves a color lighter or darker, a little at a time, until it stands `min` apart from all of `against`. */
 function apart(color: string, against: string[], min: number, lighter: boolean): string {
@@ -174,6 +181,9 @@ export function albumPalette(cover: CoverColors, scheme: 'light' | 'dark'): Albu
   const faded = mix(title.mark, bg, dark ? 0.4 : 0.82);
   const artist = second ?? { mark: faded, ink: apart(dark ? title.ink : ink, [faded], TEXT, contrast('#FFFFFF', faded) > contrast('#000000', faded)) };
 
+  // A machine is the artist mark's color, except that a nearly black one is lifted to a charcoal its black parts show on.
+  const machine = apart(artist.mark, [MACHINE_BLACK], BODY, true);
+
   const record = lchToHex({ l: dark ? 0.16 : 0.2, c: Math.min(source.c, 0.03), h: source.h });
   // The record is dark on every page, so its label is whichever mark shows on it.
   const [label, ring] = contrast(title.mark, record) >= GRAPHIC ? [title, artist] : [artist, title];
@@ -200,6 +210,8 @@ export function albumPalette(cover: CoverColors, scheme: 'light' | 'dark'): Albu
     onTitleMark: title.ink,
     artistMark: artist.mark,
     onArtistMark: artist.ink,
+    machine,
+    onMachine: apart(artist.ink, [machine], TEXT, isDark(machine)),
     star,
     starOther: distance(hexToLab(other), hexToLab(star)) > 0.1 ? other : inkSoft,
     record,

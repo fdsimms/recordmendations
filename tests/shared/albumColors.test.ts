@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type AlbumPalette, albumPalette, type CoverColors, isDark } from '../../shared/albumColors.ts';
+import { type AlbumPalette, albumPalette, type CoverColors, isDark, MACHINE_BLACK } from '../../shared/albumColors.ts';
 import { contrast, distance, hexToLab, hexToLch, lchToHex } from '../../shared/color.ts';
 
 const cover = (top: string, swatches: [hex: string, share: number, edge: number][]): CoverColors => ({ top, swatches: swatches.map(([hex, share, edge]) => ({ hex, share, edge })) });
@@ -47,6 +47,8 @@ function pairs(p: AlbumPalette): [string, string, string, number][] {
     ...on('starOther', 3),
     ['the title on its mark', p.onTitleMark, p.titleMark, 4.5],
     ['the artist on its mark', p.onArtistMark, p.artistMark, 4.5],
+    ['what is printed on a machine', p.onMachine, p.machine, 4.5],
+    ["a machine's black parts", MACHINE_BLACK, p.machine, 2],
     ['a button', p.onPrimary, p.primary, 4.5],
     ['text on the accent', p.onAccent, p.accent, 4.5],
     ["the record's label", p.recordLabel, p.record, 3],
@@ -62,6 +64,14 @@ describe('albumPalette', () => {
         .map(([what, a, b]) => `${name}: ${what} (${a} on ${b}, ${contrast(a, b).toFixed(2)})`),
     );
     expect(failed).toEqual([]);
+  });
+
+  it("keeps a machine the artist mark's color unless that's nearly black", () => {
+    const pale = albumPalette(COVERS.Rumours, 'light');
+    expect(pale.machine).toBe(pale.artistMark);
+    const black = albumPalette(COVERS['a bright yellow single'], 'light');
+    expect(contrast(black.artistMark, MACHINE_BLACK)).toBeLessThan(1.5);
+    expect(hexToLch(black.machine).l).toBeLessThan(0.5); // charcoal, not gray
   });
 
   it('is always a dark page in the dark scheme', () => {

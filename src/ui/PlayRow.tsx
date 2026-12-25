@@ -60,7 +60,7 @@ export function PlayRow({ album, me, play }: { album: Pick<Album, 'kind' | 'titl
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
       {play.deck === 'tape' || play.deck === 'tv' ? <DeckPicture play={play} deck={play.deck} /> : <PlayRecord play={play} />}
       <View style={{ flex: 1, alignItems: 'flex-start' }}>
-        {play.deck && play.playing ? <TextLink label={`Open the ${DECK_NAMES[play.deck]}`} onPress={play.press} /> : null}
+        {play.deck && play.open ? <TextLink label={`Open the ${DECK_NAMES[play.deck]}`} onPress={play.open} /> : null}
         <OwnPlace album={album} me={me} />
       </View>
     </View>

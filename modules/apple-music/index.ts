@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from 'expo';
+import type { CatalogSong, PlaylistSong } from '../../shared/favoritesPlaylist';
 
 /** What iOS has been told about Apple Music for this app. */
 export type AppleMusicStatus = 'authorized' | 'denied' | 'restricted' | 'notDetermined';
@@ -16,6 +17,11 @@ const mod = requireOptionalNativeModule<{
   stop(): void;
   seek(seconds: number): void;
   playerState(): AppleMusicPlayerState;
+  albumSongs(albumId: string): Promise<{ album: string; songs: CatalogSong[] }>;
+  createPlaylist(name: string): Promise<string>;
+  playlistSongs(playlistId: string): Promise<PlaylistSong[] | null>;
+  addToPlaylist(playlistId: string, albumId: string, songIds: string[]): Promise<boolean>;
+  keepInPlaylist(playlistId: string, places: number[], count: number): Promise<boolean>;
 }>('AppleMusic');
 
 /** Where the app's player is. `albumId` is '' when nothing is queued. */

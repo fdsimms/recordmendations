@@ -1,7 +1,8 @@
 /**
  * An album's songs. The sender's favorites are highlighted, each with what they said about it. For an
  * Apple Music album that plays in the app a row is a button: tap a track to play from it, and the
- * playing one opens into a panel with the controls (useAlbumPlayback). The hearts are your own favorites.
+ * playing one opens into a panel with the controls (useAlbumPlayback). The hearts are your own favorites:
+ * on a pick you sent, they're the highlighted ones, and `onPicked` saves them.
  */
 import React from 'react';
 import { Pressable, View } from 'react-native';
@@ -9,7 +10,8 @@ import { lyricsSearchUrl } from '../../shared/links';
 import { trackKey, type Delivery, type Me, type Person, type RecDetail, type Review, type Track } from '../../shared/types';
 import { useAlbumPlayback } from '../lib/albumPlayback';
 import { messageOf, patch } from '../lib/api';
-import { notify } from '../lib/confirm';
+import { confirm, notify } from '../lib/confirm';
+import { keepPlaylist } from '../lib/favoritesPlaylist';
 import { openLink } from '../lib/open';
 import { duration } from '../ui/Album';
 import { PlayPause, TrackScrubber, TrackSkips } from '../ui/AlbumTrackControls';
@@ -21,21 +23,39 @@ import { MarkSwatch } from '../ui/MarkSwatch';
 import { font, radius, size, space, useColors } from '../ui/theme';
 import { reach, Touch } from '../ui/Touch';
 
-export function Tracklist({ recId, album, me, mine, reviews, pickedBy, onChange }: { recId: string; album: RecDetail['album']; me: Me; mine: Delivery | null; reviews: Review[]; pickedBy: { from: Person; keys: string[]; lines: Record<string, string>; own: boolean }; onChange: (d: Delivery) => void }) {
+export function Tracklist({ recId, album, me, mine, reviews, pickedBy, onChange, onPicked }: { recId: string; album: RecDetail['album']; me: Me; mine: Delivery | null; reviews: Review[]; pickedBy: { from: Person; keys: string[]; lines: Record<string, string>; own: boolean }; onChange: (d: Delivery) => void; onPicked: ((keys: string[], lines: Record<string, string>) => void) | null }) {
   const c = useColors();
   const playback = useAlbumPlayback(recId, album, me);
   const { tracks } = album;
   const discs = new Set(tracks.map((t) => t.disc)).size > 1;
-  const favs = new Set(mine?.mine.favoriteTracks ?? []);
+  // On your own pick the hearts are its favorites; on one sent to you, your own.
+  const sent = pickedBy.own ? onPicked : null;
+  const hearts = !!sent || (!pickedBy.own && !!mine);
+  const favs = new Set(sent ? pickedBy.keys : mine?.mine.favoriteTracks);
   const toggle = async (key: string) => {
-    if (!mine) return;
-    const next = favs.has(key) ? [...favs].filter((k) => k !== key) : [...favs, key];
-    onChange({ ...mine, mine: { ...mine.mine, favoriteTracks: next } });
-    try {
-      onChange(await patch<Delivery>(`/deliveries/${mine.id}`, { favoriteTracks: next }));
-    } catch (e) {
-      onChange(mine);
-      notify("Couldn't save that", messageOf(e));
+    const before = [...favs];
+    const next = favs.has(key) ? before.filter((k) => k !== key) : [...before, key];
+    if (sent) {
+      // A favorite's line goes with it.
+      if (favs.has(key) && pickedBy.lines[key] && !(await confirm('Remove this favorite?', 'What you wrote about the song will be deleted too.', 'Remove'))) return;
+      const lines = Object.fromEntries(Object.entries(pickedBy.lines).filter(([k]) => next.includes(k)));
+      sent(next, lines);
+      try {
+        await patch(`/recs/${recId}`, { favoriteTracks: next });
+        keepPlaylist(album, before, next);
+      } catch (e) {
+        sent(pickedBy.keys, pickedBy.lines);
+        notify("Couldn't save that", messageOf(e));
+      }
+    } else if (mine) {
+      onChange({ ...mine, mine: { ...mine.mine, favoriteTracks: next } });
+      try {
+        onChange(await patch<Delivery>(`/deliveries/${mine.id}`, { favoriteTracks: next }));
+        keepPlaylist(album, before, next);
+      } catch (e) {
+        onChange(mine);
+        notify("Couldn't save that", messageOf(e));
+      }
     }
   };
   // Playing something that isn't one of the listed tracks (or an album with none listed): its controls still show, above the rows.
@@ -118,7 +138,7 @@ export function Tracklist({ recId, album, me, mine, reviews, pickedBy, onChange 
               {duration(t.ms)}
             </T>
           )}
-          {mine ? (
+          {hearts ? (
             <Touch onPress={() => void toggle(key)} hitSlop={reach(20)} accessibilityRole="checkbox" aria-checked={on} accessibilityLabel={`Favorite ${t.title}`}>
               <Icon name="heart" size={20} color={on ? c.star : c.inkFaint} fill={on ? c.star : undefined} />
             </Touch>
