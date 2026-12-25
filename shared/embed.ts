@@ -112,6 +112,11 @@ export function formatClock(seconds: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
+/** The place in the song under a finger `x` along a bar `width` wide. Past either end is that end. */
+export function secondsAt(x: number, width: number, duration: number): number {
+  return width > 0 ? Math.min(1, Math.max(0, x / width)) * duration : 0;
+}
+
 /** Where an episode picks up: where it was left, unless that was the very start or nearly the end. */
 export function resumeAt(position: number, duration: number): number {
   if (!(position > 5)) return 0;
