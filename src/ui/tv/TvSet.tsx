@@ -13,6 +13,7 @@ import { formatClock } from '../../../shared/embed';
 import { useReduceMotion } from '../../lib/useReduceMotion';
 import { Casing } from '../Casing';
 import { tap } from '../kit';
+import { MachineMark } from '../MachineMark';
 import { font, size, space, television, turntable, useColors } from '../theme';
 import { useTurning } from '../useTurning';
 import { useSvgId } from '../wrap/paper';
@@ -24,6 +25,9 @@ const LEAST = 200;
 /** Around the picture, and the panel under it. */
 const BEZEL = 6;
 const FRAME = 12;
+/** The black under the picture, where the mark goes. */
+const CHIN = 12;
+const MARK = 26;
 const PANEL = 122;
 const DIAL = 98;
 const STEP = 10;
@@ -33,7 +37,7 @@ const THIN = 0.012;
 export const AERIAL = 58;
 export const setSize = (width: number) => {
   const screen = { width: width - FRAME * 2, height: Math.max(LEAST, ((width - FRAME * 2) * 9) / 16) };
-  return { screen, height: screen.height + FRAME + BEZEL + PANEL };
+  return { screen, height: screen.height + FRAME + CHIN + BEZEL + PANEL };
 };
 
 export function TvSet({ tv, video, title, width }: { tv: Tv; video: string; title: string; width: number }) {
@@ -85,9 +89,10 @@ export function TvSet({ tv, video, title, width }: { tv: Tv; video: string; titl
           <View key={i} style={{ width: 44, height: 18, borderRadius: 7, backgroundColor: television.dialDark }} />
         ))}
       </View>
-      <View style={{ width, height, borderRadius: 28, backgroundColor: c.artistMark, boxShadow: turntable.drop }}>
+      <View style={{ width, height, borderRadius: 28, backgroundColor: c.machine, boxShadow: turntable.drop }}>
         <Casing width={width} height={height} corner={28} />
-        <View style={{ position: 'absolute', left: BEZEL, right: BEZEL, top: BEZEL, height: screen.height + FRAME, borderRadius: 22, backgroundColor: television.bezel }} />
+        <View style={{ position: 'absolute', left: BEZEL, right: BEZEL, top: BEZEL, height: screen.height + FRAME + CHIN, borderRadius: 22, backgroundColor: television.bezel }} />
+        <MachineMark left={(width - MARK) / 2} top={FRAME + screen.height + 2} width={MARK} color={turntable.pivot} />
         <View style={{ position: 'absolute', left: FRAME, top: FRAME, ...screen, overflow: 'hidden' }}>
           <Glass {...screen} />
           {tv.from === null ? null : (
@@ -97,7 +102,7 @@ export function TvSet({ tv, video, title, width }: { tv: Tv; video: string; titl
           )}
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, top: screen.height / 2 - 1.5, height: 3, borderRadius: 2, backgroundColor: television.beam, boxShadow: `0 0 14px 4px ${television.beam}` }, beam]} />
         </View>
-        <Panel tv={tv} top={screen.height + FRAME + BEZEL} />
+        <Panel tv={tv} top={screen.height + FRAME + CHIN + BEZEL} />
       </View>
     </View>
   );
@@ -144,10 +149,10 @@ function Panel({ tv, top }: { tv: Tv; top: number }) {
       </View>
       <View style={{ width: 104, gap: space.xs, alignItems: 'flex-start' }}>
         <View accessible accessibilityLabel={`${formatClock(t)}${length ? ` of ${formatClock(length)}` : ''}`}>
-          <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: font.condensed, fontSize: size.title, lineHeight: 28, color: c.onArtistMark, fontVariant: ['tabular-nums'] }}>
+          <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: font.condensed, fontSize: size.title, lineHeight: 28, color: c.onMachine, fontVariant: ['tabular-nums'] }}>
             {formatClock(t)}
           </Text>
-          <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ fontFamily: font.semi, fontSize: size.tiny, lineHeight: 16, color: c.onArtistMark, fontVariant: ['tabular-nums'] }}>
+          <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ fontFamily: font.semi, fontSize: size.tiny, lineHeight: 16, color: c.onMachine, fontVariant: ['tabular-nums'] }}>
             {length ? `${formatClock(Math.max(0, length - t))} left` : '\u00A0'}
           </Text>
         </View>

@@ -13,6 +13,7 @@ import { CASSETTE, counterAt, onLine, REELS } from '../../../shared/tape';
 import { RATES, usePlayer } from '../../lib/player';
 import { Casing } from '../Casing';
 import { tap } from '../kit';
+import { MachineMark } from '../MachineMark';
 import { cassette, font, size as text, turntable, useColors } from '../theme';
 import { useTurning } from '../useTurning';
 import { Cassette } from './Cassette';
@@ -54,7 +55,7 @@ export function TapeDeck({ tape, flags, lines, k }: { tape: Tape; /** Where the 
   };
   return (
     <GestureHandlerRootView style={{ width: DECK.width * k, height: DECK.height * k }}>
-      <View style={{ width: DECK.width * k, height: DECK.height * k, borderRadius: 24 * k, backgroundColor: c.artistMark, boxShadow: turntable.drop }}>
+      <View style={{ width: DECK.width * k, height: DECK.height * k, borderRadius: 24 * k, backgroundColor: c.machine, boxShadow: turntable.drop }}>
         <Casing {...DECK} corner={24} k={k} />
         <GestureDetector gesture={gesture}>
           <View
@@ -81,8 +82,9 @@ export function TapeDeck({ tape, flags, lines, k }: { tape: Tape; /** Where the 
           </View>
         </GestureDetector>
         <Counter t={t} k={k} />
+        <MachineMark left={182 * k} top={242 * k} width={38 * k} color={c.onMachine} />
         {length ? (
-          <Text allowFontScaling={false} style={{ position: 'absolute', right: 16 * k, top: 243 * k, fontFamily: font.semi, fontSize: text.small * k, color: c.onArtistMark, fontVariant: ['tabular-nums'] }}>
+          <Text allowFontScaling={false} style={{ position: 'absolute', right: 16 * k, top: 243 * k, fontFamily: font.semi, fontSize: text.small * k, color: c.onMachine, fontVariant: ['tabular-nums'] }}>
             {formatClock(Math.max(0, length - t))} left
           </Text>
         ) : null}

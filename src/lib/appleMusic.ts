@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { appleMusicNative, type AppleMusicPlayerState } from '../../modules/apple-music';
 import { appleAlbumsFrom, HEAVY_ROTATION_PATH, mergeAlbums, RECENT_PLAYED_PATH, type MusicAccess } from '../../shared/appleMusic';
+import { startPlaying } from '../../shared/startPlaying';
 import type { ListeningAlbum } from '../../shared/types';
 import { setAppleNowPlaying } from './appleNowPlaying';
 import { storage } from './storage';
@@ -79,20 +80,39 @@ export function useSuggestFromMusic(): [boolean | null, (on: boolean) => Promise
 
 // ==== Playing an album in the app ====
 
+/** Counts starts, pauses and stops, so a start that is still being checked knows when it's no longer wanted. */
+let asked = 0;
+
 /** Plays the album (an Apple Music catalog id) from its track `index`, `at` seconds into it, replacing what was queued. Throws if Apple Music won't play it, as it won't without a subscription. */
 export async function playAppleAlbum(albumId: string, index = 0, at = 0): Promise<void> {
   if (appleMusicAccess() !== 'authorized') throw new Error(DENIED_COPY);
-  await appleMusicNative!.playAlbum(albumId, index, at);
-  // A player that wasn't ready to be moved starts the song from the top: move it now that it's playing.
-  if (at > 2 && appleMusicNative!.playerState().position < at - 2) appleMusicNative!.seek(at);
+  const mine = ++asked;
+  await startPlaying({
+    start: async () => {
+      await appleMusicNative!.playAlbum(albumId, index, at);
+      // A player that wasn't ready to be moved starts the song from the top: move it now that it's playing.
+      if (at > 2 && appleMusicNative!.playerState().position < at - 2) appleMusicNative!.seek(at);
+    },
+    read: () => {
+      const s = appleMusicNative!.playerState();
+      return { playing: s.playing && s.albumId === albumId, position: s.position };
+    },
+    wanted: () => mine === asked,
+    wait: (ms) => new Promise((done) => setTimeout(done, ms)),
+  });
 }
 
 export const resumeAppleMusic = () => appleMusicNative!.resume();
-export const skipAppleMusic = (by: 1 | -1) => appleMusicNative!.skip(by);
-export const seekAppleMusic = (seconds: number) => appleMusicNative!.seek(seconds);
+// Skipping or moving in the song moves its clock too, so a start still being checked is dropped.
+export const skipAppleMusic = (by: 1 | -1) => (asked++, appleMusicNative!.skip(by));
+export const seekAppleMusic = (seconds: number) => {
+  asked++;
+  appleMusicNative!.seek(seconds);
+};
 
 /** Pauses Apple Music if it is playing. Safe to call anywhere: it does nothing without the module. */
 export function pauseAppleMusic() {
+  asked++;
   try {
     if (appleMusicAvailable && appleMusicAccess() === 'authorized') appleMusicNative!.pause();
   } catch {
@@ -102,6 +122,7 @@ export function pauseAppleMusic() {
 
 /** Stops Apple Music and forgets which album it was for, taking its bar away. Safe to call anywhere. */
 export function stopAppleMusic() {
+  asked++;
   try {
     if (appleMusicAvailable && appleMusicAccess() === 'authorized') appleMusicNative!.stop();
   } catch {

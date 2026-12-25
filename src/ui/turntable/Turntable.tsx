@@ -13,6 +13,7 @@ import { angleToward, ARM, CENTER, FIRST, grooveOf, needleAt, PIVOT, type Side }
 import { Casing } from '../Casing';
 import { Icon } from '../Icon';
 import { tap } from '../kit';
+import { MachineMark } from '../MachineMark';
 import { font, size as text, turntable, useColors } from '../theme';
 import { Disc, DISC } from './Disc';
 import type { Deck } from './useDeck';
@@ -115,8 +116,9 @@ export function Turntable({ deck, side, back, art, k, aimText, needleText, onSte
 
   return (
     <GestureHandlerRootView style={{ width: DECK.width * k, height: DECK.height * k }}>
-      <View ref={box} collapsable={false} style={{ width: DECK.width * k, height: DECK.height * k, borderRadius: 22 * k, backgroundColor: c.artistMark, boxShadow: turntable.drop }}>
+      <View ref={box} collapsable={false} style={{ width: DECK.width * k, height: DECK.height * k, borderRadius: 22 * k, backgroundColor: c.machine, boxShadow: turntable.drop }}>
         <Casing {...DECK} k={k} />
+        <MachineMark left={17 * k} top={14 * k} width={38 * k} color={c.onMachine} />
         <View style={{ ...round(CENTER.x, CENTER.y, PLATTER), backgroundColor: turntable.platter, borderWidth: 3 * k, borderColor: turntable.platterRim }} />
         {/* A tap anywhere on the record, which the button does for a screen reader. */}
         <Pressable accessible={false} tabIndex={-1} aria-hidden onPress={press(deck.toggle)} style={round(CENTER.x, CENTER.y, DISC)}>
@@ -202,7 +204,7 @@ const press = (then: () => void) => () => {
   then();
 };
 
-/** The arm hanging straight down from its pivot, which is `HAND.above` below the top. */
+/** The arm hanging straight down from its pivot, which is `HAND.above` below the top. Its head is the label's color, the one that always shows on the record. */
 function ArmArt({ k, shadow }: { k: number; shadow?: boolean }) {
   const c = useColors();
   const x = HAND.width / 2;
@@ -213,7 +215,7 @@ function ArmArt({ k, shadow }: { k: number; shadow?: boolean }) {
       <Rect x={x - 9} y={0} width={18} height={14} rx={5} fill={paint(turntable.dark)} />
       <Path d={`M${x} ${y}V${y + ARM - 16}`} stroke={paint(turntable.metalShade)} strokeWidth={8} strokeLinecap="round" />
       <Path d={`M${x - 2} ${y}V${y + ARM - 18}`} stroke={paint(turntable.metal)} strokeWidth={3} strokeLinecap="round" />
-      <Path d={`M${x - 10} ${y + ARM - 22}h20l-2 34q-8 5 -16 0z`} fill={paint(c.titleMark)} />
+      <Path d={`M${x - 10} ${y + ARM - 22}h20l-2 34q-8 5 -16 0z`} fill={paint(c.recordLabel)} />
       <Path d={`M${x - 7} ${y + ARM - 17}h4l-1 25h-2z`} fill={paint(turntable.light)} fillOpacity={0.45} />
     </Svg>
   );

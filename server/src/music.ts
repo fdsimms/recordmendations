@@ -12,14 +12,15 @@
  */
 import type { AlbumCandidate, EpisodeCandidate, ShowCandidate, Track } from '../../shared/types.ts';
 import type { CoverColors } from '../../shared/albumColors.ts';
-import type { TranscriptLine } from '../../shared/transcript.ts';
+import { fileKey, type TranscriptLine } from '../../shared/transcript.ts';
+import { type Feed, parseFeed } from '../../shared/feed.ts';
 import { tags, withoutTags } from '../../shared/tags.ts';
-import { type AlbumLinks, artworkAt, matchScore, parseMusicLink, type ParsedLink, WEB_SOURCE_NAMES, webItemKey } from '../../shared/links.ts';
+import { type AlbumLinks, artworkAt, matchScore, normalizeTitle, parseMusicLink, type ParsedLink, WEB_SOURCE_NAMES, webItemKey } from '../../shared/links.ts';
 import { HttpError } from './errors.ts';
 import { PocketCasts } from './pocketcasts.ts';
 import { readCoverColors } from './coverColors.ts';
 import { type FetchDeps, guardedFetch, safeGet } from './safeFetch.ts';
-import { fetchTranscript } from './transcriptFetch.ts';
+import { FEED_ACCEPT, FEED_MAX_BYTES, fetchTranscript } from './transcriptFetch.ts';
 
 type Fetch = typeof fetch;
 
@@ -68,7 +69,13 @@ export interface Music {
   /** An episode's link in Pocket Casts' own catalog, or null when it isn't found there (yet). */
   pocketCastsLink(ep: { showId?: string | null; title: string; released?: string | null; durationMs?: number | null }): Promise<string | null>;
   /** The transcript the episode's show publishes, as timed lines; empty when it has none that can be read (transcripts.ts). */
-  episodeTranscript(ep: { showId: string | null; title: string; audioUrl: string | null }): Promise<TranscriptLine[]>;
+  episodeTranscript(ep: { showId: string | null; title: string; audioUrl: string | null; feedUrl?: string | null }): Promise<TranscriptLine[]>;
+  /** A catalog show and the address of its feed, or null when the catalog gives none. */
+  podcastShow(showId: string): Promise<{ feedUrl: string; title: string; artist: string; artworkUrl: string | null } | null>;
+  /** A podcast's feed, and the address it came from after any redirects; null when it can't be read as one. */
+  podcastFeed(url: string): Promise<(Feed & { url: string }) | null>;
+  /** The catalog's episode for one in a show's feed (same audio file, or same title), or null. */
+  catalogEpisode(showId: string, ep: { title: string; audioUrl: string }): Promise<ResolvedAlbum | null>;
   /** The main colors of a cover, or null when it can't be read (coverColors.ts). */
   coverColors(artworkUrl: string): Promise<CoverColors | null>;
 }
@@ -396,10 +403,32 @@ export class CatalogMusic implements Music {
     return this.pocketCasts.episodeLink(ep.showId, { title: ep.title, released: ep.released ?? null, durationMs: ep.durationMs ?? null });
   }
 
-  async episodeTranscript(ep: { showId: string | null; title: string; audioUrl: string | null }) {
-    if (!ep.showId || !/^\d+$/.test(ep.showId)) return [];
-    const show = (await this.itunes('lookup', { id: ep.showId, entity: 'podcast' })).find(isShow);
-    return show?.feedUrl ? fetchTranscript(show.feedUrl, ep, this.anywhere) : [];
+  async episodeTranscript(ep: { showId: string | null; title: string; audioUrl: string | null; feedUrl?: string | null }) {
+    const feedUrl = ep.feedUrl ?? (ep.showId ? (await this.podcastShow(ep.showId))?.feedUrl : null);
+    return feedUrl ? fetchTranscript(feedUrl, ep, this.anywhere) : [];
+  }
+
+  async podcastShow(showId: string) {
+    if (!/^\d+$/.test(showId)) return null;
+    const show = (await this.itunes('lookup', { id: showId, entity: 'podcast' })).find(isShow);
+    return show?.feedUrl ? { feedUrl: show.feedUrl, title: show.collectionName, artist: show.artistName, artworkUrl: artworkAt(show.artworkUrl600 ?? show.artworkUrl100, 600) } : null;
+  }
+
+  async podcastFeed(url: string) {
+    const got = await safeGet(url, this.anywhere, { max: FEED_MAX_BYTES, accept: FEED_ACCEPT });
+    const feed = got ? parseFeed(got.body) : null;
+    return feed ? { ...feed, url: got!.url } : null;
+  }
+
+  async catalogEpisode(showId: string, ep: { title: string; audioUrl: string }) {
+    if (!/^\d+$/.test(showId)) return null;
+    const recent = (await this.itunes('lookup', { id: showId, entity: 'podcastEpisode', limit: '200' })).filter(isEpisode);
+    const hit =
+      recent.find((e) => e.episodeUrl && fileKey(e.episodeUrl) === fileKey(ep.audioUrl)) ?? recent.find((e) => normalizeTitle(e.trackName) === normalizeTitle(ep.title));
+    if (!hit) return null;
+    const album = episodeFrom(hit);
+    const pocketCasts = await this.pocketCastsLink(album);
+    return pocketCasts ? { ...album, links: { ...album.links, pocketCasts } } : album;
   }
 
   coverColors(artworkUrl: string) {
