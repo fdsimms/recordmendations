@@ -26,7 +26,7 @@ const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
 export function Page({ title, artist, close = 'Close', backdrop, children }: { title?: string; artist?: string; /** What the button is called for screen readers. */ close?: string; backdrop?: React.ReactNode; children: React.ReactNode }) {
   const { top } = useSafeAreaInsets();
   return (
-    <Screen wide backdrop={backdrop} contentStyle={{ paddingTop: top + space.sm, gap: space.lg }}>
+    <Screen wide topInset backdrop={backdrop} contentStyle={{ paddingTop: top + space.sm, gap: space.lg }}>
       <Row gap={space.sm} style={{ justifyContent: 'space-between' }}>
         <IconButton icon="chevronDown" size={28} label={close} onPress={leave} />
         <View style={{ flex: 1, alignItems: 'center' }}>
