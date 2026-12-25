@@ -198,18 +198,6 @@ export function Screen({
 /** Whether the page around this leaves its sides to `Column`. */
 const BleedContext = React.createContext(false);
 
-/** Runs from edge to edge on a phone in a page that otherwise doesn't (`bleed` on `Screen`): a cover partway down. */
-export function EdgeToEdge({ children }: { children: React.ReactNode }) {
-  const already = React.useContext(BleedContext);
-  const wide = useIsWide();
-  if (already || wide) return <>{children}</>;
-  return (
-    <View style={{ marginHorizontal: -(space.xl - 4) }}>
-      <BleedContext value>{children}</BleedContext>
-    </View>
-  );
-}
-
 /** The padded column of content under a full-width cover, on a page that's `bleed`. On any other page, which has its own padding, only a group. */
 export function Column({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const bleed = React.useContext(BleedContext);

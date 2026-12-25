@@ -110,7 +110,7 @@ export function RecScreen() {
   // On a wide window the album and its tracks sit beside your review and the conversation.
   const intro = (
     <View>
-      <CoverHero album={data.album} level={1} onCover={() => setArtOpen(true)} coverLabel="View the cover full size" />
+      <CoverHero album={data.album} onCover={() => setArtOpen(true)} coverLabel="View the cover full size" />
       {artOpen ? <ArtLightbox uri={data.album.artworkUrl} wide={data.album.kind === 'video'} onClose={() => setArtOpen(false)} /> : null}
       <Column style={{ paddingTop: space.lg }}>
         <AlbumFacts album={data.album} />
