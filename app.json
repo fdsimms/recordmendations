@@ -23,7 +23,7 @@
       },
       "infoPlist": {
         "LSApplicationQueriesSchemes": ["spotify", "music", "youtubemusic"],
-        "NSAppleMusicUsageDescription": "Recordmendations plays albums from Apple Music inside the app, using your subscription. It can also read the albums you play most, so you can pick one to send and, if you turn it on, so people in your clubs can see what you've been playing."
+        "NSAppleMusicUsageDescription": "Recordmendations plays albums from Apple Music inside the app, using your subscription. It can also read the albums you play most, so you can pick one to send and, if you turn it on, so people in your clubs can see what you've been playing. If you turn it on, it keeps a playlist of your favorite songs."
       }
     },
     "web": {
