@@ -20,6 +20,7 @@ import { useCoverSize } from '../ui/CoverHero';
 import { Icon } from '../ui/Icon';
 import { Button, Card, Column, Columns, EdgeToEdge, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
 import { ClubTile } from '../ui/ClubTile';
+import { PlayAll } from '../ui/PlayAll';
 import { accountCorner } from '../ui/AccountMenu';
 import { Stars } from '../ui/Stars';
 import { font, radius, space, useColors, useIsWide } from '../ui/theme';
@@ -295,9 +296,12 @@ function Backlog({ items, todayKey }: { items: Delivery[]; todayKey: string }) {
   return (
     <View onLayout={(e) => setColumn(e.nativeEvent.layout.width)} style={{ gap: space.lg }}>
       <Column>
-        <T level={2} v="section">
-          Still to listen
-        </T>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <T level={2} v="section" style={{ flexShrink: 1 }}>
+            Still to listen
+          </T>
+          <PlayAll items={items} />
+        </Row>
       </Column>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         {items.map((d) => (

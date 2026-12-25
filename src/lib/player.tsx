@@ -8,9 +8,11 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { ranOut } from '../../shared/tape';
+import { played, standing } from '../../shared/upNext';
 import { stopAppleMusic } from './appleMusic';
-import { useAppleNowPlaying } from './appleNowPlaying';
+import { useAppleNowPlaying, useAppleStarting } from './appleNowPlaying';
 import { forgetPosition, SAVE_EVERY, savedPosition, savePosition } from './position';
+import { pickEnded, useUpNext } from './upNextStore';
 
 export interface PlayerTrack {
   /** The recording it belongs to, so its screen knows whether this is the one playing. */
@@ -56,6 +58,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   // What to seek to once the file has loaded, and the last position written down.
   const pendingSeek = useRef<number | null>(null);
   const savedAt = useRef(0);
+  // This episode has been heard. The last one's ending can still be reported once the next has been picked, and that isn't this one's.
+  const heard = useRef(false);
   const trackRef = useRef<PlayerTrack | null>(null);
   trackRef.current = track;
 
@@ -94,11 +98,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     const t = trackRef.current;
     if (!t) return;
     if (status.didJustFinish) {
+      if (!heard.current) return;
       stop();
       // After `stop`, which writes down where it is.
       forgetPosition(t.recId);
+      pickEnded(played(t));
       return;
     }
+    if (status.playing && !opening.current) heard.current = true;
     if (status.playing && Math.abs(status.currentTime - savedAt.current) >= SAVE_EVERY) {
       savedAt.current = status.currentTime;
       savePosition(t.recId, status.currentTime);
@@ -124,6 +131,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       stopAppleMusic();
       setTrack(next);
       savedAt.current = 0;
+      heard.current = false;
       const picked = { at: startAt ?? null };
       opening.current = picked;
       void (async () => {
@@ -183,11 +191,23 @@ export function usePlayer(): PlayerState {
   return v;
 }
 
+/** What the bar has in it: the pick that's on or on its way, or the one standing ready to be played, and what's after it. */
+export function useBar() {
+  const v = useContext(Ctx);
+  const now = useAppleNowPlaying();
+  const starting = useAppleStarting();
+  const { items, watching } = useUpNext();
+  const on = v?.track ?? now ?? starting;
+  return { on, starting: v?.track ? null : starting, ...standing(items, on?.recId ?? null, watching) };
+}
+
 /** Extra room a page leaves at the bottom while the mini player is showing. */
 export function useMiniPlayerInset(): number {
-  const v = useContext(Ctx);
-  const apple = useAppleNowPlaying();
-  return v?.track || apple ? MINI_PLAYER_HEIGHT + 8 : 0;
+  const { on, ready, next } = useBar();
+  if (!on && !ready) return 0;
+  return MINI_PLAYER_HEIGHT + (next.length ? NEXT_LINE_HEIGHT : 0) + 8;
 }
 
 export const MINI_PLAYER_HEIGHT = 60;
+/** The line on top of the bar that says what's next. */
+export const NEXT_LINE_HEIGHT = 40;

@@ -8,6 +8,8 @@ const mod = requireOptionalNativeModule<{
   authorize(): Promise<AppleMusicStatus>;
   fetch(path: string): Promise<string>;
   playAlbum(albumId: string, index: number, at: number): Promise<void>;
+  /** What it goes on to after the album that's on, in order. Answers with the ones it will play. Missing in a build made before it was added. */
+  setNext?(albumIds: string[]): Promise<string[]>;
   resume(): Promise<void>;
   skip(by: 1 | -1): Promise<void>;
   pause(): void;

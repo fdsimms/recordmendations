@@ -11,6 +11,7 @@ import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PlayerProvider } from '../lib/player';
 import { useListeningSync } from '../lib/listeningSync';
+import { UpNextEngine } from '../lib/upNext';
 import { registerForPush, useNotificationTaps } from '../lib/push';
 import { SessionProvider, useSession } from '../lib/session';
 import { PageStatusBar, PageTheme } from '../ui/AlbumTheme';
@@ -69,6 +70,7 @@ function RootStack() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
         <Stack.Screen name="rec/[id]" options={{ headerShown: false, title: '' }} />
         <Stack.Screen name="play/[id]" options={{ presentation: 'fullScreenModal', headerShown: false, title: 'Player' }} />
+        <Stack.Screen name="up-next" options={{ presentation: 'modal', headerShown: false, title: 'Up next' }} />
         <Stack.Screen name="compose" options={{ presentation: 'modal', title: 'New recordmendation', headerLeft: CloseButton }} />
         <Stack.Screen name="group/[id]" options={pushedPage({ title: 'Club' })} />
         <Stack.Screen name="person/[id]" options={pushedPage({ title: '' })} />
@@ -108,15 +110,16 @@ function ThemedRoot() {
       <ThemeProvider value={{ ...base, colors: { ...base.colors, primary: c.accent, background: c.bg, card: c.bg, text: c.ink, border: c.border } }}>
         <SessionProvider>
           <PlayerProvider>
+            <UpNextEngine />
             <PageStatusBar fallback={dark ? 'light' : 'dark'} />
             <RootStack />
             <PageTheme>
               <PlayerBars />
             </PageTheme>
+            <FlightHost />
+            <ToastHost />
           </PlayerProvider>
         </SessionProvider>
-        <FlightHost />
-        <ToastHost />
         {Platform.OS === 'web' ? <ConfirmHost /> : null}
       </ThemeProvider>
     </SafeAreaProvider>
