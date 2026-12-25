@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { CoverColors } from '../../shared/albumColors';
 import { kindNoun, type Delivery, type Me, type TodayGroup } from '../../shared/types';
 import { openLink } from '../lib/open';
-import { usePickPlay, type PickPlay } from '../lib/pickPlay';
+import { DECK_NAMES, usePickPlay, type PickPlay } from '../lib/pickPlay';
 import { useMe } from '../lib/session';
 import { ownPlace } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
@@ -73,6 +73,13 @@ interface CardProps {
   children: React.ReactNode;
 }
 
+/** Plays it. While it's on the record player or the tape deck the button opens that instead, so it says so, and is quieter: the bar has the pause. */
+function PlayButton({ play }: { play: PickPlay }) {
+  const { deck, playing, busy, press } = play;
+  if (playing && deck) return <Button label={`Open the ${DECK_NAMES[deck]}`} icon={deck === 'record' ? 'disc' : undefined} kind="secondary" busy={busy} onPress={press} style={{ paddingHorizontal: space.lg }} />;
+  return <Button label={playing ? 'Pause' : 'Play'} icon={playing ? 'pause' : 'play'} busy={busy} onPress={press} />;
+}
+
 /** Inside the theme, so it reads the cover's colors. */
 function CardBody({ recId, group, album, me, play, children }: CardProps) {
   const c = useColors();
@@ -101,7 +108,7 @@ function CardBody({ recId, group, album, me, play, children }: CardProps) {
         {children}
       </Pressable>
       {play ? (
-        <Button label={play.playing ? (play.deck ? 'Now playing' : 'Pause') : 'Play'} icon={play.playing && !play.deck ? 'pause' : 'play'} busy={play.busy} onPress={play.press} />
+        <PlayButton play={play} />
       ) : (
         <>
           <Button label={own.label} icon="play" onPress={() => void openLink(own.url)} />
