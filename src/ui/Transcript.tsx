@@ -5,7 +5,7 @@
  * draws nothing for an episode whose show publishes none. It only reads: nothing here is ever a rating.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { formatClock } from '../../shared/embed';
 import { lineAt, type TranscriptLine } from '../../shared/transcript';
 import { useApi } from '../lib/useApi';
@@ -23,7 +23,7 @@ const HEIGHT = 320;
 
 /** `track` is null for an episode that doesn't play in the app's own player: the lines can be read and pinned, not played from. */
 export function Transcript({ recId, track, mine, pin }: { recId: string; track: PlayerTrack | null; mine: boolean; pin?: PinProps }) {
-  const { data } = useApi<TranscriptResponse>(`/recs/${recId}/transcript`);
+  const { data, error } = useApi<TranscriptResponse>(`/recs/${recId}/transcript`);
   const p = usePlayer();
   const c = useColors();
   const scroll = useRef<ScrollViewInstance>(null);
@@ -40,6 +40,16 @@ export function Transcript({ recId, track, mine, pin }: { recId: string; track: 
     if (follow && top !== undefined) scroll.current?.scrollTo({ y: Math.max(0, top - 48), animated: still === false });
   }, [current, follow, still]);
 
+  if (!data && !error) {
+    return (
+      <Row gap={space.sm}>
+        <ActivityIndicator size="small" color={c.inkSoft} />
+        <T v="small" soft>
+          Looking for a transcript
+        </T>
+      </Row>
+    );
+  }
   if (lines.length === 0) return null;
   return (
     <Card style={{ gap: space.md }}>

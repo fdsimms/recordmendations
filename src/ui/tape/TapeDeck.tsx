@@ -74,11 +74,7 @@ export function TapeDeck({ tape, flags, lines, k }: { tape: Tape; /** Where the 
             <Animated.View pointerEvents="none" style={[at(INSET, INSET, CASSETTE.width, CASSETTE.height), falling]}>
               <Cassette t={t} length={length} reels={tape.reels} lines={lines} k={k} />
             </Animated.View>
-            <Svg pointerEvents="none" width={DOOR.width * k} height={DOOR.height * k} viewBox={`0 0 ${DOOR.width} ${DOOR.height}`} style={StyleSheet.absoluteFill}>
-              {GLINTS.map((d, i) => (
-                <Path key={d} d={d} fill={turntable.light} fillOpacity={i ? 0.1 : 0.16} />
-              ))}
-            </Svg>
+            <Glints k={k} />
           </View>
         </GestureDetector>
         <Counter t={t} k={k} />
@@ -97,6 +93,40 @@ export function TapeDeck({ tape, flags, lines, k }: { tape: Tape; /** Where the 
         </View>
       </View>
     </GestureHandlerRootView>
+  );
+}
+
+/** The tape deck with its door shut and nothing in it, before the episode is here. */
+export function TapeDeckWaiting({ k }: { k: number }) {
+  const c = useColors();
+  const at = (x: number, y: number, width: number, height: number) => ({ position: 'absolute', left: x * k, top: y * k, width: width * k, height: height * k }) as const;
+  return (
+    <View style={{ width: DECK.width * k, height: DECK.height * k, borderRadius: 24 * k, backgroundColor: c.machine, boxShadow: turntable.drop }}>
+      <Casing {...DECK} corner={24} k={k} />
+      <View style={[at(DOOR.x, DOOR.y, DOOR.width, DOOR.height), { borderRadius: 14 * k, backgroundColor: cassette.well, overflow: 'hidden' }]}>
+        <Glints k={k} />
+      </View>
+      <Counter t={0} k={k} />
+      <MachineMark left={182 * k} top={242 * k} width={38 * k} color={c.onMachine} />
+      <View style={[at(14, 289, LINE.width, 6), { borderRadius: 3 * k, backgroundColor: cassette.shadow }]} />
+      <View style={[at(14, 320, 330, 72), { flexDirection: 'row', gap: 7 * k }]}>
+        <KeyCap glyph={REWIND} words={String(BACK)} width={78} k={k} />
+        <KeyCap glyph={PLAY} k={k} />
+        <KeyCap glyph={AHEAD} words={String(FORWARD)} width={78} k={k} />
+        <KeyCap width={60} k={k} />
+      </View>
+    </View>
+  );
+}
+
+/** The light on the door. */
+function Glints({ k }: { k: number }) {
+  return (
+    <Svg pointerEvents="none" width={DOOR.width * k} height={DOOR.height * k} viewBox={`0 0 ${DOOR.width} ${DOOR.height}`} style={StyleSheet.absoluteFill}>
+      {GLINTS.map((d, i) => (
+        <Path key={d} d={d} fill={turntable.light} fillOpacity={i ? 0.1 : 0.16} />
+      ))}
+    </Svg>
   );
 }
 
@@ -196,23 +226,33 @@ function Key({ label, glyph, words, width, down, k, onPress, onHold, onLetGo }: 
       }}
       style={{ width: width && width * k, flex: width ? undefined : 1, height: 62 * k }}
     >
-      {({ pressed }) => {
-        const low = down || pressed;
-        return (
-          <View style={{ flex: 1, transform: [{ translateY: low ? 6 * k : 0 }], borderTopLeftRadius: 7 * k, borderTopRightRadius: 7 * k, borderBottomLeftRadius: 10 * k, borderBottomRightRadius: 10 * k, backgroundColor: cassette.key, boxShadow: `inset 0 ${1.5 * k}px 0 rgba(255, 255, 255, 0.8), 0 ${(low ? 2 : 8) * k}px 0 ${cassette.shadow}`, alignItems: 'center', justifyContent: 'center' }}>
-            {glyph ? (
-              <Svg width={26 * k} height={22 * k} viewBox="0 0 26 22">
-                <Path d={glyph} fill={cassette.keyInk} />
-              </Svg>
-            ) : null}
-            {words ? (
-              <Text allowFontScaling={false} style={{ fontFamily: glyph ? font.semi : font.condensed, fontSize: (glyph ? 13 : 20) * k, lineHeight: (glyph ? 15 : 24) * k, color: cassette.keyInk }}>
-                {words}
-              </Text>
-            ) : null}
-          </View>
-        );
-      }}
+      {({ pressed }) => <KeyFace glyph={glyph} words={words} low={down || pressed} k={k} />}
     </Pressable>
+  );
+}
+
+/** A key that can't be pressed yet. */
+function KeyCap({ glyph, words, width, k }: { glyph?: string; words?: string; width?: number; k: number }) {
+  return (
+    <View style={{ width: width && width * k, flex: width ? undefined : 1, height: 62 * k }}>
+      <KeyFace glyph={glyph} words={words} k={k} />
+    </View>
+  );
+}
+
+function KeyFace({ glyph, words, low, k }: { glyph?: string; words?: string; low?: boolean; k: number }) {
+  return (
+    <View style={{ flex: 1, transform: [{ translateY: low ? 6 * k : 0 }], borderTopLeftRadius: 7 * k, borderTopRightRadius: 7 * k, borderBottomLeftRadius: 10 * k, borderBottomRightRadius: 10 * k, backgroundColor: cassette.key, boxShadow: `inset 0 ${1.5 * k}px 0 rgba(255, 255, 255, 0.8), 0 ${(low ? 2 : 8) * k}px 0 ${cassette.shadow}`, alignItems: 'center', justifyContent: 'center' }}>
+      {glyph ? (
+        <Svg width={26 * k} height={22 * k} viewBox="0 0 26 22">
+          <Path d={glyph} fill={cassette.keyInk} />
+        </Svg>
+      ) : null}
+      {words ? (
+        <Text allowFontScaling={false} style={{ fontFamily: glyph ? font.semi : font.condensed, fontSize: (glyph ? 13 : 20) * k, lineHeight: (glyph ? 15 : 24) * k, color: cassette.keyInk }}>
+          {words}
+        </Text>
+      ) : null}
+    </View>
   );
 }

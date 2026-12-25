@@ -3,15 +3,16 @@ import React from 'react';
 import { View } from 'react-native';
 import { CLUB_COLORS } from '../../shared/clubColor';
 import type { Group } from '../../shared/types';
-import { messageOf, patch } from '../lib/api';
-import { notify } from '../lib/confirm';
-import { invalidate } from '../lib/useApi';
+import { patch } from '../lib/api';
 import { Card, Row, Section, T } from '../ui/kit';
 import { picked } from '../ui/picked';
 import { radius, space, useColors } from '../ui/theme';
 import { reach, Touch } from '../ui/Touch';
 
-export function GroupColor({ g }: { g: Group }) {
+/** Shows `changes` to the club at once, while `send` saves them, and puts them back (saying `problem`) if it can't. */
+export type ChangeGroup = (changes: Partial<Group>, send: () => Promise<unknown>, problem: string) => Promise<void>;
+
+export function GroupColor({ g, change }: { g: Group; change: ChangeGroup }) {
   const c = useColors();
   return (
     <Section title="Color">
@@ -27,14 +28,8 @@ export function GroupColor({ g }: { g: Group }) {
                 accessibilityRole="radio"
                 {...picked(on)}
                 accessibilityLabel={`Color ${CLUB_COLORS.indexOf(color) + 1}`}
-                onPress={async () => {
-                  if (on) return;
-                  try {
-                    await patch(`/groups/${g.id}`, { color });
-                    invalidate();
-                  } catch (e) {
-                    notify("Couldn't change the color", messageOf(e));
-                  }
+                onPress={() => {
+                  if (!on) void change({ color }, () => patch(`/groups/${g.id}`, { color }), "Couldn't change the color");
                 }}
               >
                 {/* Selection is an outline over the same size square, so nothing shifts. */}

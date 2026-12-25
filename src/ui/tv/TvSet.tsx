@@ -41,9 +41,8 @@ export const setSize = (width: number) => {
 };
 
 export function TvSet({ tv, video, title, width }: { tv: Tv; video: string; title: string; width: number }) {
-  const c = useColors();
   const calm = useReduceMotion() === true;
-  const { screen, height } = setSize(width);
+  const { screen } = setSize(width);
   const { on } = tv;
   /** The picture: how tall it is and whether it's there. The line of light: how wide, and how bright. */
   const tall = useSharedValue(THIN);
@@ -82,6 +81,43 @@ export function TvSet({ tv, video, title, width }: { tv: Tv; video: string; titl
   const beam = useAnimatedStyle(() => ({ opacity: bright.value, transform: [{ scaleX: wide.value }] }));
 
   return (
+    <Body
+      width={width}
+      panel={<Panel tv={tv} top={PANEL_TOP(screen.height)} />}
+    >
+      {tv.from === null ? null : (
+        <Animated.View pointerEvents={on ? 'auto' : 'none'} aria-hidden={!on} accessibilityElementsHidden={!on} importantForAccessibility={on ? 'auto' : 'no-hide-descendants'} style={[StyleSheet.absoluteFill, picture]}>
+          <TvScreen key={tv.tries} ref={tv.remote} video={video} from={tv.from} title={title} onSays={tv.hear} />
+        </Animated.View>
+      )}
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, top: screen.height / 2 - 1.5, height: 3, borderRadius: 2, backgroundColor: television.beam, boxShadow: `0 0 14px 4px ${television.beam}` }, beam]} />
+    </Body>
+  );
+}
+
+const PANEL_TOP = (screen: number) => screen + FRAME + CHIN + BEZEL;
+
+/** The TV switched off, before the video is here. */
+export function TvWaiting({ width }: { width: number }) {
+  return (
+    <Body
+      width={width}
+      panel={
+        <View style={{ position: 'absolute', left: space.lg, right: space.lg, top: PANEL_TOP(setSize(width).screen.height), height: PANEL - 8, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          <Speaker />
+          <View style={{ width: 104, height: 36, marginTop: 48, borderRadius: 18, backgroundColor: television.dialDark }} />
+          <View style={{ width: DIAL, height: DIAL, borderRadius: DIAL / 2, backgroundColor: television.dialDark }} />
+        </View>
+      }
+    />
+  );
+}
+
+/** The set itself: its aerial and feet, the case, the glass with `children` on it, and the panel under it. */
+function Body({ width, panel, children }: { width: number; panel: React.ReactNode; children?: React.ReactNode }) {
+  const c = useColors();
+  const { screen, height } = setSize(width);
+  return (
     <View style={{ width, paddingTop: AERIAL - 4 }}>
       <Aerial width={width} />
       <View style={{ position: 'absolute', left: width * 0.12, right: width * 0.12, bottom: -11, height: 18, flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -95,14 +131,9 @@ export function TvSet({ tv, video, title, width }: { tv: Tv; video: string; titl
         <MachineMark left={(width - MARK) / 2} top={FRAME + screen.height + 2} width={MARK} color={turntable.pivot} />
         <View style={{ position: 'absolute', left: FRAME, top: FRAME, ...screen, overflow: 'hidden' }}>
           <Glass {...screen} />
-          {tv.from === null ? null : (
-            <Animated.View pointerEvents={on ? 'auto' : 'none'} aria-hidden={!on} accessibilityElementsHidden={!on} importantForAccessibility={on ? 'auto' : 'no-hide-descendants'} style={[StyleSheet.absoluteFill, picture]}>
-              <TvScreen key={tv.tries} ref={tv.remote} video={video} from={tv.from} title={title} onSays={tv.hear} />
-            </Animated.View>
-          )}
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, top: screen.height / 2 - 1.5, height: 3, borderRadius: 2, backgroundColor: television.beam, boxShadow: `0 0 14px 4px ${television.beam}` }, beam]} />
+          {children}
         </View>
-        <Panel tv={tv} top={screen.height + FRAME + CHIN + BEZEL} />
+        {panel}
       </View>
     </View>
   );
@@ -136,17 +167,23 @@ function Glass({ width, height }: { width: number; height: number }) {
   );
 }
 
+function Speaker() {
+  return (
+    <View pointerEvents="none" style={{ flex: 1, height: 72, minWidth: 0, borderRadius: 8, overflow: 'hidden', flexDirection: 'row', gap: 6 }}>
+      {Array.from({ length: 40 }, (_, i) => (
+        <View key={i} style={{ width: 5, height: 72, backgroundColor: television.dialDark, opacity: 0.45 }} />
+      ))}
+    </View>
+  );
+}
+
 /** Under the picture: the speaker, the time and the switch, and the dial. */
 function Panel({ tv, top }: { tv: Tv; top: number }) {
   const c = useColors();
   const { on, t, length } = tv;
   return (
     <View style={{ position: 'absolute', left: space.lg, right: space.lg, top, height: PANEL - 8, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-      <View pointerEvents="none" style={{ flex: 1, height: 72, minWidth: 0, borderRadius: 8, overflow: 'hidden', flexDirection: 'row', gap: 6 }}>
-        {Array.from({ length: 40 }, (_, i) => (
-          <View key={i} style={{ width: 5, height: 72, backgroundColor: television.dialDark, opacity: 0.45 }} />
-        ))}
-      </View>
+      <Speaker />
       <View style={{ width: 104, gap: space.xs, alignItems: 'flex-start' }}>
         <View accessible accessibilityLabel={`${formatClock(t)}${length ? ` of ${formatClock(length)}` : ''}`}>
           <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: font.condensed, fontSize: size.title, lineHeight: 28, color: c.onMachine, fontVariant: ['tabular-nums'] }}>

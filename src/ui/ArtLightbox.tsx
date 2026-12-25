@@ -106,6 +106,9 @@ export function ArtLightbox({ uri, wide, onClose }: { uri: string | null; wide?:
                 source={src ? { uri: src } : undefined}
                 style={{ width: w, height: h }}
                 contentFit="contain"
+                // The size a cover is first drawn at, usually on the phone already, until the large one is here.
+                placeholder={uri ? { uri: artworkAt(uri, 600) ?? uri } : undefined}
+                placeholderContentFit="contain"
                 transition={200}
                 accessibilityLabel="Album cover, full size"
                 accessibilityIgnoresInvertColors

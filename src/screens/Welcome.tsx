@@ -27,7 +27,7 @@ export function WelcomeScreen() {
     try {
       if (pushSupported && notify) await registerForPush(true);
       // Once saved, the welcome screen closes and "/" takes them on (to an invite they opened first, if any).
-      await updateMe({ name: name.trim(), service, dropHour, emailDrops, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+      await updateMe({ name: name.trim(), service, dropHour, emailDrops, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, true);
     } catch (e) {
       setError(messageOf(e));
       setBusy(false);

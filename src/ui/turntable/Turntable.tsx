@@ -15,7 +15,7 @@ import { Icon } from '../Icon';
 import { tap } from '../kit';
 import { MachineMark } from '../MachineMark';
 import { font, size as text, turntable, useColors } from '../theme';
-import { Disc, DISC } from './Disc';
+import { Disc, DISC, LABEL as RECORD_LABEL, PlainRecord } from './Disc';
 import type { Deck } from './useDeck';
 
 export const DECK = { width: 358, height: 350 };
@@ -196,6 +196,32 @@ export function Turntable({ deck, side, back, art, k, aimText, needleText, onSte
         ) : null}
       </View>
     </GestureHandlerRootView>
+  );
+}
+
+/** The record player with a plain record on it and the arm on its rest, before the album is here. `label` goes in the middle of the record. */
+export function TurntableWaiting({ k, label }: { k: number; label: (size: number) => React.ReactNode }) {
+  const c = useColors();
+  const round = (x: number, y: number, r: number) => ({ position: 'absolute', left: (x - r) * k, top: (y - r) * k, width: r * 2 * k, height: r * 2 * k, borderRadius: r * k }) as const;
+  const size = RECORD_LABEL * 2 * k;
+  return (
+    <View style={{ width: DECK.width * k, height: DECK.height * k, borderRadius: 22 * k, backgroundColor: c.machine, boxShadow: turntable.drop }}>
+      <Casing {...DECK} k={k} />
+      <MachineMark left={17 * k} top={14 * k} width={38 * k} color={c.onMachine} />
+      <View style={{ ...round(CENTER.x, CENTER.y, PLATTER), backgroundColor: turntable.platter, borderWidth: 3 * k, borderColor: turntable.platterRim }} />
+      <View style={round(CENTER.x, CENTER.y, DISC)}>
+        <PlainRecord size={DISC * 2 * k} />
+      </View>
+      <View style={round(CENTER.x, CENTER.y, RECORD_LABEL)}>{label(size)}</View>
+      <View style={{ ...round(CENTER.x, CENTER.y, 4), backgroundColor: turntable.pivotCap }} />
+      <View style={{ position: 'absolute', left: (PIVOT.x - 12) * k, top: 182 * k, width: 24 * k, height: 12 * k, borderRadius: 6 * k, backgroundColor: turntable.dark }} />
+      <View style={{ position: 'absolute', left: (PIVOT.x - HAND.width / 2) * k, top: (PIVOT.y - HAND.above) * k }}>
+        <ArmArt k={k} />
+      </View>
+      <View style={{ ...round(PIVOT.x, PIVOT.y, 25), backgroundColor: turntable.pivot, borderWidth: 1, borderColor: turntable.light, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 34 * k, height: 34 * k, borderRadius: 17 * k, backgroundColor: turntable.dark }} />
+      </View>
+    </View>
   );
 }
 

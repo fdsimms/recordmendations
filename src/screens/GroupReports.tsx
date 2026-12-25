@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import { recPath } from '../../shared/recPath';
 import { REPORT_REASONS, type GroupReport } from '../../shared/types';
 import { messageOf, post } from '../lib/api';
@@ -21,6 +21,7 @@ const WAITS = {
 /** A group's open reports, for its admins. Nothing shows until someone has reported something. */
 export function GroupReports({ groupId }: { groupId: string }) {
   const { data, setData } = useApi<GroupReport[]>(`/groups/${groupId}/reports`);
+  const [handling, setHandling] = useState<string | null>(null);
   if (!data?.length) return null;
   return (
     <Section title="Reports">
@@ -48,12 +49,17 @@ export function GroupReports({ groupId }: { groupId: string }) {
               label="Mark as handled"
               kind="secondary"
               small
+              busy={handling === r.id}
+              disabled={!!handling && handling !== r.id}
               onPress={async () => {
+                setHandling(r.id);
                 try {
                   setData(await post<GroupReport[]>(`/groups/${groupId}/reports/${r.id}/resolve`));
                   invalidate();
                 } catch (e) {
                   notify("Couldn't update the report", messageOf(e));
+                } finally {
+                  setHandling(null);
                 }
               }}
             />

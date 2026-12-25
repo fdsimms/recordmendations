@@ -24,6 +24,8 @@ export interface PlayerTrack {
 interface PlayerState {
   track: PlayerTrack | null;
   playing: boolean;
+  /** Started, but nothing is heard yet: the episode is still on its way. */
+  waiting: boolean;
   /** Seconds. */
   position: number;
   duration: number;
@@ -44,6 +46,9 @@ interface PlayerState {
 
 const Ctx = createContext<PlayerState | null>(null);
 
+/** An episode that hasn't started by now isn't going to, so nothing keeps saying it's on its way. */
+const GIVE_UP_MS = 20_000;
+
 export const RATES = [1, 1.25, 1.5, 2, 0.75];
 
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
@@ -51,6 +56,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const status = useAudioPlayerStatus(player);
   const [track, setTrack] = React.useState<PlayerTrack | null>(null);
   const [rate, setRateState] = React.useState(1);
+  // An episode was picked and hasn't been heard yet.
+  const [starting, setStarting] = React.useState(false);
   // An episode picked and not in the player yet, with the place asked for: null is where it was left.
   const opening = useRef<{ at: number | null } | null>(null);
   // What to seek to once the file has loaded, and the last position written down.
@@ -73,6 +80,18 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
   }, [status, player]);
 
+  useEffect(() => {
+    // Until the new file is in the player, this is still about the episode before it.
+    if (opening.current) return;
+    // A browser says it's playing as soon as it's asked, before there's anything to hear.
+    if (status.error || (status.playing && player.isLoaded)) setStarting(false);
+  }, [status, player]);
+  useEffect(() => {
+    if (!starting) return;
+    const t = setTimeout(() => setStarting(false), GIVE_UP_MS);
+    return () => clearTimeout(t);
+  }, [starting, track]);
+
   const stop = useCallback(() => {
     const t = trackRef.current;
     // Played to the end, or all but: next time it starts at the beginning.
@@ -86,6 +105,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
     opening.current = null;
     pendingSeek.current = null;
+    setStarting(false);
     setTrack(null);
   }, [player]);
 
@@ -123,6 +143,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       // One thing plays at a time: an album playing through Apple Music stops for the episode.
       stopAppleMusic();
       setTrack(next);
+      setStarting(true);
       savedAt.current = 0;
       const picked = { at: startAt ?? null };
       opening.current = picked;
@@ -150,7 +171,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     else player.play();
   }, [player]);
 
-  const pause = useCallback(() => player.pause(), [player]);
+  const pause = useCallback(() => {
+    setStarting(false);
+    player.pause();
+  }, [player]);
 
   const seek = useCallback(
     (seconds: number) => {
@@ -170,9 +194,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     [player],
   );
 
+  // The phone also says when one that was playing has run out of what it had and waits for more.
+  const waiting = !!track && (starting || (!status.playing && status.timeControlStatus === 'waitingToPlayAtSpecifiedRate'));
   const value = useMemo<PlayerState>(
-    () => ({ track, playing: status.playing, position: status.currentTime, duration: status.duration, rate, load, toggle, pause, skip, seek, setRate, stop }),
-    [track, status.playing, status.currentTime, status.duration, rate, load, toggle, pause, skip, seek, setRate, stop],
+    () => ({ track, playing: status.playing, waiting, position: status.currentTime, duration: status.duration, rate, load, toggle, pause, skip, seek, setRate, stop }),
+    [track, status.playing, waiting, status.currentTime, status.duration, rate, load, toggle, pause, skip, seek, setRate, stop],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

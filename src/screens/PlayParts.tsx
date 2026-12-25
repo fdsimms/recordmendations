@@ -27,7 +27,8 @@ export function Page({ title, artist, close = 'Close', backdrop, children }: { t
   const { top } = useSafeAreaInsets();
   return (
     <Screen wide topInset backdrop={backdrop} contentStyle={{ paddingTop: top + space.sm, gap: space.lg }}>
-      <Row gap={space.sm} style={{ justifyContent: 'space-between' }}>
+      {/* As tall before it has a title, so the machine doesn't move when it gets one. */}
+      <Row gap={space.sm} style={{ justifyContent: 'space-between', minHeight: 44 }}>
         <IconButton icon="chevronDown" size={28} label={close} onPress={leave} />
         <View style={{ flex: 1, alignItems: 'center' }}>
           {title ? (

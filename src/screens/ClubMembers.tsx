@@ -1,7 +1,7 @@
 /** Who's in a club: a row each, opening their profile, with what you can do about them behind one "...". */
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import type { Group, Person } from '../../shared/types';
 import { del, messageOf, put } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
@@ -10,30 +10,39 @@ import { invalidate } from '../lib/useApi';
 import { Avatar, Badge, Card, Divider, Row, Section, T } from '../ui/kit';
 import { type MenuEntry, MoreMenu } from '../ui/Menu';
 import { ReportSheet } from '../ui/Moderation';
-import { space } from '../ui/theme';
+import { space, useColors } from '../ui/theme';
 import { Touch } from '../ui/Touch';
 
 /** `adminNames` is the admins' names in a sentence, for the line under the list. */
 export function ClubMembers({ g, admin, adminNames }: { g: Group; admin: boolean; adminNames: string }) {
   const me = useMe();
+  const c = useColors();
   const [reporting, setReporting] = useState<Person | null>(null);
+  // Whose row has a change on its way, which shows in place of their menu.
+  const [changing, setChanging] = useState<string | null>(null);
 
   const setAdmin = async (m: Person, value: boolean) => {
     if (value && !(await confirm(`Make ${m.name} an admin?`, `They'll be able to change how ${g.name} works, rename it, make new invite links, remove people and choose admins.`, 'Make admin'))) return;
+    setChanging(m.id);
     try {
       await put(`/groups/${g.id}/admins/${m.id}`, { admin: value });
       invalidate();
     } catch (e) {
       notify("Couldn't change who's an admin", messageOf(e));
+    } finally {
+      setChanging(null);
     }
   };
   const remove = async (m: Person) => {
     if (!(await confirm(`Remove ${m.name}?`, `They stop getting albums from ${g.name}. What they already got stays on their shelf. The club's current invite link stops working, and there will be a new one to share.`, 'Remove'))) return;
+    setChanging(m.id);
     try {
       await del(`/groups/${g.id}/members/${m.id}`);
       invalidate();
     } catch (e) {
       notify("Couldn't remove them", messageOf(e));
+    } finally {
+      setChanging(null);
     }
   };
 
@@ -73,7 +82,8 @@ export function ClubMembers({ g, admin, adminNames }: { g: Group; admin: boolean
                   </T>
                   {isAdmin ? <Badge label="Admin" /> : null}
                 </Touch>
-                {menu.length ? <MoreMenu label={`More for ${m.id === me.id ? 'you' : m.name}`} entries={menu} /> : null}
+                {/* As big as the menu's button, so the row stays as it was. */}
+                {changing === m.id ? <ActivityIndicator size="small" color={c.inkSoft} style={{ width: 34, height: 34 }} /> : menu.length ? <MoreMenu label={`More for ${m.id === me.id ? 'you' : m.name}`} entries={menu} /> : null}
               </Row>
             </View>
           );

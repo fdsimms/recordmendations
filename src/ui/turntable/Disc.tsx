@@ -8,7 +8,7 @@ import { turntable, useColors } from '../theme';
 
 /** Its radius, the label's, and the cover's on it. */
 export const DISC = 136;
-const LABEL = 46;
+export const LABEL = 46;
 const COVER = 42;
 
 /** Not quite even, the way light falls on real ones. */
@@ -16,6 +16,19 @@ const GROOVES = Array.from({ length: Math.floor((OUTER - INNER) / 2.4) + 1 }, (_
   const r = OUTER - i * 2.4;
   return { r, opacity: 0.35 + 0.35 * Math.abs(Math.sin(r * 3.1)) };
 });
+
+/** The vinyl and its grooves, with no songs or label on it. */
+export function PlainRecord({ size }: { size: number }) {
+  const c = useColors();
+  return (
+    <Svg width={size} height={size} viewBox={`0 0 ${DISC * 2} ${DISC * 2}`}>
+      <Circle cx={DISC} cy={DISC} r={DISC - 0.7} fill={c.record} stroke={c.recordRim} strokeWidth={1.4} />
+      {GROOVES.map((g) => (
+        <Circle key={g.r} cx={DISC} cy={DISC} r={g.r} fill="none" stroke={c.recordGroove} strokeOpacity={g.opacity} strokeWidth={0.7} />
+      ))}
+    </Svg>
+  );
+}
 
 export const Disc = memo(function Disc({ side, other, art, k }: { side: Side; /** The label's other color, for the sides that aren't a record's first. */ other: boolean; art: string | null; k: number }) {
   const c = useColors();

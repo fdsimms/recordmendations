@@ -11,8 +11,9 @@ import { notify } from '../lib/confirm';
 import { invalidate, useApi } from '../lib/useApi';
 import { lengthLabel } from './Album';
 import { AlbumArt } from './AlbumArt';
-import { Button, Card, ErrorNote, Loading, Row, Section, T } from './kit';
-import { ResultRow } from './ResultRow';
+import { Button, Card, ErrorNote, Row, Section, T } from './kit';
+import { ResultRow, ResultRowBones } from './ResultRow';
+import { Skeleton } from './Skeleton';
 import { space } from './theme';
 
 const newLabel = (n: number) => (n ? `${n} new ${n === 1 ? 'episode' : 'episodes'}` : null);
@@ -20,6 +21,7 @@ const newLabel = (n: number) => (n ? `${n} new ${n === 1 ? 'episode' : 'episodes
 export function FollowedShows({ onPick, busyKey }: { onPick: (followId: string, guid: string) => void; busyKey: string | null }) {
   const { data: follows, error, reload } = useApi<FollowedShow[]>('/follows');
   const [open, setOpen] = useState<{ show: FollowedShow; episodes: FollowedEpisode[] | null; error: string | null } | null>(null);
+  const [leaving, setLeaving] = useState(false);
 
   const show = async (s: FollowedShow) => {
     setOpen({ show: s, episodes: null, error: null });
@@ -34,12 +36,15 @@ export function FollowedShows({ onPick, busyKey }: { onPick: (followId: string, 
   };
 
   const unfollow = async (s: FollowedShow) => {
+    setLeaving(true);
     try {
       await del(`/follows/${s.id}`);
       setOpen(null);
       invalidate();
     } catch (e) {
       notify(`Couldn't unfollow ${s.title}`, messageOf(e));
+    } finally {
+      setLeaving(false);
     }
   };
 
@@ -48,7 +53,7 @@ export function FollowedShows({ onPick, busyKey }: { onPick: (followId: string, 
       <View style={{ gap: space.lg }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <Button label="Followed shows" kind="ghost" small icon="chevronUp" onPress={() => setOpen(null)} />
-          <Button label="Unfollow" kind="ghost" small onPress={() => void unfollow(open.show)} />
+          <Button label="Unfollow" kind="ghost" small busy={leaving} onPress={() => void unfollow(open.show)} />
         </Row>
         <Row gap={space.md}>
           <AlbumArt uri={open.show.artworkUrl} size={64} radius={8} />
@@ -61,7 +66,7 @@ export function FollowedShows({ onPick, busyKey }: { onPick: (followId: string, 
             </T>
           </View>
         </Row>
-        {open.error ? <ErrorNote message={open.error} onRetry={() => void show(open.show)} /> : !open.episodes ? <Loading /> : null}
+        {open.error ? <ErrorNote message={open.error} onRetry={() => void show(open.show)} /> : !open.episodes ? <EpisodesSkeleton /> : null}
         {open.episodes?.map((e) => (
           <ResultRow
             key={e.guid}
@@ -89,12 +94,22 @@ export function FollowedShows({ onPick, busyKey }: { onPick: (followId: string, 
   );
 }
 
+function EpisodesSkeleton() {
+  return (
+    <Skeleton label="Loading episodes">
+      {[0, 1, 2, 3, 4].map((i) => (
+        <ResultRowBones key={i} i={i} />
+      ))}
+    </Skeleton>
+  );
+}
+
 /** Follow or unfollow a show picked from search. */
 export function FollowButton({ showId, title }: { showId: string; title: string }) {
-  const { data: follows } = useApi<FollowedShow[]>('/follows');
+  const { data: follows, error } = useApi<FollowedShow[]>('/follows');
   const [busy, setBusy] = useState(false);
   const followed = follows?.find((s) => s.showId === showId);
-  if (!follows) return null;
+  if (!follows && error) return null;
   const toggle = async () => {
     setBusy(true);
     try {
@@ -109,7 +124,7 @@ export function FollowButton({ showId, title }: { showId: string; title: string 
   };
   return (
     <Row>
-      <Button label={followed ? 'Unfollow' : 'Follow'} kind="secondary" small busy={busy} onPress={() => void toggle()} />
+      <Button label={followed ? 'Unfollow' : 'Follow'} kind="secondary" small busy={busy || !follows} onPress={() => void toggle()} />
     </Row>
   );
 }

@@ -7,7 +7,7 @@
 import { router, usePathname, useSegments } from 'expo-router';
 import { Image } from 'expo-image';
 import React from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { recPath } from '../../shared/recPath';
 import { MINI_PLAYER_HEIGHT, usePlayer } from '../lib/player';
@@ -34,6 +34,8 @@ export interface MiniBarProps {
   /** What a screen reader calls tapping the bar, where the title isn't what it opens. */
   openLabel?: string;
   playing: boolean;
+  /** On its way, and not heard yet. */
+  waiting?: boolean;
   /** 0 to 1 along the thin line at the bottom. */
   fraction: number;
   onOpen: () => void;
@@ -45,7 +47,7 @@ export interface MiniBarProps {
   onClose: () => void;
 }
 
-export function MiniBar({ title, artist, artworkUrl, openLabel, playing, fraction, onOpen, onToggle, back, forward, onClose }: MiniBarProps) {
+export function MiniBar({ title, artist, artworkUrl, openLabel, playing, waiting, fraction, onOpen, onToggle, back, forward, onClose }: MiniBarProps) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const inTabs = useSegments()[0] === '(tabs)';
@@ -77,13 +79,14 @@ export function MiniBar({ title, artist, artworkUrl, openLabel, playing, fractio
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={playing ? 'Pause' : 'Play'}
+            aria-busy={!!waiting}
             onPress={() => {
               tap();
               onToggle();
             }}
             style={({ pressed }) => ({ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
           >
-            <Icon name={playing ? 'pause' : 'play'} size={18} color={c.onPrimary} fill={c.onPrimary} />
+            {waiting ? <ActivityIndicator size="small" color={c.onPrimary} /> : <Icon name={playing ? 'pause' : 'play'} size={18} color={c.onPrimary} fill={c.onPrimary} />}
           </Pressable>
           <SkipButton skip={forward} />
         </View>
@@ -132,5 +135,5 @@ export function MiniPlayer() {
   const t = p.track;
   if (!t) return null;
   const fraction = p.duration > 0 ? p.position / p.duration : 0;
-  return <MiniBar title={t.title} artist={t.artist} artworkUrl={t.artworkUrl} playing={p.playing} fraction={fraction} onOpen={() => openPick(t.recId, path)} onToggle={p.toggle} back={{ label: 'Back 15 seconds', text: '-15', onPress: () => p.skip(-15) }} forward={{ label: 'Forward 30 seconds', text: '+30', onPress: () => p.skip(30) }} onClose={p.stop} />;
+  return <MiniBar title={t.title} artist={t.artist} artworkUrl={t.artworkUrl} playing={p.playing} waiting={p.waiting} fraction={fraction} onOpen={() => openPick(t.recId, path)} onToggle={p.toggle} back={{ label: 'Back 15 seconds', text: '-15', onPress: () => p.skip(-15) }} forward={{ label: 'Forward 30 seconds', text: '+30', onPress: () => p.skip(30) }} onClose={p.stop} />;
 }

@@ -2,7 +2,7 @@
  * Who is signed in. The session token is kept on the device (storage.ts) and the person's settings
  * (`me`) alongside it, so the app opens straight away without the network, then checks with the server.
  */
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Me } from '../../shared/types';
 import { API_URL, ApiError, get, onSessionExpired, patch, post, setSession } from './api';
 import { storage } from './storage';
@@ -19,7 +19,8 @@ interface SessionState {
   me: Me | null;
   signIn(session: string, me: Me): Promise<void>;
   signOut(): Promise<void>;
-  updateMe(changes: Partial<Me>): Promise<Me>;
+  /** Shown at once and put back if the server refuses it, unless `wait` (signing up, where the change is what closes the screen). */
+  updateMe(changes: Partial<Me>, wait?: boolean): Promise<Me>;
   forget(): Promise<void>;
 }
 
@@ -28,6 +29,8 @@ const Ctx = createContext<SessionState | null>(null);
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<SessionState['status']>('loading');
   const [me, setMe] = useState<Me | null>(null);
+  // Which change to `me` was the last one made: an answer to an earlier one doesn't have it yet.
+  const lastChange = useRef(0);
 
   const forget = useCallback(async () => {
     setSession(null);
@@ -85,16 +88,32 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         }
         await forget();
       },
-      async updateMe(changes) {
-        const fresh = await patch<Me>('/me', changes);
-        setMe(fresh);
-        await storage.set(ME, JSON.stringify(fresh));
-        return fresh;
+      async updateMe(changes, wait = false) {
+        const mine = ++lastChange.current;
+        const was = me;
+        if (!wait) setMe((now) => now && { ...now, ...changes });
+        try {
+          const fresh = await patch<Me>('/me', changes);
+          if (mine === lastChange.current) {
+            setMe(fresh);
+            await storage.set(ME, JSON.stringify(fresh));
+          }
+          return fresh;
+        } catch (e) {
+          if (!wait && was) setMe((now) => now && putBack(now, changes, was));
+          throw e;
+        }
       },
     }),
     [status, me, forget],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** `now` without the `changes` that weren't saved, leaving alone anything changed again since. */
+function putBack(now: Me, changes: Partial<Me>, was: Me): Me {
+  const keys = (Object.keys(changes) as (keyof Me)[]).filter((k) => now[k] === changes[k]);
+  return { ...now, ...Object.fromEntries(keys.map((k) => [k, was[k]])) };
 }
 
 export function useSession() {
