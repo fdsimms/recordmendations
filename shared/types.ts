@@ -71,6 +71,27 @@ export interface EpisodeCandidate {
   artworkUrl: string | null;
 }
 
+/** A show someone follows, with how many episodes have come out since they last opened it. */
+export interface FollowedShow {
+  id: string;
+  /** The Apple catalog's id, for a show followed from search. */
+  showId: string | null;
+  title: string;
+  artist: string;
+  artworkUrl: string | null;
+  newCount: number;
+}
+
+/** An episode in a followed show's feed, before anyone has sent it. */
+export interface FollowedEpisode {
+  guid: string;
+  title: string;
+  released: string | null;
+  durationMs: number | null;
+  artworkUrl: string | null;
+  isNew: boolean;
+}
+
 /** A search result or a resolved link, before anyone has sent it. */
 export interface AlbumCandidate {
   appleId: string | null;

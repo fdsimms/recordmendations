@@ -7,6 +7,7 @@ import type { Music, ResolvedAlbum } from '../src/music.ts';
 import type { AlbumCandidate } from '../../shared/types.ts';
 import type { CoverColors } from '../../shared/albumColors.ts';
 import type { TranscriptLine } from '../../shared/transcript.ts';
+import type { Feed } from '../../shared/feed.ts';
 
 /** A catalog with a few made-up albums, so tests never reach the network. */
 export class FakeMusic implements Music {
@@ -61,6 +62,18 @@ export class FakeMusic implements Music {
   async episodeTranscript(ep: { title: string }) {
     this.transcriptCalls++;
     return this.transcripts.get(ep.title) ?? [];
+  }
+  /** Feeds by address, and the catalog show's feed. */
+  feeds = new Map<string, Feed>();
+  async podcastFeed(url: string) {
+    const feed = this.feeds.get(url);
+    return feed ? { ...feed, url } : null;
+  }
+  async podcastShow(showId: string) {
+    return showId === '152249110' ? { feedUrl: 'https://feeds.example/radiolab', title: 'Radiolab', artist: 'WNYC Studios', artworkUrl: null } : null;
+  }
+  async catalogEpisode(_showId: string, ep: { title: string }) {
+    return this.episodes.find((e) => e.title === ep.title) ?? null;
   }
   /** Colors by artwork address, and the addresses asked about. */
   covers = new Map<string, CoverColors>();

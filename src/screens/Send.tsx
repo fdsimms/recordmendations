@@ -21,6 +21,7 @@ import { AlbumArt } from '../ui/AlbumArt';
 import { AppleMusicPicks } from '../ui/AppleMusicPicks';
 import { ListeningHints } from '../ui/ListeningHints';
 import { FindInApp } from '../ui/FindInApp';
+import { FollowButton, FollowedShows, FollowFeed } from '../ui/FollowedShows';
 import { GroupPicker, linedUpNote } from '../ui/GroupPicker';
 import { HeldPick } from '../ui/HeldPick';
 import { Icon } from '../ui/Icon';
@@ -36,7 +37,7 @@ const MODE_SHARE: Record<Mode, ShareKind> = { albums: 'albums', podcasts: 'episo
 const MODE_WORDS: Record<Mode, string> = { albums: 'albums', podcasts: 'podcast episodes', videos: 'videos and mixes' };
 const MODE_PLACEHOLDER: Record<Mode, string> = {
   albums: 'Search, or paste an album link',
-  podcasts: 'Search podcasts, or paste an episode link',
+  podcasts: 'Search, or paste an episode or RSS link',
   videos: 'Paste a YouTube, SoundCloud, Mixcloud or NTS link',
 };
 type PodcastResults = { shows: ShowCandidate[]; episodes: EpisodeCandidate[] };
@@ -102,7 +103,7 @@ export function SendScreen() {
     };
   }, [show]);
 
-  const choose = async (body: { appleId?: string; url?: string; episodeId?: string; showId?: string }, key: string) => {
+  const choose = async (body: { appleId?: string; url?: string; episodeId?: string; showId?: string; followId?: string; guid?: string }, key: string) => {
     setOpening(key);
     setError(null);
     try {
@@ -160,9 +161,12 @@ export function SendScreen() {
         {group && eligible.length > 1 ? <GroupPicker groups={eligible} value={group.id} lined={lined} onChange={setPicked} /> : null}
         {full ? <T soft>{linedUpNote(group, me.id)} Pick another and you'll choose which one it replaces.</T> : null}
       </View>
+      {mode === 'podcasts' && !q.trim() && !show ? <FollowedShows onPick={(followId, guid) => void choose({ followId, guid }, guid)} busyKey={opening} /> : null}
       {!q.trim() && !show ? <FindInApp kind={mode === 'albums' ? 'album' : mode === 'podcasts' ? 'episode' : 'video'} me={me} /> : null}
       {error ? <ErrorNote message={error} /> : null}
-      {link ? (
+      {link && mode === 'podcasts' && link.service === 'other' ? (
+        <FollowFeed url={q} onFollowed={() => setQ('')} onFind={() => void choose({ url: q }, 'link')} finding={opening === 'link'} />
+      ) : link ? (
         <Card>
           <T>That's a link to {describeLink(link)}.</T>
           {link.kind === 'show' ? null : (
@@ -212,6 +216,7 @@ export function SendScreen() {
               </T>
             </View>
           </Row>
+          <FollowButton key={show.showId} showId={show.showId} title={show.title} />
           {!showEpisodes ? <Loading /> : showEpisodes.length === 0 ? <T soft>No episodes listed for this show.</T> : null}
           {showEpisodes?.map((e) => <EpisodeRow key={e.episodeId} e={e} withShow={false} busy={opening === e.episodeId} onPress={() => void choose({ episodeId: e.episodeId, showId: e.showId }, e.episodeId)} />)}
         </View>

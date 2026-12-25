@@ -312,6 +312,27 @@ export const MIGRATIONS = [
   -- Whether pressing play on a pick puts it on the record player (src/ui/turntable), for the picks that play in the app.
   ALTER TABLE users ADD COLUMN record_player INTEGER NOT NULL DEFAULT 1;
   `,
+  `
+  -- The podcast shows someone follows (follows.ts), and each feed's newest episodes as last read.
+  -- seen_at is when the newest episode they've seen came out: later ones are new.
+  CREATE TABLE follows (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    feed_url TEXT NOT NULL,
+    show_id TEXT,
+    title TEXT NOT NULL,
+    artist TEXT NOT NULL,
+    artwork_url TEXT,
+    seen_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE (user_id, feed_url)
+  );
+  CREATE TABLE feeds (
+    url TEXT PRIMARY KEY,
+    episodes TEXT NOT NULL,
+    checked_at TEXT NOT NULL
+  );
+  `,
 ];
 
 export function openDb(path = ':memory:'): DB {

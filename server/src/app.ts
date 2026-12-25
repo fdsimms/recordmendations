@@ -12,6 +12,7 @@ import { groupProfile, personProfile } from './profiles.ts';
 import * as views from './views.ts';
 import { statusView } from './status.ts';
 import { recTranscript } from './transcripts.ts';
+import { followedEpisode, followedShows, followShow, openFollow, unfollowShow } from './follows.ts';
 import { readBody } from './readBody.ts';
 import { addAlbumLink, albumRow, cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
 import { colorAlbum } from './albumColoring.ts';
@@ -239,12 +240,24 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   app.get('/albums/search', async (c) => c.json(await ctx.music.search(c.req.query('q') ?? '')));
   app.get('/podcasts/search', async (c) => c.json(await ctx.music.searchPodcasts(c.req.query('q') ?? '')));
   app.get('/podcasts/:showId/episodes', async (c) => c.json(await ctx.music.showEpisodes(c.req.param('showId'))));
+  app.get('/follows', async (c) => c.json(await followedShows(ctx, c.get('user').id)));
+  app.post('/follows', async (c) => c.json(await followShow(ctx, c.get('user').id, await body(c))));
+  app.post('/follows/:id/open', async (c) => c.json(await openFollow(ctx, c.get('user').id, c.req.param('id'))));
+  app.delete('/follows/:id', (c) => {
+    unfollowShow(db, c.get('user').id, c.req.param('id'));
+    return c.json({ ok: true });
+  });
   app.get('/albums/:id', (c) => {
     if (!albumRow(db, c.req.param('id'))) throw new HttpError(404, "That album couldn't be found. Search for it again.");
     return c.json(getAlbum(db, c.req.param('id')));
   });
   app.post('/albums/resolve', async (c) => {
     const b = await body(c);
+    if (b.followId) {
+      const id = saveAlbum(db, await followedEpisode(ctx, c.get('user').id, String(b.followId), String(b.guid)), ctx.now());
+      void colorAlbum(ctx, id);
+      return c.json(getAlbum(db, id));
+    }
     const appleId = b.appleId ? String(b.appleId) : undefined;
     const episodeId = b.episodeId ? String(b.episodeId) : undefined;
     const showId = b.showId ? String(b.showId) : undefined;
