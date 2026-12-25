@@ -85,7 +85,7 @@ function Television() {
       <Path d="M48 20 30 3M56 20 76 6" stroke={c.recordRim} strokeWidth={2} strokeLinecap="round" />
       <Rect x={16} y={80} width={14} height={9} rx={3} fill={c.record} />
       <Rect x={74} y={80} width={14} height={9} rx={3} fill={c.record} />
-      <Rect x={0.75} y={19.75} width={102.5} height={64.5} rx={11} fill={c.artistMark} stroke={c.recordRim} strokeWidth={1.5} />
+      <Rect x={0.75} y={19.75} width={102.5} height={64.5} rx={11} fill={c.machine} stroke={c.recordRim} strokeWidth={1.5} />
       <Rect x={8} y={27} width={64} height={50} rx={8} fill={television.bezel} />
       <Circle cx={87} cy={39} r={9} fill={television.dial} stroke={television.dialShade} strokeWidth={1.5} />
       <Rect x={86} y={32} width={2} height={7} rx={1} fill={television.dialDark} />
