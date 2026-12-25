@@ -8,8 +8,9 @@ import { inviteLink } from '../lib/links';
 import { printHtml } from '../lib/printHtml';
 import { useMe } from '../lib/session';
 import { useApi } from '../lib/useApi';
-import { Button, Card, ErrorNote, Field, Loading, Screen, T } from '../ui/kit';
+import { Button, Card, ErrorNote, Field, Screen, T } from '../ui/kit';
 import { InviteSheetPreview } from './InviteSheetPreview';
+import { InviteSheetSkeleton } from './Skeletons';
 
 const NOTE_MAX = 400;
 
@@ -30,7 +31,7 @@ export function InviteSheetScreen() {
   );
 
   if (error && !groups) return <Screen><ErrorNote message={error} onRetry={reload} /></Screen>;
-  if (!groups) return <Screen><Loading /></Screen>;
+  if (!groups) return <Screen><InviteSheetSkeleton /></Screen>;
   if (!g) return <Screen><T>You're not in this club anymore.</T></Screen>;
 
   const print = async () => {

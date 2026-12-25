@@ -4,7 +4,7 @@
  * decides (actions.ts requireAdmin); this only hides what someone can't do.
  */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { CADENCES, hourLabel, WEEKDAY_NAMES, type Cadence } from '../../shared/day';
 import { SHARE_KINDS, type Group, type ShareKind } from '../../shared/types';
@@ -15,25 +15,47 @@ import { shareLink } from '../lib/share';
 import { inviteMessage } from '../lib/inviteText';
 import { MODE_HINT, MODE_TITLE, ModeOptions } from './ModeOptions';
 import { useMe } from '../lib/session';
+import { useBusy } from '../lib/useBusy';
 import { invalidate, useApi } from '../lib/useApi';
 import { ClubMembers } from './ClubMembers';
-import { GroupColor } from './GroupColor';
+import { type ChangeGroup, GroupColor } from './GroupColor';
 import { GroupProfile } from './GroupProfile';
 import { GroupReports } from './GroupReports';
+import { GroupSkeleton } from './Skeletons';
 import { CopyButton } from '../ui/CopyButton';
-import { Button, Card, Choice, Divider, ErrorNote, Field, Loading, Row, Screen, Section, T, Toggle } from '../ui/kit';
+import { Button, Card, Choice, Divider, ErrorNote, Field, Row, Screen, Section, T, Toggle } from '../ui/kit';
 import { space } from '../ui/theme';
 
 export function GroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const me = useMe();
-  const { data: groups, error, reload } = useApi<Group[]>('/groups');
+  const { data: groups, error, reload, setData } = useApi<Group[]>('/groups');
   const g = groups?.find((x) => x.id === id);
   const [name, setName] = useState<string | null>(null);
+  const saving = useRef(0);
+  const [linking, runLink] = useBusy();
+  const [leaving, runLeave] = useBusy();
 
   if (error && !groups) return <Screen><ErrorNote message={error} onRetry={reload} /></Screen>;
-  if (!groups) return <Screen><Loading /></Screen>;
+  if (!groups) return <Screen><GroupSkeleton /></Screen>;
   if (!g) return <Screen><T>You're not in this club anymore.</T></Screen>;
+
+  /** Shows a change to this club at once, and puts it back if it can't be saved. */
+  const change: ChangeGroup = async (changes, send, problem) => {
+    const was = Object.fromEntries((Object.keys(changes) as (keyof Group)[]).map((k) => [k, g[k]]));
+    const put = (to: Partial<Group>) => setData((all) => all?.map((x) => (x.id === g.id ? { ...x, ...to } : x)));
+    put(changes);
+    saving.current++;
+    try {
+      await send();
+    } catch (e) {
+      put(was);
+      notify(problem, messageOf(e));
+    } finally {
+      // Checked with the server once the last one is saved: before then its answer would undo the others here.
+      if (--saving.current === 0) invalidate();
+    }
+  };
 
   const link = inviteLink(g.inviteCode);
   const admin = g.admins.includes(me.id);
@@ -62,7 +84,7 @@ export function GroupScreen() {
       </Section>
       ) : null}
 
-      {admin ? <GroupColor g={g} /> : null}
+      {admin ? <GroupColor g={g} change={change} /> : null}
 
       <Section title="Invite">
         <Card>
@@ -85,14 +107,19 @@ export function GroupScreen() {
                 icon="link"
                 kind="secondary"
                 small
+                busy={linking}
                 onPress={async () => {
                   if (!(await confirm('Make a new link?', "The old link and any printed invites stop working. People already in the club stay.", 'Make a new link'))) return;
-                  try {
-                    await post(`/groups/${g.id}/invite`);
-                    invalidate();
-                  } catch (e) {
-                    notify("Couldn't make a new link", messageOf(e));
-                  }
+                  await runLink(async () => {
+                    try {
+                      await post(`/groups/${g.id}/invite`);
+                      // Until it's here, the link above is the old one, which no longer works.
+                      await reload();
+                      invalidate();
+                    } catch (e) {
+                      notify("Couldn't make a new link", messageOf(e));
+                    }
+                  });
                 }}
               />
             ) : null}
@@ -104,11 +131,12 @@ export function GroupScreen() {
 
       {admin ? <GroupReports groupId={g.id} /> : null}
 
-      <GroupSettings g={g} admin={admin} adminNames={adminNames} />
+      <GroupSettings g={g} admin={admin} adminNames={adminNames} change={change} />
 
       <Button
         label={`Leave ${g.name}`}
         kind="danger"
+        busy={leaving}
         onPress={async () => {
           const alone = g.members.length === 1;
           // The server makes whoever joined next an admin when the last one leaves (keepAnAdmin).
@@ -117,13 +145,15 @@ export function GroupScreen() {
             ? "You're the only one in it, so the club and its albums are deleted."
             : `You stop getting picks from it, and your queue there won't go out. What you already got stays.${next ? ` ${next.name} becomes the admin.` : ''}`;
           if (!(await confirm(`Leave ${g.name}?`, message, 'Leave'))) return;
-          try {
-            await del(`/groups/${g.id}/members/${me.id}`);
-            invalidate();
-            router.back();
-          } catch (e) {
-            notify("Couldn't leave the club", messageOf(e));
-          }
+          await runLeave(async () => {
+            try {
+              await del(`/groups/${g.id}/members/${me.id}`);
+              invalidate();
+              router.back();
+            } catch (e) {
+              notify("Couldn't leave the club", messageOf(e));
+            }
+          });
         }}
       />
     </Screen>
@@ -165,16 +195,9 @@ const CADENCE_LABEL: Record<Cadence, string> = { daily: 'Every day', weekdays: '
 const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** How the group's picks go out and how often. Only its admins can change it. */
-function GroupSettings({ g, admin, adminNames }: { g: Group; admin: boolean; adminNames: string }) {
+function GroupSettings({ g, admin, adminNames, change }: { g: Group; admin: boolean; adminNames: string; change: ChangeGroup }) {
   const me = useMe();
-  const save = async (changes: Partial<Pick<Group, 'mode' | 'cadence' | 'weeklyDay' | 'shares' | 'ratings' | 'paused'>>) => {
-    try {
-      await patch(`/groups/${g.id}/settings`, changes);
-      invalidate();
-    } catch (e) {
-      notify("Couldn't change the club", messageOf(e));
-    }
-  };
+  const save = (changes: Partial<Pick<Group, 'mode' | 'cadence' | 'weeklyDay' | 'shares' | 'ratings' | 'paused'>>) => change(changes, () => patch(`/groups/${g.id}/settings`, changes), "Couldn't change the club");
   const often = g.cadence === 'weekly' ? `Once a week, on ${WEEKDAY_NAMES[g.weeklyDay]}s` : CADENCE_LABEL[g.cadence];
   if (!admin) {
     return (

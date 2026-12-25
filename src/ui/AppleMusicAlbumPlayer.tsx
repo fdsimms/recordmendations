@@ -12,6 +12,7 @@ import type { Me } from '../../shared/types';
 import { askAppleMusic, useAppleAccess } from '../lib/appleMusic';
 import { setAppleRefused, useAppleRefused } from '../lib/appleRefused';
 import { type Playable, usePickPlay } from '../lib/pickPlay';
+import { useBusy } from '../lib/useBusy';
 import { FoldedPlayer } from './FoldedPlayer';
 import { Button, T } from './kit';
 import { PlayRow } from './PlayRow';
@@ -23,6 +24,7 @@ export function AppleMusicAlbumPlayer({ recId, album, me, open, embed }: { recId
   const albumId = appleAlbumId(album.links.appleMusic);
   const access = useAppleAccess();
   const mode = applePlayback(albumId, access);
+  const [asking, ask] = useBusy();
   if (mode === 'native') return <NativeAlbum recId={recId} album={album} me={me} embed={embed} />;
   return (
     <View style={{ gap: space.md }}>
@@ -31,7 +33,7 @@ export function AppleMusicAlbumPlayer({ recId, album, me, open, embed }: { recId
       </FoldedPlayer>
       {mode === 'offer' ? (
         <>
-          <Button label="Play the whole album here" kind="secondary" icon="play" onPress={() => void askAppleMusic()} style={{ alignSelf: 'flex-start' }} />
+          <Button label="Play the whole album here" kind="secondary" icon="play" busy={asking} onPress={() => void ask(askAppleMusic)} style={{ alignSelf: 'flex-start' }} />
           <T v="small" soft>
             Uses your Apple Music subscription.
           </T>

@@ -27,6 +27,8 @@ export const DECK_NAMES: Record<Deck, string> = { record: 'record player', tape:
 
 export interface PickPlay {
   playing: boolean;
+  /** Pressed, and not playing yet. */
+  busy?: boolean;
   press: () => void;
   /** What the button is called for screen readers. */
   label: string;
@@ -68,7 +70,7 @@ export function usePickPlay(recId: string, album: Playable, me: Pick<Me, 'servic
     const playing = mine && episode.playing;
     // A browser only starts a sound in the click that asked for it, so there it's playing by the time the tape deck opens.
     if (me.recordPlayer) return onDeck('tape', playing, () => Platform.OS === 'web' && episode.load(track));
-    return { playing, press: () => (mine ? episode.toggle() : episode.load(track)), label: playing ? 'Pause' : `Play ${album.title}` };
+    return { playing, busy: mine && episode.waiting, press: () => (mine ? episode.toggle() : episode.load(track)), label: playing ? 'Pause' : `Play ${album.title}` };
   }
   if (native && albumId) {
     const playing = !!apple?.mine && apple.playing;
@@ -78,7 +80,10 @@ export function usePickPlay(recId: string, album: Playable, me: Pick<Me, 'servic
       if (busy) return;
       if (apple?.mine) {
         if (playing) pauseAppleMusic();
-        else await resumeAppleMusic();
+        else {
+          setBusy(true);
+          await resumeAppleMusic().finally(() => setBusy(false));
+        }
         return;
       }
       setBusy(true);
@@ -94,7 +99,7 @@ export function usePickPlay(recId: string, album: Playable, me: Pick<Me, 'servic
         setBusy(false);
       }
     };
-    return { playing, press: () => void press(), label: playing ? 'Pause' : `Play ${album.title}` };
+    return { playing, busy, press: () => void press(), label: playing ? 'Pause' : `Play ${album.title}` };
   }
   return open;
 }

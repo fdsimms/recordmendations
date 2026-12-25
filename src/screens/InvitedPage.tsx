@@ -4,9 +4,10 @@ import { View } from 'react-native';
 import { ApiError, get } from '../lib/api';
 import { pendingInvite } from '../lib/pendingInvite';
 import { Record } from '../ui/AlbumArt';
-import { Button, ErrorNote, Loading, Screen, T } from '../ui/kit';
+import { Button, ErrorNote, Screen, T } from '../ui/kit';
 import { space } from '../ui/theme';
 import { Wordmark } from '../ui/Wordmark';
+import { InvitedSkeleton } from './Skeletons';
 
 /**
  * An invite link opened before someone's account is ready, often by a person who has never heard of
@@ -56,7 +57,7 @@ export function InvitedPage({ code, signedIn }: { code: string; signedIn: boolea
           <Button label={signedIn ? 'Continue' : gone ? 'Sign in' : 'Sign in or sign up'} onPress={() => router.replace(signedIn ? '/welcome' : '/sign-in')} />
         </View>
       ) : (
-        <Loading />
+        <InvitedSkeleton />
       )}
     </Screen>
   );

@@ -4,6 +4,7 @@
  */
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import React from 'react';
+import { useWindowDimensions } from 'react-native';
 import { playerFor, youtubeId } from '../../shared/embed';
 import { recPath } from '../../shared/recPath';
 import type { RecDetail } from '../../shared/types';
@@ -11,12 +12,16 @@ import { useMe } from '../lib/session';
 import { useApi } from '../lib/useApi';
 import { wrapOn } from '../lib/wrapped';
 import { AlbumTheme, rememberedColors, statusBarOver, useAlbumColors, usePageLook } from '../ui/AlbumTheme';
-import { ErrorNote, Loading } from '../ui/kit';
+import { ErrorNote } from '../ui/kit';
+import { space, useIsWide } from '../ui/theme';
+import { DECK } from '../ui/turntable/Turntable';
+import { AERIAL, setSize } from '../ui/tv/TvSet';
 import { Page, type PlayerProps } from './PlayParts';
 import { ModalPlayerBars } from '../ui/PlayerBars';
-import { RecordPlayer } from './RecordPlayer';
+import { BIGGEST, RecordPlayer } from './RecordPlayer';
 import { TapePlayer } from './TapePlayer';
-import { Tv } from './Tv';
+import { MachineSkeleton } from './Skeletons';
+import { Tv, tvWidth } from './Tv';
 
 export function PlayScreen() {
   // `tv` is known before the pick has loaded, so the TV's dark room doesn't start out light.
@@ -31,10 +36,22 @@ export function PlayScreen() {
   if (wrapped) return <Redirect href={recPath(id)} />;
   return (
     <AlbumTheme colors={colors}>
-      {data ? <Machine rec={data} me={me} start={start === '1'} onRated={(d) => setData({ ...data, myDelivery: d })} /> : <Page>{error ? <ErrorNote message={error} onRetry={reload} /> : <Loading />}</Page>}
+      {data ? <Machine rec={data} me={me} start={start === '1'} onRated={(d) => setData({ ...data, myDelivery: d })} /> : <Page>{error ? <ErrorNote message={error} onRetry={reload} /> : <Waiting tv={tv === '1'} />}</Page>}
       <ModalPlayerBars />
     </AlbumTheme>
   );
+}
+
+/** The TV is known before its pick has loaded. Otherwise it's nearly always the record player, and the tape deck is close to its size. */
+function Waiting({ tv }: { tv: boolean }) {
+  const wide = useIsWide();
+  const window = useWindowDimensions();
+  if (tv) {
+    const width = tvWidth(window.width, wide);
+    return <MachineSkeleton width={width} height={setSize(width).height} above={AERIAL} />;
+  }
+  const k = Math.min(BIGGEST, (window.width - space.lg * 2) / DECK.width);
+  return <MachineSkeleton width={DECK.width * k} height={DECK.height * k} />;
 }
 
 function Machine(props: PlayerProps) {

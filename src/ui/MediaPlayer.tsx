@@ -6,7 +6,7 @@
  * service's embedded player. A pick with neither shows only the button that opens it in their own service.
  */
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { playerFor, type Player, youtubeId } from '../../shared/embed';
 import type { Me } from '../../shared/types';
 import { type Playable, usePickPlay } from '../lib/pickPlay';
@@ -115,13 +115,14 @@ function EpisodePlayer({ recId, url, album, me, transcripts, pin }: { recId: str
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={p.playing ? 'Pause' : 'Play'}
+            aria-busy={p.waiting}
             onPress={() => {
               tap();
               p.toggle();
             }}
             style={({ pressed }) => ({ width: 64, height: 64, borderRadius: radius.pill, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
           >
-            <Icon name={p.playing ? 'pause' : 'play'} size={26} color={c.onPrimary} fill={c.onPrimary} />
+            {p.waiting ? <ActivityIndicator color={c.onPrimary} /> : <Icon name={p.playing ? 'pause' : 'play'} size={26} color={c.onPrimary} fill={c.onPrimary} />}
           </Pressable>
           <SkipButton label="Forward 30 seconds" text="+30" onPress={() => p.skip(30)} />
         </Row>

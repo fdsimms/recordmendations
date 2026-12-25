@@ -13,11 +13,11 @@ export function StatusKeyCard() {
   const [has, setHas] = useState(me.statusKey);
   // The key itself, only until this screen is left: the server keeps its hash and can't show it again.
   const [shown, setShown] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'make' | 'off' | null>(null);
 
   const make = async () => {
     if (has && !(await confirm('Make a new key?', 'The old key stops working. Enter the new one in dundundun.', 'Make new key'))) return;
-    setBusy(true);
+    setBusy('make');
     try {
       const { key } = await post<{ key: string }>('/me/status-key');
       setShown(key);
@@ -25,13 +25,13 @@ export function StatusKeyCard() {
     } catch (e) {
       notify("Couldn't make a key", messageOf(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   const turnOff = async () => {
     if (!(await confirm('Turn off dundundun?', 'The key stops working, so dundundun no longer shows your albums.', 'Turn off'))) return;
-    setBusy(true);
+    setBusy('off');
     try {
       await del('/me/status-key');
       setHas(false);
@@ -39,7 +39,7 @@ export function StatusKeyCard() {
     } catch (e) {
       notify("Couldn't turn it off", messageOf(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -59,8 +59,8 @@ export function StatusKeyCard() {
           <CopyButton label="Copy key" text={shown} kind="secondary" style={{ alignSelf: 'flex-start' }} />
         </View>
       ) : null}
-      <Button label={has ? 'Make a new key' : 'Make a key'} kind="secondary" disabled={busy} onPress={() => void make()} style={{ alignSelf: 'flex-start' }} />
-      {has ? <Button label="Turn off" kind="ghost" disabled={busy} onPress={() => void turnOff()} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} /> : null}
+      <Button label={has ? 'Make a new key' : 'Make a key'} kind="secondary" busy={busy === 'make'} disabled={busy === 'off'} onPress={() => void make()} style={{ alignSelf: 'flex-start' }} />
+      {has ? <Button label="Turn off" kind="ghost" busy={busy === 'off'} disabled={busy === 'make'} onPress={() => void turnOff()} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} /> : null}
     </Card>
   );
 }

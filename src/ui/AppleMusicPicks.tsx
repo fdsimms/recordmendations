@@ -8,8 +8,9 @@ import { View } from 'react-native';
 import type { ListeningAlbum } from '../../shared/types';
 import { appleMusicAccess, appleMusicAvailable, askAppleMusic, DENIED_COPY, NOTHING_COPY, playedAlbums, useSuggestFromMusic } from '../lib/appleMusic';
 import { messageOf } from '../lib/api';
-import { Button, Card, ErrorNote, Loading, Section, T } from './kit';
-import { ResultRow } from './ResultRow';
+import { Button, Card, ErrorNote, Section, T } from './kit';
+import { ResultRow, ResultRowBones } from './ResultRow';
+import { Skeleton } from './Skeleton';
 import { space } from './theme';
 
 export function AppleMusicPicks({ onPick, busyKey }: { onPick: (appleId: string) => void; busyKey: string | null }) {
@@ -55,7 +56,17 @@ export function AppleMusicPicks({ onPick, busyKey }: { onPick: (appleId: string)
     );
   }
   if (error) return <ErrorNote message={error} onRetry={() => void setOn(true)} />;
-  if (!albums) return <Loading />;
+  if (!albums) {
+    return (
+      <Section title="From your Apple Music">
+        <Skeleton label="Loading your Apple Music" gap={space.md}>
+          {[0, 1, 2, 3].map((i) => (
+            <ResultRowBones key={i} i={i} />
+          ))}
+        </Skeleton>
+      </Section>
+    );
+  }
   return (
     <Section title="From your Apple Music">
       {albums.length === 0 ? (

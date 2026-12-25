@@ -9,10 +9,11 @@ import { View } from 'react-native';
 import type { PersonProfile } from '../../shared/types';
 import { useApi } from '../lib/useApi';
 import { Facts } from '../ui/Facts';
-import { Avatar, ErrorNote, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { Avatar, ErrorNote, Row, Screen, Section, T } from '../ui/kit';
 import { PlayingLately } from '../ui/ListeningHints';
 import { Chip, PickGrid, StatRow } from '../ui/Profile';
 import { space } from '../ui/theme';
+import { PersonSkeleton } from './Skeletons';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const since = (key: string) => `${MONTHS[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
@@ -21,7 +22,7 @@ export function PersonScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, error, reload } = useApi<PersonProfile>(`/people/${id}/profile`);
   if (error && !data) return <Screen><ErrorNote message={error} onRetry={reload} /></Screen>;
-  if (!data) return <Screen><Loading /></Screen>;
+  if (!data) return <Screen><PersonSkeleton /></Screen>;
   const name = data.isMe ? 'You' : data.person.name;
   const topStats = [
     ...(data.isMe ? [{ value: String(data.sent), label: 'Sent' }] : []),

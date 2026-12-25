@@ -17,7 +17,7 @@ import { ClubTile } from '../ui/ClubTile';
 import { Button, Row, T } from '../ui/kit';
 import { font, radius, space, useColors } from '../ui/theme';
 
-const COVER = 104;
+export const PICK_COVER = 104;
 
 type Club = TodayGroup['group'];
 
@@ -88,7 +88,7 @@ function CardBody({ recId, group, album, me, play, children }: CardProps) {
           </T>
         </Row>
         <Row gap={space.lg}>
-          <AlbumArt uri={album.artworkUrl} size={COVER} radius={radius.sm} />
+          <AlbumArt uri={album.artworkUrl} size={PICK_COVER} radius={radius.sm} />
           <View style={{ flex: 1, gap: space.xs }}>
             <T v="heading" numberOfLines={3}>
               {album.title}
@@ -101,7 +101,7 @@ function CardBody({ recId, group, album, me, play, children }: CardProps) {
         {children}
       </Pressable>
       {play ? (
-        <Button label={play.playing ? (play.deck ? 'Now playing' : 'Pause') : 'Play'} icon={play.playing && !play.deck ? 'pause' : 'play'} onPress={play.press} />
+        <Button label={play.playing ? (play.deck ? 'Now playing' : 'Pause') : 'Play'} icon={play.playing && !play.deck ? 'pause' : 'play'} busy={play.busy} onPress={play.press} />
       ) : (
         <>
           <Button label={own.label} icon="play" onPress={() => void openLink(own.url)} />

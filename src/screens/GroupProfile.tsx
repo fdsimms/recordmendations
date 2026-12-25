@@ -10,10 +10,11 @@ import { useApi } from '../lib/useApi';
 import { Section } from '../ui/kit';
 import { PickGrid, StatRow } from '../ui/Profile';
 import { space } from '../ui/theme';
+import { GroupProfileSkeleton } from './Skeletons';
 
 export function GroupProfile({ groupId, memberCount }: { groupId: string; memberCount: number }) {
-  const { data } = useApi<GroupProfileData>(`/groups/${groupId}/profile`);
-  if (!data) return null;
+  const { data, error } = useApi<GroupProfileData>(`/groups/${groupId}/profile`);
+  if (!data) return error ? null : <GroupProfileSkeleton />;
   return (
     <View style={{ gap: space.xl }}>
       <StatRow

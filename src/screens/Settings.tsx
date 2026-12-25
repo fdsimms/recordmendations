@@ -10,6 +10,7 @@ import { confirm, notify } from '../lib/confirm';
 import { pushCopy, pushPermission, pushSupported, registerForPush } from '../lib/push';
 import { useMe, useSession } from '../lib/session';
 import { useApi } from '../lib/useApi';
+import { useBusy } from '../lib/useBusy';
 import { AboutLinks } from './AboutLinks';
 import { AppleMusicSettings } from './AppleMusicSettings';
 import { AvatarPicker } from './AvatarPicker';
@@ -23,17 +24,21 @@ import { ALL_HOURS } from '../ui/HourChoice';
 import { useAppearance, type AppearanceChoice } from '../ui/appearance';
 import { space, useIsWide } from '../ui/theme';
 import { JoinWithCodeButton } from './Join';
+import { ClubRowsSkeleton } from './Skeletons';
 import { SignOutOthersButton } from './SignOutOthersButton';
 import { StatusKeyCard } from './StatusKeyCard';
 
 export function SettingsScreen() {
   const me = useMe();
   const { updateMe, signOut, forget } = useSession();
-  const { data: groups } = useApi<Group[]>('/groups');
+  const { data: groups, error: groupsError } = useApi<Group[]>('/groups');
   const appearance = useAppearance();
   const wide = useIsWide();
   const [name, setName] = useState(me.name);
   const [pickingAvatar, setPickingAvatar] = useState(false);
+  const [signingOut, runSignOut] = useBusy();
+  const [deleting, runDelete] = useBusy();
+  const [turningOn, runTurnOn] = useBusy();
   const [permission, setPermission] = useState<'granted' | 'denied' | 'undetermined'>('undetermined');
   useEffect(() => {
     void pushPermission().then(setPermission);
@@ -52,10 +57,11 @@ export function SettingsScreen() {
     <>
       <Section title="Clubs">
         <Card style={{ gap: space.sm }}>
+          {!groups && !groupsError ? <ClubRowsSkeleton /> : null}
           {groups?.map((g) => (
             <ListRow key={g.id} leading={<ClubTile name={g.name} color={g.color} />} title={g.name} subtitle={g.members.map((m) => m.name).join(', ')} onPress={() => router.push(`/group/${g.id}`)} />
           ))}
-          {groups?.length ? <Divider /> : null}
+          {groups?.length || (!groups && !groupsError) ? <Divider /> : null}
           <Button label="Start a club" kind="ghost" icon="plus" onPress={() => router.push('/group-new')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
           <JoinWithCodeButton />
         </Card>
@@ -142,7 +148,7 @@ export function SettingsScreen() {
               <View style={{ gap: space.md }}>
                 <T soft>{permission === 'denied' ? pushCopy.denied : 'Get a notification when your album arrives.'}</T>
                 {permission === 'undetermined' ? (
-                  <Button label="Turn on notifications" kind="secondary" icon="bell" onPress={async () => setPermission((await registerForPush(true)) ? 'granted' : await pushPermission())} />
+                  <Button label="Turn on notifications" kind="secondary" icon="bell" busy={turningOn} onPress={() => void runTurnOn(async () => setPermission((await registerForPush(true)) ? 'granted' : await pushPermission()))} />
                 ) : null}
               </View>
             )
@@ -183,20 +189,23 @@ export function SettingsScreen() {
     <>
       <Section title="Account">
         <View style={{ gap: space.lg }}>
-          <Button label="Sign out" kind="secondary" onPress={() => void signOut()} />
+          <Button label="Sign out" kind="secondary" busy={signingOut} onPress={() => void runSignOut(signOut)} />
           <SignOutOthersButton />
           <Button
             label="Delete my account"
             kind="danger"
+            busy={deleting}
             onPress={async () => {
               const ok = await confirm('Delete your account?', "Your reviews, comments and the albums you sent are deleted for everyone. This can't be undone.", 'Delete');
               if (!ok) return;
-              try {
-                await del('/me');
-                await forget();
-              } catch (e) {
-                notify("Couldn't delete your account", messageOf(e));
-              }
+              await runDelete(async () => {
+                try {
+                  await del('/me');
+                  await forget();
+                } catch (e) {
+                  notify("Couldn't delete your account", messageOf(e));
+                }
+              });
             }}
           />
         </View>

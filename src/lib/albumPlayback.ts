@@ -22,6 +22,8 @@ export interface AlbumPlayback {
   /** The playing track's place in the album, -1 when it isn't one of its tracks. */
   index: number;
   busy: boolean;
+  /** The track that was tapped and isn't playing yet, else -1. */
+  starting: number;
   playTrack: (index: number) => void;
   /** Plays that track from that second. False when it couldn't, once the person has been told. */
   playFrom: (index: number, seconds: number) => Promise<boolean>;
@@ -33,6 +35,7 @@ export function useAlbumPlayback(recId: string, album: Pick<Album, 'kind' | 'tit
   const episode = usePlayer();
   const access = useAppleAccess();
   const [busy, setBusy] = useState(false);
+  const [starting, setStarting] = useState(-1);
   /** The track last tapped or heard, which says which one it is when two share a title. */
   const heard = useRef(-1);
   const player = playerFor(album, me);
@@ -61,6 +64,7 @@ export function useAlbumPlayback(recId: string, album: Pick<Album, 'kind' | 'tit
   }, [index]);
   if (!native || !albumId) return null;
   const start = async (track: number, seconds: number) => {
+    setStarting(track);
     const ok = await run(async () => {
       // One thing plays at a time: an episode in our own player stops for the album.
       episode.stop();
@@ -68,6 +72,7 @@ export function useAlbumPlayback(recId: string, album: Pick<Album, 'kind' | 'tit
       await playAppleAlbum(albumId, track, seconds);
       setAppleNowPlaying({ recId, albumId, title, artist, artworkUrl });
     });
+    setStarting((now) => (now === track ? -1 : now));
     if (!ok) setAppleRefused(albumId);
     return ok;
   };
@@ -75,6 +80,7 @@ export function useAlbumPlayback(recId: string, album: Pick<Album, 'kind' | 'tit
     current,
     index,
     busy,
+    starting,
     playTrack: (track) => void start(track, 0),
     playFrom: (track, seconds) => {
       if (!current || index !== track) return start(track, seconds);

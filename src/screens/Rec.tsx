@@ -14,6 +14,7 @@ import { del, messageOf, patch, post } from '../lib/api';
 import { confirm, notify } from '../lib/confirm';
 import { keepPlaylist } from '../lib/favoritesPlaylist';
 import { useMe } from '../lib/session';
+import { useBusy } from '../lib/useBusy';
 import { invalidate, useApi } from '../lib/useApi';
 import { wrapOn } from '../lib/wrapped';
 import { AlbumFacts, OtherPlaces } from '../ui/Album';
@@ -26,7 +27,7 @@ import { Average } from '../ui/Average';
 import { ListenedToggle } from '../ui/CheckBox';
 import { HeldPick } from '../ui/HeldPick';
 import { Icon } from '../ui/Icon';
-import { Avatar, Button, Card, Column, Columns, ErrorNote, Field, IconButton, Loading, Row, Screen, Section, T } from '../ui/kit';
+import { Avatar, Button, Card, Column, Columns, ErrorNote, Field, IconButton, Row, Screen, Section, T } from '../ui/kit';
 import { Spot, useLanding } from '../ui/Landing';
 import { ReportButton, ReportSheet } from '../ui/Moderation';
 import { Said } from '../ui/Note';
@@ -38,6 +39,7 @@ import { font, radius, space, useColors, useIsWide } from '../ui/theme';
 import { WrapChoice } from '../ui/wrap/WrapChoice';
 import { WrappedPick } from '../ui/wrap/WrappedPick';
 import { Tracklist } from './RecTracks';
+import { RecSkeleton } from './Skeletons';
 
 export function RecScreen() {
   const { id, at } = useLocalSearchParams<{ id: string; at?: RecSpot }>();
@@ -68,7 +70,15 @@ export function RecScreen() {
   if (!data) {
     return (
       <AlbumTheme colors={colors}>
-        <Screen contentStyle={{ paddingTop: bar + space.lg }}>{error ? <ErrorNote message={error} onRetry={reload} /> : <Loading />}</Screen>
+        {error ? (
+          <Screen contentStyle={{ paddingTop: bar + space.lg }}>
+            <ErrorNote message={error} onRetry={reload} />
+          </Screen>
+        ) : (
+          <Screen wide bleed={!wide} contentStyle={wide ? { paddingTop: bar + space.md } : undefined}>
+            <RecSkeleton />
+          </Screen>
+        )}
         <PageBar shown={false} />
       </AlbumTheme>
     );
@@ -263,11 +273,19 @@ function MyReview({ d, ratings, canPost, onChange, onOpened }: { d: Delivery; ra
         setTyped((t) => (t === typed ? null : t));
       }
       if (submit && onOpened) onOpened();
+      return true;
     } catch (e) {
       notify(submit ? "Couldn't submit your take" : "Couldn't save that", messageOf(e));
+      return false;
     } finally {
       if (submit) setBusy(false);
     }
+  };
+
+  const toggleListened = () => {
+    const listened = !d.mine.listenedAt;
+    onChange({ ...d, mine: { ...d.mine, listenedAt: listened ? new Date().toISOString() : null } });
+    void save({ listened }).then((ok) => ok || onChange(d));
   };
 
   // The note saves to your draft a moment after you stop typing. Nobody else sees it until you submit.
@@ -298,7 +316,7 @@ function MyReview({ d, ratings, canPost, onChange, onOpened }: { d: Delivery; ra
   };
 
   return (
-    <Section big title="Your take" action={<ListenedToggle on={!!d.mine.listenedAt} onPress={() => void save({ listened: !d.mine.listenedAt })} />}>
+    <Section big title="Your take" action={<ListenedToggle on={!!d.mine.listenedAt} onPress={toggleListened} />}>
       {ratings ? (
         <View style={{ gap: space.md }}>
           <Stars
@@ -398,6 +416,7 @@ function SenderTools({ rec, said: shownNote, onChanged }: { rec: RecDetail; said
   const [lines, setLines] = useState(rec.favoriteLines);
   const [wrap, setWrap] = useState(rec.wrap);
   const [busy, setBusy] = useState(false);
+  const [removing, runRemove] = useBusy();
   const delivered = rec.reviews.length > 0;
   const stillGoing = !rec.withdrawn && rec.waitingFor.length > 0;
   const said = !!(rec.note || rec.meaning || rec.favoriteTracks.length);
@@ -458,6 +477,7 @@ function SenderTools({ rec, said: shownNote, onChanged }: { rec: RecDetail; said
             kind="danger"
             small
             icon="trash"
+            busy={removing}
             onPress={async () => {
               const ok = await confirm(
                 delivered ? `Stop sending this ${kindNoun(rec.album.kind)}?` : 'Remove from your queue?',
@@ -465,14 +485,16 @@ function SenderTools({ rec, said: shownNote, onChanged }: { rec: RecDetail; said
                 delivered ? 'Stop sending' : 'Remove',
               );
               if (!ok) return;
-              try {
-                await del(`/recs/${rec.id}`);
-                invalidate();
-                if (delivered) onChanged();
-                else router.back();
-              } catch (e) {
-                notify("Couldn't remove it", messageOf(e));
-              }
+              await runRemove(async () => {
+                try {
+                  await del(`/recs/${rec.id}`);
+                  invalidate();
+                  if (delivered) onChanged();
+                  else router.back();
+                } catch (e) {
+                  notify("Couldn't remove it", messageOf(e));
+                }
+              });
             }}
           />
         ) : null}
@@ -489,6 +511,7 @@ function Comments({ rec, onChange, pin, onClearPin }: { rec: RecDetail; onChange
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const send = async () => {
     setBusy(true);
     setError(null);
@@ -527,13 +550,17 @@ function Comments({ rec, onChange, pin, onClearPin }: { rec: RecDetail; onChange
                         size={14}
                         color={c.inkFaint}
                         label="Delete comment"
+                        busy={deleting === cm.id}
                         onPress={async () => {
                           if (!(await confirm('Delete this comment?', 'It goes for everyone.', 'Delete'))) return;
+                          setDeleting(cm.id);
                           try {
                             await del(`/comments/${cm.id}`);
                             onChange({ ...rec, comments: rec.comments.filter((x) => x.id !== cm.id) });
                           } catch (e) {
                             notify("Couldn't delete the comment", messageOf(e));
+                          } finally {
+                            setDeleting(null);
                           }
                         }}
                       />
