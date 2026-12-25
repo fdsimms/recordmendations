@@ -9,6 +9,10 @@
  * for the morning, instead of landing at 10 PM and leaving the next day empty. The exception is someone
  * who has just joined: if an album is waiting for them it arrives then, whatever the hour, so the first
  * thing they see isn't an empty page.
+ *
+ * Someone new starts where the others are, not at the beginning: a pick for everyone that started going out
+ * before they joined isn't lined up for them (`startedBeforeJoinSql`). If nothing is waiting when they join,
+ * the latest of those is their welcome album (`latestFor`).
  */
 import { hasBlocked, notBlockedSql } from './blocks.ts';
 import { albumDayKey, isDropDay, wallClock, type Cadence } from '../../shared/day.ts';
@@ -37,6 +41,14 @@ export function clubDayOver(now: Date, user: { time_zone: string; drop_hour: num
   return today > dayKey || (today === dayKey && !inDropWindow(now, user.time_zone, user.drop_hour));
 }
 
+/**
+ * Whether a pick for everyone had reached someone before this member joined, so the others have moved past it.
+ * For a WHERE; `rec` is the recs row's alias and `user` is SQL for the member's id.
+ */
+export const startedBeforeJoinSql = (rec: string, user: string) =>
+  `(${rec}.to_user_id IS NULL AND EXISTS (SELECT 1 FROM deliveries f JOIN members j ON j.group_id = ${rec}.group_id AND j.user_id = ${user}
+     WHERE f.rec_id = ${rec}.id AND f.delivered_at < j.joined_at))`;
+
 /** The recs lined up for someone in a group that haven't reached them, oldest sender turn first. */
 export function pendingFor(db: DB, groupId: string, userId: string): PendingRec[] {
   return (
@@ -51,9 +63,10 @@ export function pendingFor(db: DB, groupId: string, userId: string): PendingRec[
            AND NOT EXISTS (
              SELECT 1 FROM deliveries d2 JOIN recs r2 ON r2.id = d2.rec_id
              WHERE d2.user_id = ? AND d2.group_id = r.group_id AND r2.album_id = r.album_id)
-           AND ${notBlockedSql('r.sender_id', '?')}`,
+           AND ${notBlockedSql('r.sender_id', '?')}
+           AND NOT ${startedBeforeJoinSql('r', '?')}`,
       )
-      .all(groupId, userId, userId, userId, userId, userId) as unknown as PendingRec[]
+      .all(groupId, userId, userId, userId, userId, userId, userId) as unknown as PendingRec[]
   );
 }
 
@@ -227,10 +240,29 @@ function nextFor(db: DB, groupId: string, userId: string, order: string[], only:
   return pickNextRec(pendingFor(db, groupId, userId).filter((p) => only(p.recId)), last, order)?.recId ?? null;
 }
 
+/** The pick for everyone that most recently started going out, of those a newcomer can have: their welcome album. */
+function latestFor(db: DB, groupId: string, userId: string): string | null {
+  const row = db
+    .prepare(
+      `SELECT r.id FROM recs r JOIN deliveries d ON d.rec_id = r.id
+       WHERE r.group_id = ? AND r.to_user_id IS NULL AND r.sender_id != ? AND r.withdrawn_at IS NULL
+         AND r.sender_id IN (SELECT user_id FROM members WHERE group_id = r.group_id)
+         AND NOT EXISTS (
+           SELECT 1 FROM deliveries d2 JOIN recs r2 ON r2.id = d2.rec_id
+           WHERE d2.user_id = ? AND d2.group_id = r.group_id AND r2.album_id = r.album_id)
+         AND ${notBlockedSql('r.sender_id', '?')}
+       GROUP BY r.id ORDER BY MIN(d.delivered_at) DESC LIMIT 1`,
+    )
+    .get(groupId, userId, userId, userId) as { id: string } | undefined;
+  return row?.id ?? null;
+}
+
 /**
  * Makes today's delivery for one member of one group if it's due and something is waiting. Returns its id.
  * `justJoined` lets a newcomer's first one arrive outside the drop window. Not where everyone gets the same
  * pick: its hour is the whole club's, and choosing one late would use up a day the others are finished with.
+ * Elsewhere, a newcomer with nothing waiting gets the welcome album (`latestFor`), even between album days:
+ * this is their one chance at it, and in a weekly club it's still the one the others are on.
  */
 export function deliverDue(db: DB, groupId: string, user: UserRow, now: Date, { justJoined = false } = {}): string | null {
   const open = inDropWindow(now, user.time_zone, user.drop_hour);
@@ -238,7 +270,10 @@ export function deliverDue(db: DB, groupId: string, user: UserRow, now: Date, { 
   const dayKey = albumDayKey(now, user.time_zone, user.drop_hour);
   const settings = groupSettings(db, groupId);
   // A paused club sends nothing and passes no turn: its queue is exactly as it was when it resumes.
-  if (!settings || settings.paused || !isDropDay(dayKey, settings.cadence, settings.weekly_day)) return null;
+  if (!settings || settings.paused) return null;
+  const dropDay = isDropDay(dayKey, settings.cadence, settings.weekly_day);
+  const welcome = justJoined && settings.mode !== 'club';
+  if (!dropDay && !welcome) return null;
   if (!open && settings.mode === 'club') return null;
   const taken = db.prepare('SELECT 1 FROM deliveries WHERE group_id = ? AND user_id = ? AND day_key = ? AND imported = 0').get(groupId, user.id, dayKey);
   if (taken) return null;
@@ -248,7 +283,11 @@ export function deliverDue(db: DB, groupId: string, user: UserRow, now: Date, { 
   const recId =
     settings.mode === 'club'
       ? (clubPickFor(db, groupId, user.id, dayKey, now) ?? nextFor(db, groupId, user.id, order, (id) => finishesFor(db, id, user.id)))
-      : nextFor(db, groupId, user.id, order);
+      : welcome && !pendingFor(db, groupId, user.id).length
+        ? latestFor(db, groupId, user.id)
+        : dropDay
+          ? nextFor(db, groupId, user.id, order)
+          : null;
   if (!recId) return null;
   const id = newId();
   const res = db

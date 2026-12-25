@@ -204,7 +204,7 @@ describe('reports for a group’s admins', () => {
 
   it("lists a report about an album that hasn't reached the admin, without what was written, until it does", async () => {
     const { t, a, b, c, g } = await trio();
-    t.clock.set('2026-12-01T13:00:00Z');
+    t.clock.set('2026-12-02T13:00:00Z');
     // Ana gets Cy's album today, so Ben's reaches Cy today and Ana tomorrow.
     await t.call('POST', '/recs', c.session, { groupId: g, albumId: await t.album('1001'), toUserId: a.id });
     const rec = (await t.call('POST', '/recs', b.session, { groupId: g, albumId: await t.album('1000'), note: 'something nasty' })).body.id;
@@ -220,7 +220,7 @@ describe('reports for a group’s admins', () => {
     expect(await open()).toMatchObject([held, held]);
     // Everything is in the email, which isn't part of the club.
     expect(t.mailer.sent.at(-1)!.text).toContain('and again');
-    t.clock.set('2026-12-02T13:00:00Z');
+    t.clock.set('2026-12-03T13:00:00Z');
     const { today } = (await t.call('GET', '/today', a.session)).body.groups[0];
     expect(today.album.title).toBe('In Rainbows');
     // It has reached Ana, who hasn't opened it: what was written could still say what it is.
