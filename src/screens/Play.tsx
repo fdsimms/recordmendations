@@ -13,6 +13,7 @@ import { wrapOn } from '../lib/wrapped';
 import { AlbumTheme, rememberedColors, statusBarOver, useAlbumColors, usePageLook } from '../ui/AlbumTheme';
 import { ErrorNote, Loading } from '../ui/kit';
 import { Page, type PlayerProps } from './PlayParts';
+import { ModalPlayerBars } from '../ui/PlayerBars';
 import { RecordPlayer } from './RecordPlayer';
 import { TapePlayer } from './TapePlayer';
 import { Tv } from './Tv';
@@ -31,6 +32,7 @@ export function PlayScreen() {
   return (
     <AlbumTheme colors={colors}>
       {data ? <Machine rec={data} me={me} start={start === '1'} onRated={(d) => setData({ ...data, myDelivery: d })} /> : <Page>{error ? <ErrorNote message={error} onRetry={reload} /> : <Loading />}</Page>}
+      <ModalPlayerBars />
     </AlbumTheme>
   );
 }

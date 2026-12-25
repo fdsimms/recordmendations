@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { cancelAnimation, Easing, type SharedValue, useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated';
-import { type Aim, aimAt, angleOf, nextSide, nextStep, REST, type Spot } from '../../../shared/turntable';
+import { type Aim, aimAt, angleOf, nextStep, REST, type Spot } from '../../../shared/turntable';
 import type { DeckSource } from '../../lib/deckSource';
 import { thump } from '../../lib/haptics';
 import { useReduceMotion } from '../../lib/useReduceMotion';
@@ -50,8 +50,8 @@ export interface Deck extends View {
   flip: SharedValue<number>;
   spin: SharedValue<number>;
   toggle: () => void;
-  playAt: (t: number) => void;
-  turnOver: () => void;
+  /** Plays from that second of a side (the one that's up, by default), turning the record over first if need be. */
+  playAt: (t: number, side?: number) => void;
   grab: () => boolean;
   drag: (angle: number) => void;
   drop: () => void;
@@ -308,18 +308,8 @@ export function useDeck(source: DeckSource, startOnOpen: boolean): Deck {
       if (v.on) pause();
       else play(v.ended ? { side: 0, t: 0 } : { side: v.side, t: v.t });
     },
-    playAt: (t) => {
-      if (!live.current.turning) play({ side: live.current.side, t });
-    },
-    turnOver: () => {
-      const v = live.current;
-      if (v.turning || v.held) return;
-      placed.current = true;
-      const side = nextSide(src.current.sides, v.side);
-      silence();
-      turnTo(side, () => {
-        if (v.on) play({ side, t: 0 });
-      });
+    playAt: (t, side = live.current.side) => {
+      if (!live.current.turning) play({ side, t });
     },
     grab: () => {
       if (live.current.turning) return false;

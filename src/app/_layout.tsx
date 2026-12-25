@@ -17,8 +17,7 @@ import { PageStatusBar, PageTheme } from '../ui/AlbumTheme';
 import { AppearanceProvider, useScheme } from '../ui/appearance';
 import { CloseButton, pushedPage } from '../ui/CloseButton';
 import { ConfirmHost } from '../ui/ConfirmDialog';
-import { AppleMiniPlayer } from '../ui/AppleMiniPlayer';
-import { MiniPlayer } from '../ui/MiniPlayer';
+import { PlayerBars } from '../ui/PlayerBars';
 import { ToastHost } from '../ui/Toast';
 import { FlightHost } from '../ui/wrap/Flight';
 import { font, useColors } from '../ui/theme';
@@ -112,8 +111,7 @@ function ThemedRoot() {
             <PageStatusBar fallback={dark ? 'light' : 'dark'} />
             <RootStack />
             <PageTheme>
-              <MiniPlayer />
-              <AppleMiniPlayer />
+              <PlayerBars />
             </PageTheme>
           </PlayerProvider>
         </SessionProvider>

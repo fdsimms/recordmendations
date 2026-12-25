@@ -73,9 +73,6 @@ export function sidesOf(tracks: Pick<Track, 'disc' | 'ms'>[]): Side[] {
 /** "A", "B", and on through a box set. */
 export const sideName = (side: number) => (side < 26 ? String.fromCharCode(65 + side) : String(side + 1));
 
-/** The side after this one, back to the first after the last. */
-export const nextSide = (sides: Side[], side: number) => (side + 1) % sides.length;
-
 /** The song under the needle at that second of the side. */
 export function songAt(side: Side, t: number): SideSong {
   return side.songs.findLast((s) => s.at <= t) ?? side.songs[0];
