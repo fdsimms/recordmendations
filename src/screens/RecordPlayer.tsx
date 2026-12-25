@@ -118,7 +118,7 @@ function SideSongs({ rec, deck, source }: { rec: RecDetail; deck: Deck; source: 
                     {t.title}
                   </T>
                   <T v="small" soft style={{ fontVariant: ['tabular-nums'] }}>
-                    {now ? (length ? `${into} of ${length}` : into) : length}
+                    {now ? (length ? `${into} / ${length}` : into) : length}
                   </T>
                   {now ? <View style={{ position: 'absolute', left: 0, bottom: 0, height: 3, width: `${Math.min(1, Math.max(0, (deck.t - s.at) / s.length)) * 100}%`, backgroundColor: c.titleMark }} /> : null}
                 </Pressable>
