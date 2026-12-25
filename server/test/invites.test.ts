@@ -24,6 +24,29 @@ describe('an invite link before signing in', () => {
   });
 });
 
+describe('the sign-in email someone asked for from an invite', () => {
+  const linkIn = (t: ReturnType<typeof setup>) => /https:\S+signin\?\S+/.exec(t.mailer.sent.at(-1)!.text)![0];
+
+  it('carries the invite, for when it opens in another browser', async () => {
+    const t = setup();
+    const ana = await t.person('Ana');
+    const g = (await t.call('POST', '/groups', ana.session, { name: 'Record Club' })).body;
+    await t.call('POST', '/auth/code', undefined, { email: 'ben@example.com', invite: g.inviteCode.toLowerCase() });
+    const link = new URL(linkIn(t));
+    expect(link.searchParams.get('invite')).toBe(g.inviteCode);
+    expect((await t.call('POST', '/auth/verify', undefined, { token: link.searchParams.get('token') })).status).toBe(200);
+    expect(t.mailer.sent.at(-1)!.html).toContain(`&amp;invite=${g.inviteCode}`);
+  });
+
+  it('leaves out an invite that opens nothing, or none at all', async () => {
+    const t = setup();
+    for (const invite of ['NOPE2345', 'x'.repeat(5000), '&next=evil', null, undefined]) {
+      await t.call('POST', '/auth/code', undefined, { email: `p${t.mailer.sent.length}@example.com`, invite });
+      expect(linkIn(t)).not.toContain('invite');
+    }
+  });
+});
+
 describe("a club's invite link when someone is out of it", () => {
   async function club() {
     const t = setup();

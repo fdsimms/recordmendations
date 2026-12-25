@@ -3,9 +3,9 @@ import { importAirtable, parseCsv, readAirtableCsv } from '../src/importer.ts';
 import { setup } from './helpers.ts';
 
 const CSV = `Title,Genre,Artist,Recommendee,Spotify link,Spotify ID,Release Date,Recommend Date,Listened?,Number of Tracks,Spotify Popularity,Review
-In Rainbows,"art rock, alternative",Radiohead,Brittany,https://open.spotify.com/album/5vkqYmiPBYLaalcmjujWxK?si=a,5vkqYmiPBYLaalcmjujWxK,10/10/2007,4/24/2020,checked,10,70,"Loved it, ""Reckoner"" especially"
+In Rainbows,"art rock, alternative",Radiohead,Maya,https://open.spotify.com/album/5vkqYmiPBYLaalcmjujWxK?si=a,5vkqYmiPBYLaalcmjujWxK,10/10/2007,4/24/2020,checked,10,70,"Loved it, ""Reckoner"" especially"
 Blue,folk,Joni Mitchell,Frankie,,,6/22/1971,4/24/2020,,10,60,
-Discovery,,Daft Punk,Brittany,,,3/12/2001,4/25/2020,,14,70,
+Discovery,,Daft Punk,Maya,,,3/12/2001,4/25/2020,,14,70,
 ,,,,,,,,,,,
 `;
 
@@ -19,7 +19,7 @@ describe('importing the old Airtable table', () => {
 
   it('reads the old app’s columns', () => {
     const { rows, people, skipped } = readAirtableCsv(CSV);
-    expect(people).toEqual(['Brittany', 'Frankie']);
+    expect(people).toEqual(['Maya', 'Frankie']);
     expect(skipped).toBe(0);
     expect(rows[0]).toMatchObject({ dayKey: '2020-04-24', spotifyId: '5vkqYmiPBYLaalcmjujWxK', year: 2007, genre: 'art rock', listened: true, review: 'Loved it, "Reckoner" especially' });
   });
@@ -27,18 +27,18 @@ describe('importing the old Airtable table', () => {
   it('imports into a pair once, alongside the one-a-day rule', async () => {
     const t = setup();
     const f = await t.person('Frankie');
-    const b = await t.person('Brittany');
-    const g = await t.group('Us', [f, b]);
-    const people = { Frankie: f.id, Brittany: b.id };
+    const m = await t.person('Maya');
+    const g = await t.group('Us', [f, m]);
+    const people = { Frankie: f.id, Maya: m.id };
     expect(importAirtable(t.db, g, CSV, people, t.clock.now())).toEqual({ added: 3, skipped: 0, alreadyThere: 0 });
     expect(importAirtable(t.db, g, CSV, people, t.clock.now()).added).toBe(0);
-    const history = (await t.call('GET', '/history', b.session)).body;
+    const history = (await t.call('GET', '/history', m.session)).body;
     expect(history.filter((h: any) => h.direction === 'received').map((h: any) => [h.album.title, h.from.name, h.dayKey])).toEqual([
       ['Discovery', 'Frankie', '2020-04-25'],
       ['In Rainbows', 'Frankie', '2020-04-24'],
     ]);
     // Imported history doesn't count as today's album, nor clutter Today's backlog.
-    const today = (await t.call('GET', '/today', b.session)).body;
+    const today = (await t.call('GET', '/today', m.session)).body;
     expect(today.backlog).toEqual([]);
     expect(t.pusher.sent.filter((p) => p.title.startsWith("Today's album"))).toEqual([]);
   });
@@ -47,7 +47,7 @@ describe('importing the old Airtable table', () => {
     const t = setup();
     const f = await t.person('Frankie');
     const g = await t.group('Us', [f]);
-    expect(() => importAirtable(t.db, g, CSV, { Frankie: f.id }, t.clock.now())).toThrow('Say who "Brittany" is in this club.');
+    expect(() => importAirtable(t.db, g, CSV, { Frankie: f.id }, t.clock.now())).toThrow('Say who "Maya" is in this club.');
   });
 });
 
@@ -56,11 +56,11 @@ describe('filling in imported albums', () => {
     const { enrichAlbums } = await import('../src/importer.ts');
     const t = setup();
     const f = await t.person('Frankie');
-    const b = await t.person('Brittany');
-    const g = await t.group('Us', [f, b]);
+    const m = await t.person('Maya');
+    const g = await t.group('Us', [f, m]);
     // In Rainbows (FakeMusic's 1000) is already stored from a new-style send.
-    await t.call('POST', '/recs', f.session, { groupId: g, albumId: await t.album('1000'), toUserId: b.id });
-    importAirtable(t.db, g, CSV, { Frankie: f.id, Brittany: b.id }, t.clock.now());
+    await t.call('POST', '/recs', f.session, { groupId: g, albumId: await t.album('1000'), toUserId: m.id });
+    importAirtable(t.db, g, CSV, { Frankie: f.id, Maya: m.id }, t.clock.now());
     await enrichAlbums(t.ctx, 10);
     const rows = t.db.prepare('SELECT title, apple_id, artwork_url, links FROM albums ORDER BY title').all() as { title: string; apple_id: string | null; artwork_url: string | null; links: string }[];
     expect(rows.map((r) => r.title)).toEqual(['Blue', 'Discovery', 'In Rainbows']);
@@ -74,9 +74,9 @@ describe('filling in imported albums', () => {
     const { HttpError } = await import('../src/errors.ts');
     const t = setup();
     const f = await t.person('Frankie');
-    const b = await t.person('Brittany');
-    const g = await t.group('Us', [f, b]);
-    importAirtable(t.db, g, CSV, { Frankie: f.id, Brittany: b.id }, t.clock.now());
+    const m = await t.person('Maya');
+    const g = await t.group('Us', [f, m]);
+    importAirtable(t.db, g, CSV, { Frankie: f.id, Maya: m.id }, t.clock.now());
     const search = t.music.search.bind(t.music);
     t.music.search = async () => {
       throw new HttpError(503, 'busy');

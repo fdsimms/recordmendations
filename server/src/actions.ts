@@ -291,13 +291,20 @@ export function invitePreview(db: DB, code: unknown) {
   return { groupId: g.id, name: g.name, members: people };
 }
 
-export function joinGroup(db: DB, user: UserRow, code: unknown, now: Date): string {
+/** An invite code in its plain form if it still opens a club, else null. */
+export function liveInviteCode(db: DB, raw: unknown): string | null {
+  const code = normalizeInviteCode(raw);
+  return db.prepare('SELECT 1 FROM groups WHERE invite_code = ?').get(code) ? code : null;
+}
+
+/** `joined` is false for someone who was already in the club and opened its invite again. */
+export function joinGroup(db: DB, user: UserRow, code: unknown, now: Date): { groupId: string; joined: boolean } {
   const { groupId } = invitePreview(db, code);
-  if (isMember(db, groupId, user.id)) return groupId;
+  if (isMember(db, groupId, user.id)) return { groupId, joined: false };
   const { n } = db.prepare('SELECT COUNT(*) AS n FROM members WHERE group_id = ?').get(groupId) as { n: number };
   if (n >= GROUP_MEMBERS_MAX) throw new HttpError(409, `That club is full (${GROUP_MEMBERS_MAX} people).`);
   db.prepare('INSERT INTO members (group_id, user_id, joined_at) VALUES (?, ?, ?)').run(groupId, user.id, iso(now));
-  return groupId;
+  return { groupId, joined: true };
 }
 
 /**

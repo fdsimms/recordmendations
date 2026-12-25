@@ -7,7 +7,7 @@
   publish = "."
   command = ""
 
-# Every old address (/, /frankie, /brittany) goes to the new app's front door.
+# Every old address (/ and each person's page) goes to the new app's front door.
 [[redirects]]
   from = "/*"
   to = "https://recordmendations.com/"

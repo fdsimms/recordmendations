@@ -175,10 +175,25 @@ function myReviewFrom(db: DB, d: DeliveryRow): Review {
   return { ...r, rating: usesRatings(db, d.group_id) ? draft.rating : null, note: draft.note, favoriteTracks: draft.favoriteTracks };
 }
 
+/**
+ * The one person a pick is for, or null when it's for several. One lined up before anyone else was in the club
+ * is kept as "for everyone", so whoever joins gets it. While there's only one person it could be for, it's theirs,
+ * and is never described to them as something sent to everyone.
+ */
+function onlyFor(db: DB, rec: { id: string; group_id: string; sender_id: string; to_user_id: string | null }): Person | null {
+  if (rec.to_user_id) return person(db, rec.to_user_id);
+  const people = db
+    .prepare('SELECT user_id FROM members WHERE group_id = $group AND user_id != $sender UNION SELECT user_id FROM deliveries WHERE rec_id = $rec LIMIT 2')
+    .all({ $group: rec.group_id, $sender: rec.sender_id, $rec: rec.id }) as { user_id: string }[];
+  return people.length === 1 ? person(db, people[0].user_id) : null;
+}
+
 export function deliveryView(db: DB, d: DeliveryRow): Delivery {
   const rec = db
     .prepare('SELECT r.*, g.name AS group_name, EXISTS (SELECT 1 FROM club_days c WHERE c.rec_id = r.id) AS club FROM recs r JOIN groups g ON g.id = r.group_id WHERE r.id = ?')
     .get(d.rec_id) as {
+    id: string;
+    group_id: string;
     club: number;
     sender_id: string;
     album_id: string;
@@ -205,7 +220,7 @@ export function deliveryView(db: DB, d: DeliveryRow): Delivery {
     note: rec.note,
     meaning: rec.meaning,
     favoriteTracks: JSON.parse(rec.favorite_tracks) as string[],
-    toEveryone: rec.to_user_id === null,
+    toEveryone: !onlyFor(db, rec),
     club: !!rec.club,
     ratings: usesRatings(db, d.group_id),
     album: getAlbum(db, rec.album_id),
@@ -423,7 +438,7 @@ export function queueView(db: DB, userId: string, now: Date): QueuedRec[] {
       note: r.note,
       meaning: r.meaning,
       favoriteTracks: JSON.parse(r.favorite_tracks) as string[],
-      to: r.to_user_id ? person(db, r.to_user_id) : null,
+      to: onlyFor(db, r),
       position: r.position,
       createdAt: r.created_at,
       deliveredTo: delivered,
@@ -492,7 +507,7 @@ export function recDetail(db: DB, recId: string, viewer: string, now: Date): Rec
     groupId: rec.group_id,
     groupName: group.name,
     from: person(db, rec.sender_id),
-    to: rec.to_user_id ? person(db, rec.to_user_id) : null,
+    to: onlyFor(db, rec),
     note: rec.note,
     meaning: rec.meaning,
     favoriteTracks: JSON.parse(rec.favorite_tracks) as string[],
@@ -548,7 +563,7 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
       groupName: d.group_name,
       album: { id: a.id, kind: a.kind, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, year: a.year },
       from: person(db, d.sender_id),
-      to: d.to_user_id ? person(db, d.to_user_id) : null,
+      to: onlyFor(db, { ...d, id: d.rec_id }),
       ratings: [{ who: person(db, userId), rating: usesRatings(db, d.group_id) ? d.rating : null, listened: !!d.listened_at, review: shelfReview(d, a.tracks) }],
       otherRatings: usesRatings(db, d.group_id) ? others.map((o) => ({ who: person(db, o.user_id), rating: o.rating as number, review: shelfReview(o, a.tracks) })) : [],
       ratingsOn: usesRatings(db, d.group_id),
@@ -576,7 +591,7 @@ export function historyView(db: DB, userId: string, opts: { groupId?: string; pe
       groupName: r.group_name,
       album: { id: a.id, kind: a.kind, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, year: a.year },
       from: person(db, userId),
-      to: r.to_user_id ? person(db, r.to_user_id) : null,
+      to: onlyFor(db, r),
       ratings: visibleDs.map((d) => ({ who: person(db, d.user_id), rating: usesRatings(db, r.group_id) ? d.rating : null, listened: !!d.listened_at, review: shelfReview(d, a.tracks) })),
       otherRatings: [],
       ratingsOn: usesRatings(db, r.group_id),

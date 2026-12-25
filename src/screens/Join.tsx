@@ -121,7 +121,7 @@ export function JoinScreen() {
               </Row>
             ))}
           </View>
-          <T soft>You'll each line up albums for the others, and one arrives for you each day.</T>
+          <T soft>You'll line up albums for each other, and one arrives for you each day.</T>
           <Button label={`Join ${preview.name}`} onPress={() => void join()} busy={busy} />
           <Button
             label="Not now"

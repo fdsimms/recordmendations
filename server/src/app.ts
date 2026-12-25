@@ -86,7 +86,9 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     if (isReviewEmail(ctx.review, email)) return c.json({ ok: true });
     allowCode(recent, { email, caller: caller(c), ...mayRequestCode(db, ctx.signups, email, b.invite) }, ctx.now());
     const { code, token } = issueCode(db, email, ctx.now());
-    const link = `${ctx.webUrl}signin?token=${encodeURIComponent(token)}`;
+    // The email can open in another browser (a mail app's own), which never saw the invite they came from.
+    const invite = act.liveInviteCode(db, b.invite);
+    const link = `${ctx.webUrl}signin?token=${encodeURIComponent(token)}${invite ? `&invite=${invite}` : ''}`;
     await ctx.mailer.send({
       to: email,
       subject: `${code} is your Recordmendations code`,
@@ -226,9 +228,9 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
   app.get('/invites/:code', (c) => c.json(act.invitePreview(db, c.req.param('code'))));
   app.post('/invites/:code/join', async (c) => {
     const user = c.get('user');
-    const groupId = act.joinGroup(db, user, c.req.param('code'), ctx.now());
+    const { groupId, joined } = act.joinGroup(db, user, c.req.param('code'), ctx.now());
     // Someone may already have an album waiting for the group's newcomer.
-    const fresh = deliverDue(db, groupId, user, ctx.now());
+    const fresh = deliverDue(db, groupId, user, ctx.now(), { justJoined: joined });
     if (fresh) await announce(ctx, [fresh], user.id);
     return c.json({ groupId });
   });

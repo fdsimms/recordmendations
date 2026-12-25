@@ -6,7 +6,9 @@
  *
  * An album only arrives during the drop window, the first 11 hours after someone's drop hour (7 AM
  * to 6 PM by default). An album queued in the evening for someone who has nothing yet today waits
- * for the morning, instead of landing at 10 PM and leaving the next day empty.
+ * for the morning, instead of landing at 10 PM and leaving the next day empty. The exception is someone
+ * who has just joined: if an album is waiting for them it arrives then, whatever the hour, so the first
+ * thing they see isn't an empty page.
  */
 import { hasBlocked, notBlockedSql } from './blocks.ts';
 import { albumDayKey, isDropDay, wallClock, type Cadence } from '../../shared/day.ts';
@@ -147,13 +149,19 @@ export function clubPick(db: DB, groupId: string, dayKey: string, now: Date): st
   return (db.prepare('SELECT rec_id FROM club_days WHERE group_id = ? AND day_key = ?').get(groupId, dayKey) as { rec_id: string }).rec_id;
 }
 
-/** Makes today's delivery for one member of one group if it's due and something is waiting. Returns its id. */
-export function deliverDue(db: DB, groupId: string, user: UserRow, now: Date): string | null {
-  if (!inDropWindow(now, user.time_zone, user.drop_hour)) return null;
+/**
+ * Makes today's delivery for one member of one group if it's due and something is waiting. Returns its id.
+ * `justJoined` lets a newcomer's first one arrive outside the drop window. Not where everyone gets the same
+ * pick: its hour is the whole club's, and choosing one late would use up a day the others are finished with.
+ */
+export function deliverDue(db: DB, groupId: string, user: UserRow, now: Date, { justJoined = false } = {}): string | null {
+  const open = inDropWindow(now, user.time_zone, user.drop_hour);
+  if (!open && !justJoined) return null;
   const dayKey = albumDayKey(now, user.time_zone, user.drop_hour);
   const settings = groupSettings(db, groupId);
   // A paused club sends nothing and passes no turn: its queue is exactly as it was when it resumes.
   if (!settings || settings.paused || !isDropDay(dayKey, settings.cadence, settings.weekly_day)) return null;
+  if (!open && settings.mode === 'club') return null;
   const taken = db.prepare('SELECT 1 FROM deliveries WHERE group_id = ? AND user_id = ? AND day_key = ? AND imported = 0').get(groupId, user.id, dayKey);
   if (taken) return null;
   const order = memberOrder(db, groupId);
