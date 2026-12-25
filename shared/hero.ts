@@ -1,17 +1,6 @@
 /**
- * How the cover that fills the top of Today and an album's page is sized, and the title marked over
- * its bottom edge. Pure, so the rules are tested; the screens only pass the window's size.
+ * How big the title marked over the bottom edge of an album's cover is. Pure, so the rules are tested.
  */
-
-/** Everything between the cover and the bottom of the window that should show without scrolling: the title, a short note, the play button and the tab bar. */
-export const HERO_BELOW = 480;
-/** The least of a cover that's still that cover: a short window crops a strip off its top and bottom, no more. */
-export const HERO_CROP = 0.8;
-
-/** The cover's height on Today: square where there's room, so the play button is above the tab bar. */
-export function heroCoverHeight(width: number, windowHeight: number): number {
-  return Math.round(Math.min(width, Math.max(width * HERO_CROP, windowHeight - HERO_BELOW)));
-}
 
 /** About how wide a character is in the marks' narrow bold cut, as a share of its size. */
 function charEm(ch: string): number {

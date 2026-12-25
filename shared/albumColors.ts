@@ -1,5 +1,5 @@
 /**
- * The colors a page takes from its album's cover (Today and the album's own page). The server reads
+ * The colors a page takes from its album's cover (the album's own page, and its card on Today). The server reads
  * the cover once (server/src/coverColors.ts) and stores what it found as `CoverColors`: the cover's
  * main colors and how much of it each covers. This turns those into every color the page needs, for
  * light and for dark, so the rules can change without reading any cover again.
