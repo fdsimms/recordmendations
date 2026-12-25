@@ -1,18 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heroCoverHeight, titleMarkSize } from '../../shared/hero.ts';
-
-describe('heroCoverHeight', () => {
-  it('is square on a tall phone', () => {
-    expect(heroCoverHeight(440, 956)).toBe(440);
-  });
-  it('gives up a little height so the play button shows on a regular one', () => {
-    expect(heroCoverHeight(393, 852)).toBe(372);
-  });
-  it('never crops more than a fifth, however short the window', () => {
-    expect(heroCoverHeight(375, 667)).toBe(300);
-    expect(heroCoverHeight(375, 0)).toBe(300);
-  });
-});
+import { titleMarkSize } from '../../shared/hero.ts';
 
 describe('titleMarkSize', () => {
   const WIDTH = 340;

@@ -11,7 +11,7 @@ import { useScheme } from './appearance';
  * colors it used behind titles (mint) and artists (pink). Highlights always carry dark ink, in both
  * themes, since they're bright in both.
  *
- * Today and an album's own page are drawn in the cover's colors instead: `AlbumTheme` replaces the
+ * Today's cards and an album's own page are drawn in the cover's colors instead: `AlbumTheme` replaces the
  * tokens below for everything inside it (shared/albumColors.ts makes them), so a component only ever
  * asks `useColors`.
  */
@@ -101,7 +101,7 @@ const dark: typeof light = {
   // The cover gets a light hairline, and its glow is stronger than in light, where a shadow would vanish.
   artEdge: 'rgba(255, 255, 255, 0.18)',
   coverGlowOpacity: 0.8,
-  // Text sits right on this one (Today's date and labels), so a white cover must leave ink readable over it.
+  // Text sits right on this one (an album page's labels), so a white cover must leave ink readable over it.
   ambientOpacity: 0.35,
   ambientBlend: 'normal',
   scrim: 'rgba(0, 0, 0, 0.6)',
