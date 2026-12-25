@@ -330,7 +330,7 @@ function Queue({ place }: { place?: 'top' | 'bottom' }) {
             <Icon name="queue" size={18} color={c.accent} />
             <T v="heading">Nothing lined up yet</T>
           </Row>
-          <T soft>Find something that you think they'll love. It waits here until it's someone's album of the day, and you can change the order or take it out until then.</T>
+          <T soft>Your picks wait here until their day comes. You can reorder or remove them before then.</T>
         </Card>
       </Section>
     );
