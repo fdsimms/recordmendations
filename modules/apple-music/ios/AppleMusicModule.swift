@@ -308,14 +308,15 @@ private enum PlaybackInfo {
   }
 
   /// The album this entry is from, or the last one known while the player is still finding the song.
-  static func nowOn(_ entry: MusicPlayer.Queue.Entry) -> String {
+  /// Write `MusicKit.MusicPlayer`, never `MusicPlayer` alone: AudioToolbox has one too, and the build fails.
+  static func nowOn(_ entry: MusicKit.MusicPlayer.Queue.Entry) -> String {
     lock.withLock {
       albumId = find(entry) ?? albumId
       return albumId
     }
   }
 
-  static func album(of entry: MusicPlayer.Queue.Entry) -> String? {
+  static func album(of entry: MusicKit.MusicPlayer.Queue.Entry) -> String? {
     lock.withLock { find(entry) }
   }
 
@@ -324,7 +325,7 @@ private enum PlaybackInfo {
     byTitle[album.title] = id
   }
 
-  private static func find(_ entry: MusicPlayer.Queue.Entry) -> String? {
+  private static func find(_ entry: MusicKit.MusicPlayer.Queue.Entry) -> String? {
     guard let item = entry.item else {
       return entry.transientItem.flatMap { bySong[$0.id.rawValue] }
     }
