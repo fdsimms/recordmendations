@@ -548,7 +548,7 @@ function Comments({ rec, onChange, pin, onClearPin }: { rec: RecDetail; onChange
       {rec.canPost !== false ? (
         <>
           {pin !== null ? <PinnedMoment recId={rec.id} at={pin} onRemove={onClearPin} /> : null}
-          <Field value={body} onChangeText={setBody} placeholder={rec.from.id === me.id ? 'Ask what they thought' : `Say something to ${rec.from.name}`} multiline maxLength={COMMENT_MAX} error={error} style={{ minHeight: 56 }} />
+          <Field value={body} onChangeText={setBody} placeholder={rec.from.id === me.id ? 'Add a comment' : `Say something to ${rec.from.name}`} multiline maxLength={COMMENT_MAX} error={error} style={{ minHeight: 56 }} />
           <Row>
             <Button label="Send" small icon="send" onPress={() => void send()} busy={busy} disabled={!body.trim() && pin === null} />
           </Row>
