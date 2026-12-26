@@ -12,7 +12,7 @@ import type { UserRow } from './auth.ts';
 import type { Ctx } from './context.ts';
 import { type DB, iso } from './db.ts';
 import { memberOrder } from './drops.ts';
-import { layout } from './mail.ts';
+import { layout, sendLater } from './mail.ts';
 import { pushTo } from './push.ts';
 import { displayName, goingOut, linedUp, parseShares } from './views.ts';
 
@@ -138,20 +138,16 @@ export async function sendNudges(ctx: Ctx, now: Date) {
     const user = ctx.db.prepare('SELECT email, email_drops FROM users WHERE id = ?').get(n.userId) as { email: string; email_drops: number };
     if (!user.email_drops) continue;
     const url = `${ctx.webUrl}send?groupId=${n.groupId}`;
-    try {
-      await ctx.mailer.send({
-        to: user.email,
-        subject: n.title,
-        text: `${n.body}\n\nPick one: ${url}\n\nTo stop these reminders, turn off "Remind me when it's my pick" in the app's Settings.`,
-        html: layout({
-          heading: n.title,
-          lines: [n.body],
-          button: { label: 'Pick one', url },
-          footer: `To stop these reminders, turn off "Remind me when it's my pick" in the app's Settings.`,
-        }),
-      });
-    } catch (e) {
-      console.error('nudge email failed', e);
-    }
+    sendLater(ctx.mailer, 'nudge', {
+      to: user.email,
+      subject: n.title,
+      text: `${n.body}\n\nPick one: ${url}\n\nTo stop these reminders, turn off "Remind me when it's my pick" in the app's Settings.`,
+      html: layout({
+        heading: n.title,
+        lines: [n.body],
+        button: { label: 'Pick one', url },
+        footer: `To stop these reminders, turn off "Remind me when it's my pick" in the app's Settings.`,
+      }),
+    });
   }
 }
