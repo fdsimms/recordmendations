@@ -24,7 +24,7 @@ import { type DB, iso, newId } from './db.ts';
 import type { UserRow } from './auth.ts';
 import { getAlbum } from './albums.ts';
 import { pushTo } from './push.ts';
-import { layout } from './mail.ts';
+import { layout, sendLater } from './mail.ts';
 
 const STOP_EMAILS = 'To stop these emails, turn off "Email me when one arrives" in the app\'s Settings.';
 
@@ -365,16 +365,12 @@ export async function announce(ctx: Ctx, deliveryIds: string[], quietFor?: strin
         ...(d.note ? [`"${d.note}"`] : []),
         "It's wrapped. Open it in Recordmendations to see what it is.",
       ];
-      try {
-        await ctx.mailer.send({
-          to: user.email,
-          subject: club ? `Today's ${noun} in ${d.group_name} is here` : `Today's ${noun} from ${sender} is here`,
-          text: `${lines.join('\n\n')}\n\nOpen it: ${appUrl}\n\n${STOP_EMAILS}`,
-          html: layout({ heading: club ? `${sender}'s pick is here` : `From ${sender}`, lines, button: { label: 'Open it', url: appUrl }, footer: STOP_EMAILS }),
-        });
-      } catch (e) {
-        console.error('drop email failed', e);
-      }
+      sendLater(ctx.mailer, 'drop', {
+        to: user.email,
+        subject: club ? `Today's ${noun} in ${d.group_name} is here` : `Today's ${noun} from ${sender} is here`,
+        text: `${lines.join('\n\n')}\n\nOpen it: ${appUrl}\n\n${STOP_EMAILS}`,
+        html: layout({ heading: club ? `${sender}'s pick is here` : `From ${sender}`, lines, button: { label: 'Open it', url: appUrl }, footer: STOP_EMAILS }),
+      });
     } else if (user.email_drops) {
       const podcastService = (user.podcast_service as PodcastService | null) ?? defaultPodcastService(user.service as Service);
       const open: { url: string; showOnly?: boolean; hint?: string } = web ? { url: album.links.other ?? '', showOnly: false } : episode ? episodeLinkFor(podcastService, album) : linkFor(user.service as Service, album);
@@ -391,22 +387,18 @@ export async function announce(ctx: Ctx, deliveryIds: string[], quietFor?: strin
       if (open.hint) lines.push(open.hint);
       // Any device can play an episode's audio file, app or no app.
       if (episode && album.links.audio) lines.push(`Or play it in your browser: ${album.links.audio}`);
-      try {
-        await ctx.mailer.send({
-          to: user.email,
-          subject: `Today's ${noun}: ${what}`,
-          text: `${lines.join('\n\n')}\n\nRate it and leave a note: ${appUrl}\n\n${STOP_EMAILS}`,
-          html: layout({
-            heading: `${album.title}`,
-            lines: [album.kind === 'album' ? `by ${album.artist}` : `from ${album.artist}`, ...lines.slice(0, d.note ? 2 : 1), ...(open.hint ? [open.hint] : []), ...(episode && album.links.audio ? [`Or play it in your browser: ${album.links.audio}`] : [])],
-            image: album.artworkUrl,
-            button: { label: web ? action : `${open.showOnly ? 'Open the show' : 'Open'} in ${appName}`, url: open.url },
-            footer: `Rate it and leave a note at ${appUrl}. ${STOP_EMAILS}`,
-          }),
-        });
-      } catch (e) {
-        console.error('drop email failed', e);
-      }
+      sendLater(ctx.mailer, 'drop', {
+        to: user.email,
+        subject: `Today's ${noun}: ${what}`,
+        text: `${lines.join('\n\n')}\n\nRate it and leave a note: ${appUrl}\n\n${STOP_EMAILS}`,
+        html: layout({
+          heading: `${album.title}`,
+          lines: [album.kind === 'album' ? `by ${album.artist}` : `from ${album.artist}`, ...lines.slice(0, d.note ? 2 : 1), ...(open.hint ? [open.hint] : []), ...(episode && album.links.audio ? [`Or play it in your browser: ${album.links.audio}`] : [])],
+          image: album.artworkUrl,
+          button: { label: web ? action : `${open.showOnly ? 'Open the show' : 'Open'} in ${appName}`, url: open.url },
+          footer: `Rate it and leave a note at ${appUrl}. ${STOP_EMAILS}`,
+        }),
+      });
     }
   }
 }

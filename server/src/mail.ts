@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 export interface Email {
   to: string;
   subject: string;
@@ -9,22 +11,74 @@ export interface Mailer {
   send(email: Email): Promise<void>;
 }
 
-/** Sends through Resend's HTTP API (https://resend.com/docs/api-reference/emails/send-email). */
+/** Sends an email nobody waits for. `what` is the kind it is ("drop"), for the server's log when it fails. */
+export function sendLater(mailer: Mailer, what: string, email: Email) {
+  mailer.send(email).catch((e: unknown) => console.error(`${what} email failed`, e));
+}
+
+/** How far apart emails go, so many at once (everyone's album at the drop hour) stay under the 10 requests a second Resend takes from one account. */
+const GAP_MS = 125;
+/** Tries for an email Resend didn't answer about, or had a problem with. */
+const TRIES = 3;
+/** The longest one waits for Resend to take more. Told to wait longer than this, the day's limit is probably used up. */
+const LONGEST_WAIT_MS = 60_000;
+
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/**
+ * Sends through Resend's HTTP API (https://resend.com/docs/api-reference/emails/send-email). Emails wait in line, and one
+ * it doesn't take is tried again: a day's album and a reminder are noted as sent before they go (`notified_at`,
+ * `nudges_sent`), so one that's lost is lost for good. That can take a minute, so only the sign-in code's sender waits for it.
+ */
 export class ResendMailer implements Mailer {
   apiKey: string;
   from: string;
+  line: Promise<void> = Promise.resolve();
+  nextAt = 0;
   constructor(apiKey: string, from: string) {
     this.apiKey = apiKey;
     this.from = from;
   }
-  async send(email: Email) {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: this.from, to: [email.to], subject: email.subject, text: email.text, html: email.html }),
-      signal: AbortSignal.timeout(10_000),
+  /** Resolves when it's this email's turn. */
+  turn(): Promise<void> {
+    this.line = this.line.then(async () => {
+      while (Date.now() < this.nextAt) await sleep(this.nextAt - Date.now());
+      this.nextAt = Date.now() + GAP_MS;
     });
-    if (!res.ok) throw new Error(`Resend answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    return this.line;
+  }
+  async send(email: Email) {
+    const started = Date.now();
+    // The same for every try, so one that went out before its answer was lost isn't sent twice.
+    const key = randomUUID();
+    let tries = 0;
+    for (;;) {
+      await this.turn();
+      let res: Response;
+      try {
+        res = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': key },
+          body: JSON.stringify({ from: this.from, to: [email.to], subject: email.subject, text: email.text, html: email.html }),
+          signal: AbortSignal.timeout(10_000),
+        });
+      } catch (e) {
+        if (++tries >= TRIES) throw e;
+        await sleep(tries * 1000);
+        continue;
+      }
+      if (res.ok) return;
+      const problem = new Error(`Resend answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      if (res.status === 429) {
+        // Too many: everyone in line waits, or they'd be refused too.
+        const wait = (Number(res.headers.get('retry-after')) || 1) * 1000;
+        if (Date.now() + wait - started > LONGEST_WAIT_MS) throw problem;
+        this.nextAt = Math.max(this.nextAt, Date.now() + wait);
+      } else {
+        if (res.status < 500 || ++tries >= TRIES) throw problem;
+        await sleep(tries * 1000);
+      }
+    }
   }
 }
 

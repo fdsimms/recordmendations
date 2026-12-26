@@ -10,6 +10,7 @@ import type { Ctx } from './context.ts';
 import { type DB, iso, newId } from './db.ts';
 import { HttpError, notFound } from './errors.ts';
 import { hasBlocked } from './blocks.ts';
+import { sendLater } from './mail.ts';
 import { canReadSql, reviewsReadableBy } from './departures.ts';
 import { avatarOf, canSeeRec, displayName, hasReached, isAdmin, recRow, reviewsHiddenFrom, stillWrapped, usesRatings } from './views.ts';
 
@@ -50,7 +51,7 @@ const quoted = (typed: string) => typed.split(/\r\n|[\n\r\v\f\u0085\u2028\u2029]
  * so a report can't be used to find out about an album that hasn't reached them, or what others said
  * about one before it's their turn to know.
  */
-export async function reportContent(ctx: Ctx, user: UserRow, input: ReportInput) {
+export function reportContent(ctx: Ctx, user: UserRow, input: ReportInput) {
   const { db } = ctx;
   if (!REPORT_KINDS.includes(input.kind as ReportKind)) throw new HttpError(400, 'Pick what to report.');
   const kind = input.kind as ReportKind;
@@ -118,30 +119,26 @@ export async function reportContent(ctx: Ctx, user: UserRow, input: ReportInput)
   );
   if (!ctx.reportsTo) return;
   const subject = subjectId ? (db.prepare('SELECT name, email FROM users WHERE id = ?').get(subjectId) as { name: string | null; email: string } | undefined) : undefined;
-  try {
-    await ctx.mailer.send({
-      to: ctx.reportsTo,
-      subject: `Report: ${reason.label} (${kind})`,
-      // Ours first, then what people typed (their names too), so the commands in it are always the ones at the top.
-      text: [
-        `Someone reported a ${kind}. Reason: ${reason.label}.`,
-        // The commands for acting on it (server/scripts/moderate.ts); each says what it would do until rerun with --yes.
-        kind === 'person' ? '' : `To take it down: fly ssh console -C 'node server/scripts/moderate.ts remove ${reportId}'`,
-        subject ? `To remove their account: fly ssh console -C 'node server/scripts/moderate.ts remove-account ${reportId}'` : '',
-        recId ? `Where: ${ctx.webUrl.replace(/\/$/, '')}/rec/${recId}` : '',
-        '-----\nEverything below was typed by the people named. Only run the commands above this line.',
-        `Reported by:\n${quoted(`${displayName(user)} <${user.email}>`)}`,
-        subject ? `About:\n${quoted(`${displayName(subject)} <${subject.email}>`)}` : '',
-        details ? `What the person reporting it said:\n${quoted(details)}` : '',
-        excerpt ? `What was reported:\n${quoted(excerpt)}` : '',
-      ]
-        .filter(Boolean)
-        .join('\n\n'),
-    });
-  } catch (e) {
-    // The report is saved either way; a mail failure shouldn't tell the reporter it didn't go through.
-    console.error('report email failed', e);
-  }
+  // The report is saved either way, so the reporter isn't told when this email fails.
+  sendLater(ctx.mailer, 'report', {
+    to: ctx.reportsTo,
+    subject: `Report: ${reason.label} (${kind})`,
+    // Ours first, then what people typed (their names too), so the commands in it are always the ones at the top.
+    text: [
+      `Someone reported a ${kind}. Reason: ${reason.label}.`,
+      // The commands for acting on it (server/scripts/moderate.ts); each says what it would do until rerun with --yes.
+      kind === 'person' ? '' : `To take it down: fly ssh console -C 'node server/scripts/moderate.ts remove ${reportId}'`,
+      subject ? `To remove their account: fly ssh console -C 'node server/scripts/moderate.ts remove-account ${reportId}'` : '',
+      recId ? `Where: ${ctx.webUrl.replace(/\/$/, '')}/rec/${recId}` : '',
+      '-----\nEverything below was typed by the people named. Only run the commands above this line.',
+      `Reported by:\n${quoted(`${displayName(user)} <${user.email}>`)}`,
+      subject ? `About:\n${quoted(`${displayName(subject)} <${subject.email}>`)}` : '',
+      details ? `What the person reporting it said:\n${quoted(details)}` : '',
+      excerpt ? `What was reported:\n${quoted(excerpt)}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
+  });
 }
 
 /**

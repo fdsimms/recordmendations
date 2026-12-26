@@ -16,6 +16,9 @@ package.json and check the versioned docs (https://docs.expo.dev/versions/v58.0.
   group (`src/lib/storage.ts`, `targets/share/SharedSession.swift`): change one, change the other.
   Native changes need a new device build. `npx expo prebuild --platform ios --no-install` runs the
   plugins on any machine, a quick check that the target is still generated (delete `ios/` after).
+- **Only `ios.yml`'s `build` compiles the Swift, it takes about 25 minutes, and it doesn't block a merge.** On a change
+  to `modules/`, `targets/`, `plugins/` or `app.json`, leave auto-merge off until it passes. If it fails after the merge,
+  open the fix straight away.
 - Builds run locally (`npm run build:ios` is `eas build --local`), never on Expo's servers.
 - `expo start --web` serves at the root and ignores `experiments.baseUrl`, so check
   /recordmendations/ paths with a production export (`npm run build:web`).

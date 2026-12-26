@@ -11,7 +11,7 @@ what it does and how it's built. Expo specifics are in AGENTS.md:
 npm install && npm install --prefix server   # both, before anything else runs
 npm run dev:api      # API on :8787, emails and notifications printed
 npm run web          # the app in a browser
-npm run verify       # tsc (app and server), vitest (also in UTC+14), git status: before every commit
+npm run verify       # tsc (app and server), vitest (also in UTC+14), removed decision marks, git status: before every commit
 ```
 
 Read the closing `git status` of `npm run verify`: an uncommitted file looks exactly like a passing run.
@@ -35,10 +35,14 @@ Read the closing `git status` of `npm run verify`: an uncommitted file looks exa
   It arrives wrapped, and until they open it (`deliveries.opened_at`) nothing else names it: a list
   leaves it out, a message says only who it's from (`stillWrapped`, `server/test/wrap.test.ts`), and a
   screen asks `wrapOn` (src/lib/wrapped.ts) before it shows a title, a cover or the cover's colors.
+  So does a refusal ("They already got this") and an admin's report. `canSeeRec` alone isn't enough to name a pick: it's
+  true for one still wrapped, so ask `stillWrapped` too.
   Anything new that shows a review also goes through `reviewsHiddenFrom` (when everyone gets the same
   pick, reviews wait until you've rated) and `usesRatings` (a group can turn ratings off).
 - **Every change checks permission in `server/src/actions.ts`**, not in the app. A group's admin-only
   changes go through `requireAdmin`, and `keepAnAdmin` makes sure a group always has one.
+- **A screen, count, email or MCP tool that says what another code path decides calls that path's function**, never a
+  second copy of the rule. When a rule gains an input, make the parameter required, so every caller has to decide.
 - **Node runs the server's TypeScript directly**: imports use `.ts` extensions, type-only imports use
   `import type`, no enums or parameter properties. `shared/` is imported by both, so it keeps `.ts`
   extensions and no dependencies.
@@ -55,6 +59,12 @@ Read the closing `git status` of `npm run verify`: an uncommitted file looks exa
 - **Nothing waits on the server without showing it.** A screen shows its shape in gray until its data is here
   (`src/screens/Skeletons.tsx`, as close to the real layout as it can be, with the words that never change drawn for real: change a screen's layout, change its skeleton). A button spins (`busy`, `useBusy`), and a
   toggle or a choice changes at once and goes back if it can't be saved.
+- **"The owner's choice" in a comment or doc marks a decision: ask before changing what it describes.** When the owner
+  picks between options and a later session could undo it without noticing, leave a mark at the site: what was picked,
+  what was turned down, and the date. `npm run verify` prints any such line your branch removes.
+- **Mock up a new screen or a layout change as an Artifact and let the owner pick before building it.** The PR says
+  `Mock: <shown and picked>` or `Mock: skipped, <why>`.
+- **This repo is public.** No real person's name, email or story in code, tests, docs, commits or PRs. Use made-up ones.
 - Tests cover `shared/` and the server. There is no component renderer: verify a UI change in the
   browser (`npm run dev:api` + `npm run web`) and say what you checked.
 

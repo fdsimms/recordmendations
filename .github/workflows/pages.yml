@@ -1,4 +1,4 @@
-# Builds the web app and publishes it with GitHub Pages at recordmendations.com
+# Builds the web app and publishes it with GitHub Pages at recordmendations.com, once the tests pass
 # (custom domain set in Settings, Pages). Needs Settings, Pages, Source: GitHub Actions.
 name: Web
 on:
@@ -14,7 +14,10 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
   build:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

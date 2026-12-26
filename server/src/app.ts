@@ -172,7 +172,7 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     return c.json(blockedPeople(db, c.get('user').id));
   });
   app.post('/reports', async (c) => {
-    await reportContent(ctx, c.get('user'), await body(c));
+    reportContent(ctx, c.get('user'), await body(c));
     return c.json({ ok: true });
   });
   app.post('/push-tokens', async (c) => {
