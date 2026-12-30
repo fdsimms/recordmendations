@@ -99,7 +99,7 @@ export function ComposeScreen() {
     setBusy(true);
     setError(null);
     try {
-      const r = await post<{ id: string; deliveredNow: boolean; replaced: boolean }>('/recs', { groupId: group.id, albumId: a.id, toUserId: club ? null : to, note, meaning, favoriteTracks: favorites, favoriteLines: lines, wrap, replaces: old?.id });
+      const r = await post<{ id: string; deliveredNow: boolean; replaced: boolean; queuedNote?: string }>('/recs', { groupId: group.id, albumId: a.id, toUserId: club ? null : to, note, meaning, favoriteTracks: favorites, favoriteLines: lines, wrap, replaces: old?.id });
       keepPlaylist(a, [], favorites);
       invalidate();
       const who = to ? others.find((o) => o.id === to)?.name : 'everyone';
@@ -107,12 +107,13 @@ export function ComposeScreen() {
       router.back();
       const gone = old && r.replaced ? `It replaced ${old.album.title}.` : '';
       const sent = club ? `This is today's ${noun} in ${group.name}.` : who === 'everyone' ? `This is today's ${noun} for whoever didn't have one yet.` : `This is ${who}'s ${noun} for today.`;
-      const queued = club ? `This ${noun} goes to everyone in ${group.name} on your next turn.` : `This ${noun} goes out after anything ahead of it in your queue.`;
+      // The server says when it goes out. An older one doesn't, and then the title says enough.
+      const queued = [gone, r.queuedNote].filter(Boolean).join(' ');
       showToast({
         artworkUrl: a.artworkUrl,
         wide: a.kind === 'video',
         title: r.deliveredNow ? 'Sent' : club ? 'Added to your picks' : 'Added to your queue',
-        message: r.deliveredNow ? `${sent} ${gone}`.trim() : gone || queued,
+        message: r.deliveredNow ? `${sent} ${gone}`.trim() : queued || undefined,
       });
     } catch (e) {
       setError(messageOf(e));

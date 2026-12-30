@@ -162,10 +162,12 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
       do {
         let sent = try await api.send(groupId: groupId, albumId: album.id, to: toId, note: text, meaning: meant, favoriteTracks: loved, wrap: wrapId, replaces: old?.id)
         let gone = sent.replaced == true ? old.map { "It replaced \($0.album.title)." } : nil
+        // The server says when it goes out. An older one doesn't, and then the title says enough.
+        let queued = [gone, sent.queuedNote].compactMap { $0 }.joined(separator: " ")
         if club {
           showDone(
             title: sent.deliveredNow ? "Sent" : "Added to your picks",
-            detail: sent.deliveredNow ? "It's today's \(noun) in \(groupName)." : gone ?? "It goes out to everyone on your next turn.",
+            detail: sent.deliveredNow ? "It's today's \(noun) in \(groupName)." : queued,
             picked: picked,
             seeInApp: !sent.deliveredNow
           )
@@ -174,7 +176,7 @@ class ShareViewController: UIViewController, UITextFieldDelegate {
             title: sent.deliveredNow ? "Sent" : "Added to your queue",
             detail: sent.deliveredNow
               ? (who.map { "It's \($0)'s \(noun) for today." } ?? "It's today's \(noun) for whoever didn't have one yet.")
-              : gone ?? "It goes out after anything ahead of it in your queue.",
+              : queued,
             picked: picked,
             seeInApp: !sent.deliveredNow
           )

@@ -70,6 +70,8 @@ struct ShareApi {
     let deliveredNow: Bool
     /// Whether it took the place of the pick named in `replaces`. Optional so an older server still decodes.
     let replaced: Bool?
+    /// When it goes out, for one that didn't go out just now. Optional so an older server still decodes.
+    let queuedNote: String?
   }
   private struct ErrorBody: Decodable {
     let error: String
