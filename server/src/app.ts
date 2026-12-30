@@ -17,6 +17,7 @@ import { readBody } from './readBody.ts';
 import { addAlbumLink, albumRow, cachedAlbum, getAlbum, saveAlbum } from './albums.ts';
 import { colorAlbum } from './albumColoring.ts';
 import { announce, deliverDue, deliverForRec } from './drops.ts';
+import { queuedNote } from './queued.ts';
 import { isReviewEmail, reviewSignIn } from './review.ts';
 import { allowCode, RecentTimes } from './signInLimits.ts';
 import { layout } from './mail.ts';
@@ -315,7 +316,7 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     const fresh = deliverForRec(db, id, ctx.now());
     if (fresh.length) await announce(ctx, fresh);
     const deliveredNow = !!db.prepare('SELECT 1 FROM deliveries WHERE rec_id = ?').get(id);
-    return c.json({ id, deliveredNow, replaced });
+    return c.json({ id, deliveredNow, replaced, queuedNote: deliveredNow ? undefined : queuedNote(db, c.get('user'), id, ctx.now()) });
   });
   app.get('/recs/:id', async (c) => {
     const detail = views.recDetail(db, c.req.param('id'), c.get('user').id, ctx.now());
