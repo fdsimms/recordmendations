@@ -510,6 +510,13 @@ export function reorderQueue(db: DB, user: UserRow, groupId: string, order: unkn
 
 // ==== Listening ====
 
+/** Pressing play counts as listening: marks this person's delivery of a rec, if they have one. */
+export async function playedRec(ctx: Ctx, user: UserRow, recId: string) {
+  const d = ctx.db.prepare('SELECT id FROM deliveries WHERE rec_id = ? AND user_id = ? AND listened_at IS NULL').get(recId, user.id) as { id: string } | undefined;
+  if (d) await reviewDelivery(ctx, user, d.id, { listened: true });
+  return !!d;
+}
+
 /**
  * Your rating, note and favorite tracks are saved as a draft as you go (only you see it), and go out to
  * everyone else when the body has `submit: true`. Listening is not part of the review: it takes effect at once.

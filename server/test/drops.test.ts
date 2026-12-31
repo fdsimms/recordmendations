@@ -19,6 +19,8 @@ describe('the daily drop', () => {
     expect(today.groups[0].waiting).toEqual([{ from: { id: frankie.id, name: 'Frankie', avatar: { color: null, emoji: null } }, count: 2 }]);
     expect(t.pusher.sent.filter((p) => p.to.includes('Maya'))).toHaveLength(1);
 
+    await t.listen(maya);
+
     // 6 AM the next morning in New York: still yesterday's album.
     t.clock.set('2026-12-02T11:00:00Z');
     today = (await t.call('GET', '/today', maya.session)).body;
@@ -29,7 +31,7 @@ describe('the daily drop', () => {
     t.clock.set('2026-12-02T12:00:00Z');
     today = (await t.call('GET', '/today', maya.session)).body;
     expect(today.groups[0].today.album.title).toBe('Blue');
-    expect(today.backlog.map((d: any) => d.album.title)).toEqual(['In Rainbows']);
+    expect(today.backlog).toEqual([]);
   });
 
   it('keeps an album queued in the evening for the next morning', async () => {
@@ -60,6 +62,7 @@ describe('the daily drop', () => {
     // Opening the invite again doesn't bring another.
     await t.call('POST', `/invites/${g.inviteCode}/join`, b.session);
     expect((await today()).album.title).toBe('In Rainbows');
+    await t.listen(b);
     t.clock.set('2026-12-02T12:05:00Z'); // 7:05 AM
     expect((await today()).album.title).toBe('Blue');
   });
@@ -97,6 +100,7 @@ describe('the daily drop', () => {
     const code = (await t.call('GET', '/groups', a.session)).body[0].inviteCode;
     const send = async (id: string) => (await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album(id) })).body.id;
     await send('1000');
+    await t.listen(b);
     t.clock.set('2026-12-02T12:05:00Z');
     await send('1001');
     t.clock.set('2026-12-03T03:00:00Z');
@@ -106,6 +110,7 @@ describe('the daily drop', () => {
     const today = async () => (await t.call('GET', '/today', c.session)).body.groups[0];
     expect((await today()).today.album.title).toBe((await t.call('GET', `/recs/${waiting}`, a.session)).body.album.title);
     expect((await today()).waiting).toEqual([]);
+    await t.listen(c);
     t.clock.set('2026-12-03T12:05:00Z');
     expect((await today()).today).toBeNull();
   });
@@ -116,6 +121,7 @@ describe('the daily drop', () => {
     const g = await t.group('Us', [a, b]);
     const code = (await t.call('GET', '/groups', a.session)).body[0].inviteCode;
     await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1000') });
+    await t.listen(b);
     t.clock.set('2026-12-02T12:05:00Z');
     const latest = (await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1001') })).body.id;
     // Weekly on Tuesdays, and Cy joins on a Thursday.
@@ -170,6 +176,7 @@ describe('the daily drop', () => {
     for (let day = 1; day <= 4; day++) {
       t.clock.set(`2026-12-0${day}T13:00:00Z`);
       got.push((await t.call('GET', '/today', a.session)).body.groups[0].today.from.name);
+      await t.listen(a);
     }
     // Ben joined first, so his goes first; then they alternate.
     expect(got).toEqual(['Ben', 'Cy', 'Ben', 'Cy']);
@@ -185,6 +192,7 @@ describe('the daily drop', () => {
     await t.call('POST', '/recs', a.session, { groupId: g, albumId });
     let queue = (await t.call('GET', '/queue', a.session)).body;
     expect(queue[0].deliveredTo.map((p: any) => p.name)).toEqual(['Ben']);
+    await t.listen(c);
     t.clock.advanceHours(24);
     await t.call('GET', '/today', c.session);
     queue = (await t.call('GET', '/queue', a.session)).body;
@@ -200,6 +208,7 @@ describe('the daily drop', () => {
     await t.call('POST', '/recs', b.session, { groupId: g, albumId: await t.album('1001'), toUserId: c.id });
     const rec = (await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1000') })).body.id;
     await t.call('DELETE', `/recs/${rec}`, a.session);
+    await t.listen(c);
     t.clock.advanceHours(24);
     expect((await t.call('GET', '/today', c.session)).body.groups[0].today).toBeNull();
     expect((await t.call('GET', `/recs/${rec}`, b.session)).status).toBe(200);

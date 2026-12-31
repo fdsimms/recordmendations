@@ -154,6 +154,11 @@ export function setup(opts: { signups?: Ctx['signups']; review?: Ctx['review']; 
     return { session, id: me.body.id as string, name };
   }
 
+  /** Marks everything that has reached them as listened, so the next one isn't held back (`heldPick`). */
+  async function listen(person: { id: string }) {
+    db.prepare('UPDATE deliveries SET listened_at = ? WHERE user_id = ? AND listened_at IS NULL').run(clock.now().toISOString(), person.id);
+  }
+
   /** Signs in on another device with an account that's already there, and returns that session. */
   async function signInAgain(email: string) {
     await call('POST', '/auth/code', undefined, { email });
@@ -181,5 +186,5 @@ export function setup(opts: { signups?: Ctx['signups']; review?: Ctx['review']; 
     return g.id as string;
   }
 
-  return { db, clock, mailer, pusher, music, ctx, app, call, person, signInAgain, album, episode, group };
+  return { db, clock, mailer, pusher, music, ctx, app, call, person, listen, signInAgain, album, episode, group };
 }

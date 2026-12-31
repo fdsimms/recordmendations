@@ -245,7 +245,10 @@ export interface Delivery {
 export interface TodayGroup {
   group: Pick<Group, 'id' | 'name' | 'mode' | 'cadence' | 'weeklyDay' | 'shares' | 'paused' | 'color'>;
   members: Person[];
+  /** Today's pick. Where everyone gets their own, it's the earlier unheard one that's holding the next back, when there is one. */
   today: Delivery | null;
+  /** Where everyone gets the same pick, recent ones not listened to yet, oldest first. Empty anywhere else. */
+  earlier: Delivery[];
   /** How many albums are lined up for them in this group, and from whom (never which ones). */
   waiting: { from: Person; count: number }[];
   /** In an album club, how many of their own picks are lined up and will go out (not one held for one person); 0 anywhere else. */

@@ -17,7 +17,9 @@ other, and every morning the next one arrives. It also works for a small club of
   week. With two lined up, another can take the place of either one. A reminder the evening before
   (which you can turn off) says when it's your pick and nothing's
   lined up. Each person gets one album a day per group, at their own hour (7 AM by default) in their
-  own time zone. The first one doesn't wait for that hour: if something is lined up when you join, it's there
+  own time zone. Where everyone gets their own picks, one you haven't listened to stays on Today, and the next
+  arrives the day after you listen (pressing play counts, or mark it for one played elsewhere). Where everyone gets
+  the same pick they keep coming, and the unheard ones stay on Today. The first one doesn't wait for that hour: if something is lined up when you join, it's there
   straight away (except where everyone gets the same pick). Someone new starts where the others are:
   picks for everyone that went out before they joined aren't lined up for them, and if nothing is waiting they
   get the latest one. When several people have albums lined up for you, they take turns. An album sent to

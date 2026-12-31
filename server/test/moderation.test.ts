@@ -220,6 +220,7 @@ describe('reports for a group’s admins', () => {
     expect(await open()).toMatchObject([held, held]);
     // Everything is in the email, which isn't part of the club.
     expect(t.mailer.sent.at(-1)!.text).toContain('and again');
+    await t.listen(a);
     t.clock.set('2026-12-03T13:00:00Z');
     const { today } = (await t.call('GET', '/today', a.session)).body.groups[0];
     expect(today.album.title).toBe('In Rainbows');

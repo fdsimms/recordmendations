@@ -5,6 +5,7 @@ import { type SharedValue, useSharedValue } from 'react-native-reanimated';
 import { owedSeek, placeIn, secondsTurned } from '../../../shared/tape';
 import type { TvNow, TvSays } from '../../../shared/tv';
 import { stopAppleMusic } from '../../lib/appleMusic';
+import { markPlayed } from '../../lib/played';
 import { usePlayer } from '../../lib/player';
 import { forgetPosition, SAVE_EVERY, savedPosition, savePosition } from '../../lib/position';
 import { pickEnded, setWatching } from '../../lib/upNextStore';
@@ -64,6 +65,7 @@ export function useTv(recId: string, startOnOpen: boolean): Tv {
     // One thing plays at a time.
     if (p.track) p.stop();
     stopAppleMusic();
+    markPlayed(recId);
     setOn(true);
     setEnded(false);
     if (!live.current.started || failed) {
