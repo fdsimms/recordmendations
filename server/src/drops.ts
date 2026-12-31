@@ -10,11 +10,16 @@
  * who has just joined: if an album is waiting for them it arrives then, whatever the hour, so the first
  * thing they see isn't an empty page.
  *
+ * Where everyone gets their own picks, one that hasn't been listened to holds back the next (`heldPick`):
+ * it stays on Today, and the next one comes the day after they listen. Where everyone gets the same pick
+ * the days keep going, so nobody falls out of step, and the unheard ones stack up on Today instead.
+ * (The owner's choice, 31 December 2026, over delivering daily and only making the unheard ones easier to see.)
+ *
  * Someone new starts where the others are, not at the beginning: a pick for everyone that started going out
  * before they joined isn't lined up for them (`startedBeforeJoinSql`). If nothing is waiting when they join,
  * the latest of those is their welcome album (`latestFor`).
  */
-import { hasBlocked, notBlockedSql } from './blocks.ts';
+import { hasBlocked, notBlockedSql, recNotBlockedSql } from './blocks.ts';
 import { albumDayKey, isDropDay, wallClock, type Cadence } from '../../shared/day.ts';
 import { aNoun, kindNoun, type GroupMode } from '../../shared/types.ts';
 import { pickNextRec, type PendingRec } from '../../shared/rotation.ts';
@@ -258,6 +263,23 @@ function latestFor(db: DB, groupId: string, userId: string): string | null {
 }
 
 /**
+ * The pick that's holding back someone's next one in a group where everyone gets their own: their latest, from
+ * before `dayKey`, not listened to yet, or listened to only today (it stays on Today until tomorrow, and the
+ * next one comes then). Only the latest counts, so older unheard ones don't hold anything back.
+ */
+export function heldPick(db: DB, groupId: string, user: Pick<UserRow, 'id' | 'time_zone' | 'drop_hour'>, dayKey: string): string | null {
+  if (groupSettings(db, groupId)?.mode === 'club') return null;
+  const d = db
+    .prepare(
+      `SELECT id, day_key, listened_at, ${recNotBlockedSql('rec_id', '?')} AS shown FROM deliveries
+       WHERE group_id = ? AND user_id = ? AND imported = 0 ORDER BY day_key DESC, delivered_at DESC LIMIT 1`,
+    )
+    .get(user.id, groupId, user.id) as { id: string; day_key: string; listened_at: string | null; shown: number } | undefined;
+  if (!d || !d.shown || d.day_key >= dayKey) return null;
+  return !d.listened_at || albumDayKey(new Date(d.listened_at), user.time_zone, user.drop_hour) >= dayKey ? d.id : null;
+}
+
+/**
  * Makes today's delivery for one member of one group if it's due and something is waiting. Returns its id.
  * `justJoined` lets a newcomer's first one arrive outside the drop window. Not where everyone gets the same
  * pick: its hour is the whole club's, and choosing one late would use up a day the others are finished with.
@@ -276,7 +298,7 @@ export function deliverDue(db: DB, groupId: string, user: UserRow, now: Date, { 
   if (!dropDay && !welcome) return null;
   if (!open && settings.mode === 'club') return null;
   const taken = db.prepare('SELECT 1 FROM deliveries WHERE group_id = ? AND user_id = ? AND day_key = ? AND imported = 0').get(groupId, user.id, dayKey);
-  if (taken) return null;
+  if (taken || heldPick(db, groupId, user, dayKey)) return null;
   const order = memberOrder(db, groupId);
   if (!order.includes(user.id)) return null;
 

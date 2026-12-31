@@ -5,11 +5,16 @@
 import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { dayLabel } from '../../shared/day';
 import type { CoverColors } from '../../shared/albumColors';
 import { kindNoun, type Delivery, type Me, type TodayGroup } from '../../shared/types';
+import { messageOf, patch } from '../lib/api';
+import { notify } from '../lib/confirm';
 import { openLink } from '../lib/open';
 import { DECK_NAMES, usePickPlay, type PickPlay } from '../lib/pickPlay';
 import { useMe } from '../lib/session';
+import { invalidate } from '../lib/useApi';
+import { useBusy } from '../lib/useBusy';
 import { ownPlace } from '../ui/Album';
 import { AlbumArt } from '../ui/AlbumArt';
 import { AlbumTheme, useAlbumColors } from '../ui/AlbumTheme';
@@ -21,11 +26,11 @@ export const PICK_COVER = 104;
 
 type Club = TodayGroup['group'];
 
-export function PickCard({ d, group }: { d: Delivery; group: Club }) {
+export function PickCard({ d, group, todayKey }: { d: Delivery; group: Club; todayKey: string }) {
   const me = useMe();
   const play = usePickPlay(d.recId, d.album, me);
   return (
-    <Card cover={d.album.coverColors} recId={d.recId} group={group} album={d.album} me={me} play={play}>
+    <Card cover={d.album.coverColors} recId={d.recId} group={group} album={d.album} me={me} play={play} after={d.mine.listenedAt ? null : <ListenedButton id={d.id} />}>
       <T numberOfLines={3}>
         {d.note ? (
           <>
@@ -35,7 +40,30 @@ export function PickCard({ d, group }: { d: Delivery; group: Club }) {
           `From ${d.from.name}`
         )}
       </T>
+      {d.dayKey !== todayKey ? <T soft>{dayLabel(d.dayKey, todayKey)}</T> : null}
     </Card>
+  );
+}
+
+/** For one played somewhere else. Playing it here marks it by itself. */
+function ListenedButton({ id }: { id: string }) {
+  const [busy, run] = useBusy();
+  return (
+    <Button
+      label="Mark as listened"
+      kind="secondary"
+      busy={busy}
+      onPress={() =>
+        void run(async () => {
+          try {
+            await patch(`/deliveries/${id}`, { listened: true });
+            invalidate();
+          } catch (e) {
+            notify("Couldn't save that", messageOf(e));
+          }
+        })
+      }
+    />
   );
 }
 
@@ -71,6 +99,8 @@ interface CardProps {
   me: Me;
   play: PickPlay | null;
   children: React.ReactNode;
+  /** Under the play button. */
+  after?: React.ReactNode;
 }
 
 /** Plays it. While it's on the record player or the tape deck the button opens that instead, so it says so, and is quieter: the bar has the pause. */
@@ -81,7 +111,7 @@ function PlayButton({ play }: { play: PickPlay }) {
 }
 
 /** Inside the theme, so it reads the cover's colors. */
-function CardBody({ recId, group, album, me, play, children }: CardProps) {
+function CardBody({ recId, group, album, me, play, children, after }: CardProps) {
   const c = useColors();
   const own = ownPlace(album, me);
   return (
@@ -119,6 +149,7 @@ function CardBody({ recId, group, album, me, play, children }: CardProps) {
           ) : null}
         </>
       )}
+      {after}
     </View>
   );
 }

@@ -12,7 +12,7 @@ import { NO_AVATAR, type AvatarLook } from '../../shared/avatar.ts';
 import { clubColor } from '../../shared/clubColor.ts';
 import { SHARE_KINDS, trackKey, type ShareKind } from '../../shared/types.ts';
 import type { Activity, Comment, Delivery, Group, GroupMode, GroupShares, HistoryItem, Me, Person, QueuedRec, RecDetail, Review, ShelfReview, TodayView, Track } from '../../shared/types.ts';
-import { albumDayKey, isDropDay, listeningStreak, nextDropDay, type Cadence } from '../../shared/day.ts';
+import { addDaysToKey, albumDayKey, isDropDay, listeningStreak, nextDropDay, type Cadence } from '../../shared/day.ts';
 import { defaultPodcastService, type PodcastService, type Service } from '../../shared/links.ts';
 import type { Wrap } from '../../shared/wrap.ts';
 import type { UserRow } from './auth.ts';
@@ -21,7 +21,7 @@ import { notFound } from './errors.ts';
 import { albumFromRow, getAlbum, type AlbumRow } from './albums.ts';
 import { blockedBy, hasBlocked, notBlockedSql, recNotBlockedSql } from './blocks.ts';
 import { canReadSql, reviewsReadableBy } from './departures.ts';
-import { clubDayOpen, clubDayOver, clubHadAlbum, clubPending, finishesFor, isHeld, pendingFor, startedBeforeJoinSql } from './drops.ts';
+import { clubDayOpen, clubDayOver, clubHadAlbum, clubPending, finishesFor, heldPick, isHeld, pendingFor, startedBeforeJoinSql } from './drops.ts';
 
 export const displayName = (u: { name: string | null; email?: string }) => u.name?.trim() || (u.email ? u.email.split('@')[0] : 'Someone');
 
@@ -242,13 +242,16 @@ export function todayView(db: DB, user: UserRow, now: Date): TodayView {
     const today = db
       .prepare(`SELECT * FROM deliveries WHERE group_id = ? AND user_id = ? AND day_key = ? AND imported = 0 AND ${recNotBlockedSql('rec_id', '?')}`)
       .get(g.id, user.id, dayKey, user.id) as DeliveryRow | undefined;
+    // With nothing new today, the unheard one that's holding the next back stays where today's would be.
+    const held = today ? null : heldPick(db, g.id, user, dayKey);
     const bySender = new Map<string, number>();
     const pending = g.mode === 'club' ? clubPending(db, g.id).filter((p) => p.senderId !== user.id && !hasBlocked(db, user.id, p.senderId)) : pendingFor(db, g.id, user.id);
     for (const p of pending) bySender.set(p.senderId, (bySender.get(p.senderId) ?? 0) + 1);
     return {
       group: { id: g.id, name: g.name, mode: g.mode, cadence: g.cadence, weeklyDay: g.weeklyDay, shares: g.shares, paused: g.paused, color: g.color },
       members: g.members,
-      today: today ? deliveryView(db, today) : null,
+      today: today ? deliveryView(db, today) : held ? deliveryView(db, deliveryRow(db, held)!) : null,
+      earlier: g.mode === 'club' ? unheardClubPicks(db, user, g.id, dayKey).map((d) => deliveryView(db, d)) : [],
       waiting: [...bySender].map(([id, count]) => ({ from: person(db, id), count })),
       // Counted as their queue counts it, which says nothing about a pick still wrapped (`stillQueued`).
       myLinedUp: g.mode === 'club' ? goingOut(db, user.id, g.id, now) : 0,
@@ -272,7 +275,23 @@ export function todayView(db: DB, user: UserRow, now: Date): TodayView {
   const albums = (db.prepare('SELECT day_key, listened_at FROM deliveries WHERE user_id = ? AND imported = 0').all(user.id) as { day_key: string; listened_at: string | null }[]).map(
     (r) => ({ dayKey: r.day_key, listened: !!r.listened_at }),
   );
-  return { dayKey, dropHour: user.drop_hour, streak: listeningStreak(albums, dayKey), groups, backlog, activity: activityFor(db, user, now) };
+  // One with a card of its own is left out of the list below. Club ones stay, for apps that don't draw `earlier`.
+  const shown = new Set(groups.map((g) => g.today?.id));
+  return { dayKey, dropHour: user.drop_hour, streak: listeningStreak(albums, dayKey), groups, backlog: backlog.filter((d) => !shown.has(d.id)), activity: activityFor(db, user, now) };
+}
+
+/** How far back an unheard club pick keeps its own card on Today. Older ones are in "Still to listen". */
+const UNHEARD_DAYS = 7;
+
+/** Where everyone gets the same pick: recent days' ones this person hasn't listened to (or only did today), oldest first. */
+function unheardClubPicks(db: DB, user: UserRow, groupId: string, dayKey: string): DeliveryRow[] {
+  const rows = db
+    .prepare(
+      `SELECT * FROM deliveries WHERE group_id = ? AND user_id = ? AND day_key < ? AND day_key >= ? AND imported = 0 AND ${recNotBlockedSql('rec_id', '?')}
+       ORDER BY day_key, delivered_at`,
+    )
+    .all(groupId, user.id, dayKey, addDaysToKey(dayKey, -UNHEARD_DAYS), user.id) as unknown as DeliveryRow[];
+  return rows.filter((d) => !d.listened_at || albumDayKey(new Date(d.listened_at), user.time_zone, user.drop_hour) >= dayKey);
 }
 
 /** Today's club album when it's this person's pick: how far it has gone round. */

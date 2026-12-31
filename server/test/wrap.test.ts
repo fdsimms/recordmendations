@@ -130,6 +130,7 @@ describe('turning wrapping off', () => {
     expect((await t.call('PATCH', '/me', b.session, { wrapPicks: false })).body.wrapPicks).toBe(false);
     expect((await today()).wrapped).toBeNull();
     await t.call('POST', '/recs', a.session, { groupId: g, albumId: await t.album('1001'), toUserId: b.id });
+    await t.listen(b);
     t.clock.advanceHours(24);
     await t.call('GET', '/today', a.session);
     const { deliverAllDue, announce } = await import('../src/drops.ts');

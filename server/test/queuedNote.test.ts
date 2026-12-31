@@ -17,8 +17,9 @@ async function pair(extra: string[] = []) {
 
 describe('what a queued pick says about when it goes out', () => {
   it('names the day when nothing is ahead of it, and the pick ahead when something is', async () => {
-    const { line } = await pair();
+    const { t, b, line } = await pair();
     expect((await line('1000')).deliveredNow).toBe(true);
+    await t.listen(b);
     expect((await line('1001')).queuedNote).toBe('Ben gets it tomorrow.');
     expect((await line('1002')).queuedNote).toBe('Ben gets it after Blue.');
   });

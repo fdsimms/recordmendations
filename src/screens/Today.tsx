@@ -46,14 +46,14 @@ export function TodayScreen() {
   const nameInNav = Platform.OS === 'web';
 
   const updateDelivery = (d: Delivery) =>
-    setData((v) => v && { ...v, groups: v.groups.map((g) => (g.today?.id === d.id ? { ...g, today: d } : g)) });
+    setData((v) => v && { ...v, groups: v.groups.map((g) => ({ ...g, today: g.today?.id === d.id ? d : g.today, earlier: g.earlier.map((e) => (e.id === d.id ? d : e)) })) });
 
   // Clubs with an album today come first.
   const groups = data ? [...data.groups].sort((a, b) => Number(!!b.today) - Number(!!a.today) || Number(!!b.myPick) - Number(!!a.myPick)) : [];
   const many = groups.length > 1;
   // One still wrapped stays out of the colors an album's page starts in: they'd give it away.
   const open = (d: Delivery | null | undefined) => (d && !wrapOn(d) ? d : undefined);
-  for (const g of groups) for (const pick of [open(g.today), g.myPick]) if (pick) rememberColors(pick.recId, pick.album.coverColors);
+  for (const g of groups) for (const pick of [open(g.today), ...g.earlier.map(open), g.myPick]) if (pick) rememberColors(pick.recId, pick.album.coverColors);
   for (const d of data?.backlog ?? []) if (open(d)) rememberColors(d.recId, d.album.coverColors);
 
   const streak = data && data.streak > 1 ? <StreakPill count={data.streak} /> : null;
@@ -64,10 +64,13 @@ export function TodayScreen() {
   ) : (
     groups.map((g) => <GroupToday key={g.group.id} g={g} meId={me.id} many={many} dropHour={data!.dropHour} todayKey={data!.dayKey} onChange={updateDelivery} />)
   );
-  const side = data && (data.activity.length > 0 || data.backlog.length > 0) ? (
+  // The ones with a card above aren't listed again.
+  const carded = new Set(groups.flatMap((g) => g.earlier.map((d) => d.id)));
+  const backlog = data?.backlog.filter((d) => !carded.has(d.id)) ?? [];
+  const side = data && (data.activity.length > 0 || backlog.length > 0) ? (
     <>
       {data.activity.length > 0 ? <ActivityList items={data.activity} /> : null}
-      {data.backlog.length > 0 ? <Backlog items={data.backlog} todayKey={data.dayKey} /> : null}
+      {backlog.length > 0 ? <Backlog items={backlog} todayKey={data.dayKey} /> : null}
     </>
   ) : undefined;
 
@@ -125,17 +128,28 @@ function GroupToday({ g, meId, many, dropHour, todayKey, onChange }: { g: TodayG
   else if (club && waitingTotal === 0 && g.myLinedUp > 0) empty = `You have ${g.myLinedUp === 1 ? 'a pick' : `${g.myLinedUp} picks`} lined up, and nobody else does. ${next}`;
   else if (club) empty = waitingTotal > 0 ? `${from} ${g.waiting.length === 1 ? 'has' : 'have'} picks lined up. ${next}` : `Nobody has a pick lined up. Anyone can add one${g.openToday ? ', and it goes out to the club right away.' : `. ${next}`}`;
   else empty = waitingTotal > 0 ? `${from} ${waitingTotal === 1 ? 'has one' : `${g.waiting.length === 1 ? 'has' : 'have'} ${waitingTotal}`} lined up for you. ${next}` : `When ${names(people)} ${people.length === 1 ? 'lines' : 'line'} one up for you, it arrives here.`;
+  // Where everyone gets their own, an unheard one holds back the next (server/src/drops.ts, `heldPick`).
+  const holding = !club && !!g.today && !g.today.wrapped && !g.today.mine.listenedAt;
   const more = (g.today || g.myPick) && waitingTotal > 0 ? (
-    <T v="small" soft>
-      {club ? `${waitingTotal} more ${waitingTotal === 1 ? 'pick' : 'picks'}` : `${waitingTotal} more`} lined up from {from}.
-    </T>
+    <View style={{ gap: space.xs }}>
+      <T v="small" soft>
+        {club ? `${waitingTotal} more ${waitingTotal === 1 ? 'pick' : 'picks'}` : `${waitingTotal} more`} lined up from {from}.
+      </T>
+      {holding ? (
+        <T v="small" soft>
+          The next one comes after you listen.
+        </T>
+      ) : null}
+    </View>
   ) : null;
+  const earlier = g.earlier.map((d) => <EarlierPick key={d.id} d={d} group={g.group} todayKey={todayKey} onChange={onChange} />);
   const wrap = g.today ? wrapOn(g.today) : null;
   if (g.today && wrap) {
     const d = g.today;
     return (
       <Column>
         <Section big title={heading} leading={many ? <ClubTile name={g.group.name} color={g.group.color} size={28} /> : undefined}>
+          {earlier}
           <WrappedPick key={d.id} d={d} wrap={wrap} onOpened={() => onChange({ ...d, wrapped: null })} />
           {g.myPick ? <MyPickCard pick={g.myPick} group={g.group} /> : null}
           {more}
@@ -143,10 +157,11 @@ function GroupToday({ g, meId, many, dropHour, todayKey, onChange }: { g: TodayG
       </Column>
     );
   }
-  if (g.today || g.myPick) {
+  if (g.today || g.myPick || g.earlier.length) {
     return (
       <Column>
-        {g.today ? <PickCard d={g.today} group={g.group} /> : null}
+        {earlier}
+        {g.today ? <PickCard d={g.today} group={g.group} todayKey={todayKey} /> : null}
         {g.myPick ? <MyPickCard pick={g.myPick} group={g.group} /> : null}
         {more}
       </Column>
@@ -176,6 +191,12 @@ function GroupToday({ g, meId, many, dropHour, todayKey, onChange }: { g: TodayG
       </Section>
     </Column>
   );
+}
+
+/** An unheard pick from an earlier day, still in its paper if it was never opened. */
+function EarlierPick({ d, group, todayKey, onChange }: { d: Delivery; group: TodayGroup['group']; todayKey: string; onChange: (d: Delivery) => void }) {
+  const wrap = wrapOn(d);
+  return wrap ? <WrappedPick d={d} wrap={wrap} onOpened={() => onChange({ ...d, wrapped: null })} /> : <PickCard d={d} group={group} todayKey={todayKey} />;
 }
 
 function ActivityList({ items }: { items: Activity[] }) {

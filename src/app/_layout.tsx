@@ -15,6 +15,7 @@ import { UpNextEngine } from '../lib/upNext';
 import { registerForPush, useNotificationTaps } from '../lib/push';
 import { SessionProvider, useSession } from '../lib/session';
 import { PageStatusBar, PageTheme } from '../ui/AlbumTheme';
+import { PlayedMarker } from '../ui/PlayedMarker';
 import { AppearanceProvider, useScheme } from '../ui/appearance';
 import { CloseButton, pushedPage } from '../ui/CloseButton';
 import { ConfirmHost } from '../ui/ConfirmDialog';
@@ -111,6 +112,7 @@ function ThemedRoot() {
         <SessionProvider>
           <PlayerProvider>
             <UpNextEngine />
+            <PlayedMarker />
             <PageStatusBar fallback={dark ? 'light' : 'dark'} />
             <RootStack />
             <PageTheme>

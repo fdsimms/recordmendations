@@ -295,7 +295,7 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     const fresh = views.groupsFor(db, user.id).map((g) => deliverDue(db, g.id, user, ctx.now())).filter((id): id is string => !!id);
     if (fresh.length) await announce(ctx, fresh, user.id);
     const view = views.todayView(db, user, ctx.now());
-    await fillPocketCasts(view.groups.flatMap((g) => (g.today ? [g.today.album] : [])));
+    await fillPocketCasts(view.groups.flatMap((g) => [...(g.today ? [g.today.album] : []), ...g.earlier.map((d) => d.album)]));
     return c.json(view);
   });
   app.post('/activity/seen', (c) => {
@@ -336,6 +336,7 @@ export function createApp(ctx: Ctx, opts: { origins?: string[] } = {}) {
     act.removeRec(db, c.get('user'), c.req.param('id'), ctx.now());
     return c.json({ ok: true });
   });
+  app.post('/recs/:id/played', async (c) => c.json({ marked: await act.playedRec(ctx, c.get('user'), c.req.param('id')) }));
   app.post('/recs/:id/read', (c) => {
     act.markRead(db, c.get('user'), c.req.param('id'), ctx.now());
     return c.json({ ok: true });
