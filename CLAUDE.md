@@ -98,6 +98,15 @@ inline styles in the screens collide easily. The default branch is `master`.
 - After resolving a conflict, read the merged code, not just the markers: both sides often change
   the same element (a renamed label and a new gap), and the result must keep both. Then verify.
 
+## Model and effort
+
+**Before starting a task, judge whether this session's model and effort fit it** (the owner's choice, 2 January
+2027). If they're clearly wrong, say which to switch to and why in a line, then wait for the switch or a go-ahead.
+If they fit, start without mentioning it. Never suggest a change of only one effort level on the same model
+(e.g. Sonnet low to Sonnet medium). Speak up again if the task turns out much bigger than it looked. In a
+scheduled or unattended session, don't wait. Look the current setting up with `get_session` where there is one,
+and if you can't tell what it is, don't guess.
+
 ## Copy
 
 **One fact per line; no dots between facts.** "Christmas 2026 · 7 of 7 still available" wraps mid-phrase on a phone. Give each fact its own line or a labeled row/badge, render each optional part only when it exists instead of joining parts with " · ", and cut a fact rather than squeezing them together. Applies to commas, slashes and hyphens used as separators too. A short byline that can't wrap ("You · Dec 3") is the exception.
