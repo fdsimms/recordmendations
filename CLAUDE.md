@@ -71,6 +71,9 @@ Read the closing `git status` of `npm run verify`: an uncommitted file looks exa
 
 ## Avoiding merge conflicts
 
+**End a PR body with `Model:` and `Effort:` lines** for the session that did most of the work
+(`get_session`). Leave out one you can't read or are told not to write.
+
 Several branches change the same few screens and `src/ui/kit.tsx` at once, and the long lines of
 inline styles in the screens collide easily. The default branch is `master`.
 
